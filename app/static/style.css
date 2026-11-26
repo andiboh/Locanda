@@ -161,6 +161,14 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 }
 @media (max-width: 420px) { .home .scelte { grid-template-columns: 1fr; } }
 .sotto-pannello { margin-top: 1.2em; }
+.scelta-master { display: grid; gap: 0.5em; margin-bottom: 1em; }
+.scelta-master button { text-align: left; display: grid; gap: 0.15em; padding: 0.6em 0.9em; }
+.scelta-master button span { font-size: 0.8em; opacity: 0.85; }
+.scelta-master button[aria-checked="true"] { background: var(--accento); color: var(--su-accento); }
+.scelta-demo { margin: 0 0 0.4em 1em; }
+.scelta-demo button[aria-checked="true"] { background: transparent; color: var(--accento); }
+#nuova input { margin-bottom: 0.4em; }
+#nuova #crea { width: 100%; }
 .sotto-pannello > p:first-child { margin-top: 0; }
 .elenco-campagne { display: grid; gap: 0.6em; }
 .riga-campagna { display: flex; gap: 0.5em; }
@@ -212,6 +220,9 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .tv .attesa p { margin: 0.4em 0; }
 .tv .attesa .titolo-attesa { font-size: 1.3em; color: var(--accento); }
 .tv .attesa .piccolo { font-size: 0.7em; }
+.master-tv { font-size: 0.7em; display: flex; gap: 0.4em; justify-content: center; flex-wrap: wrap; align-items: center; }
+.master-tv button { font-size: 0.9em; padding: 0.3em 0.7em; }
+.master-tv button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
 .numero-giocatori { display: flex; justify-content: center; gap: 0.6em; margin: 0.6em 0 1em; }
 .numero-giocatori button { width: 3em; height: 3em; padding: 0; font-size: 1em; }
 .numero-giocatori button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
@@ -251,6 +262,8 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .telefono .pronto button { width: 100%; font-size: 1.4em; padding: 0.7em; }
 .telefono .aspetta { text-align: center; margin: 0; }
 .telefono .piccolo { font-size: 0.85em; margin: 0.6em 0 0; }
+.dadi-liberi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4em; margin-top: 0.6em; }
+.dadi-liberi button { padding: 0.6em 0; }
 .tv .campagna { display: block; font-size: 0.6em; }
 .tv .codice strong { color: var(--accento); letter-spacing: 0.15em; font-size: 1.4em; }
 .tv .diario {

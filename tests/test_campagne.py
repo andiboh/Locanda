@@ -117,7 +117,9 @@ def test_chiudere_la_sessione(client, monkeypatch):
         assert stato["sessione"] == 2
         assert stato["diario"][0]["testo"].startswith("Brina e' entrata nel mulino")
         # Subito dopo, TV e telefoni ricevono l'avviso per tornare alla pagina iniziale.
-        assert tv.receive_json() == {"tipo": "sessione_chiusa", "sessione": 2, "conclusa": False}
+        fine = tv.receive_json()
+        assert (fine["tipo"], fine["sessione"], fine["conclusa"]) == ("sessione_chiusa", 2, False)
+        assert fine["costo"] > 0
         ricevi_fino_a(telefono, lambda m: m["tipo"] == "sessione_chiusa")
 
     # La richiesta di riassunto non puo' usare strumenti e non entra nella storia.
@@ -129,6 +131,10 @@ def test_chiudere_la_sessione(client, monkeypatch):
     salvataggio = campagne.leggi_salvataggio("prova")
     assert salvataggio["sessione"] == 2
     assert salvataggio["storia"] == []
+    # Il costo della serata e' registrato, e il contatore riparte da zero.
+    costi = campagne.leggi_testo("prova", "costi.md")
+    assert "| 1 | pieno | 2 |" in costi
+    assert salvataggio["costi"]["chiamate"] == 0
 
     # La sessione dopo, il master riceve il riassunto nel prompt di sistema.
     stanza = server.locanda.trova(codice)

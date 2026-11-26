@@ -69,6 +69,8 @@ class Stanza:
     # L'inizio della sessione: in quanti si gioca (lo sceglie la TV) e se il
     # master ha gia' aperto la storia. E se l'avventura e' arrivata alla fine.
     giocatori_attesi: int | None = None
+    # Chi fa il master: "pieno", "economico" o "umano" (vedi app/master.py).
+    master: str = "pieno"
     iniziata: bool = False
     conclusa: bool = False
     # Il tiro che il master ha chiesto a un giocatore, e la "promessa" che il
@@ -100,6 +102,7 @@ class Stanza:
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
             giocatori_attesi=s.get("giocatori_attesi"),
+            master=s.get("master", "pieno"),
             iniziata=s.get("iniziata", False),
             conclusa=s.get("conclusa", False),
             costi={**costi_vuoti(), **s.get("costi", {})},
@@ -116,7 +119,7 @@ class Stanza:
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
-                      "storia", "novita", "partecipanti", "giocatori_attesi", "iniziata",
+                      "storia", "novita", "partecipanti", "giocatori_attesi", "master", "iniziata",
                       "conclusa", "costi"):
             setattr(self, campo, getattr(nuova, campo))
 
@@ -171,6 +174,7 @@ class Stanza:
             "novita": self.novita,
             "partecipanti": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,
+            "master": self.master,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
             "costi": self.costi,
@@ -186,6 +190,7 @@ class Stanza:
             "personaggi": self.personaggi,
             "al_tavolo": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,
+            "master": self.master,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
             "tiro_atteso": self.tiro_atteso,

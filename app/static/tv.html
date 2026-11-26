@@ -26,6 +26,7 @@
         <p>In quanti giocate stasera?</p>
         <div id="numero-giocatori" class="numero-giocatori"></div>
         <p id="pronti" class="tenue"></p>
+        <div id="master-tv" class="master-tv"></div>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -50,6 +51,7 @@
   <div id="fine-sessione" class="fine-sessione" hidden>
     <p id="fine-titolo">Sessione chiusa e salvata.</p>
     <p id="fine-testo" class="tenue">Il master ha scritto il riassunto: la prossima volta si riparte da lì.</p>
+    <p id="fine-costo" class="tenue piccolo"></p>
     <p class="tenue piccolo">Torniamo alla pagina iniziale...</p>
   </div>
 
@@ -74,6 +76,8 @@
       const risposta = await fetch(`/api/stanze/${codice}`);
       if (!risposta.ok) return;
       const dati = await risposta.json();
+      infoStanza = dati;
+      if (ultimoStato) disegnaMasterTv(ultimoStato);
       document.getElementById("indirizzo").textContent = dati.indirizzo_telefono.replace(/^http:\/\//, "");
       document.querySelectorAll("img.qr").forEach((img) => {
         img.src = `/api/stanze/${codice}/qr`;
@@ -164,6 +168,26 @@
       document.getElementById("pronti").textContent = testo;
       document.getElementById("inizia-ora").hidden = nomi.length === 0;
     }
+    // Chi fa il master stasera: si puo' cambiare finche' la sessione non comincia.
+    const NOMI_MASTER = { pieno: "pieno", economico: "economico", umano: "umano" };
+    let infoStanza = null;
+    let ultimoStato = null;
+    function disegnaMasterTv(stato) {
+      ultimoStato = stato;
+      const riga = document.getElementById("master-tv");
+      const etichetta = document.createElement("span");
+      etichetta.textContent = "Master:";
+      const scelte = (infoStanza && !infoStanza.master_disponibile) ? ["umano"] : Object.keys(NOMI_MASTER);
+      riga.replaceChildren(etichetta, ...scelte.map((chiave) => {
+        const b = document.createElement("button");
+        b.className = "secondario";
+        b.textContent = NOMI_MASTER[chiave];
+        b.setAttribute("aria-pressed", stato.master === chiave);
+        b.addEventListener("click", () => canale.invia({ tipo: "scegli_master", master: chiave }));
+        return b;
+      }));
+    }
+
     document.getElementById("inizia-ora").addEventListener("click", () => canale.invia({ tipo: "inizia_ora" }));
 
     function disegnaTiro(stato) {
@@ -246,6 +270,7 @@
         const appenaIniziata = diario.hidden && stato.iniziata;
         diario.hidden = !stato.iniziata;
         disegnaAttesa(stato);
+        disegnaMasterTv(stato);
         disegnaTiro(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
@@ -271,8 +296,13 @@
           document.getElementById("fine-titolo").textContent = "Avventura conclusa.";
           document.getElementById("fine-testo").textContent = "Grazie per aver giocato alla Locanda!";
         }
+        if (messaggio.costo > 0) {
+          const costo = messaggio.costo < 0.01 ? "meno di un centesimo"
+            : `${messaggio.costo.toFixed(2).replace(".", ",")} dollari`;
+          document.getElementById("fine-costo").textContent = `Il master stasera è costato ${costo}.`;
+        }
         document.getElementById("fine-sessione").hidden = false;
-        setTimeout(() => { window.location.href = "/"; }, 5000);
+        setTimeout(() => { window.location.href = "/"; }, 8000);
       }
     });
   </script>

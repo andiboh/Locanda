@@ -20,6 +20,10 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
+- All'inizio si sceglie **chi fa il master**: Claude pieno (il migliore), Claude economico
+  (un modello piu' piccolo, molto meno caro) oppure un master umano, gratis, con i dadi
+  liberi sul telefono. Alla chiusura della sessione la TV mostra quanto e' costata la
+  serata, e la campagna la annota in `costi.md`.
 - La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla
   TV fa scrivere al master il riassunto, da cui riparte la sessione successiva.
 
@@ -83,6 +87,7 @@ Ogni campagna e' una cartella dentro `campagne/`:
 - `personaggi.json`: le schede iniziali dei personaggi.
 - `riassunti.md`: i riassunti delle sessioni passate, aggiunti dal master a fine serata.
 - `salvataggio.json`: lo stato della partita, scritto in automatico.
+- `costi.md`: quanto e' costato il master, una riga per serata.
 
 La cartella `campagne/` non va su GitHub: resta solo sul computer che fa da server.
 Contiene anche `fissate.json`, l'elenco delle campagne fissate in cima, e la cartella

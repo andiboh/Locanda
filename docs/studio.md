@@ -838,3 +838,71 @@ cambiata. Le righe brevi, come azioni e dadi, scorrono in fondo senza animazione
 La scelta del master all'inizio della partita (umano e gratis, economico, pieno) e
 il costo registrato a ogni chiusura di sessione.
 
+## Passo nove: chi fa il master, e quanto costa
+
+### Il primo dato vero: la demo
+
+Andrea ha giocato la demo intera da solo, con il master pieno (Claude Opus 5.5),
+prima dei dadi interattivi. Il contatore della stanza ha dato:
+
+| Voce | Token | Prezzo per milione | Costo |
+|---|---|---|---|
+| Input non in cache | 68 | 4 dollari | circa zero |
+| Scrittura in cache | 18.549 | 5 dollari | 0,093 dollari |
+| Lettura dalla cache | 168.639 | 0,20 dollari | 0,034 dollari |
+| Output (testo e ragionamento) | 8.343 | 20 dollari | 0,167 dollari |
+| **Totale, 22 chiamate** | | | **0,29 dollari** |
+
+Tre lezioni da questa tabella:
+
+- **La cache funziona.** A ogni chiamata il master riceve di nuovo istruzioni,
+  campagna e storia. Senza cache quei 168.000 token sarebbero costati 0,67 dollari;
+  letti dalla cache ne sono costati 0,03. E' il motivo per cui il prompt di sistema
+  deve restare identico per tutta la sessione.
+- **L'output pesa di piu'.** Ogni token scritto costa cinque volte un token letto.
+  Il ragionamento del modello (il "thinking") conta come output, anche se non lo
+  vediamo.
+- **L'ordine di grandezza.** Mezz'ora costa circa trenta centesimi: una serata di
+  due o tre ore dovrebbe stare intorno a uno o due dollari.
+
+### Tre modi di fare il master
+
+All'inizio della demo o di una campagna nuova, e nella sala d'attesa prima di
+cominciare, si sceglie:
+
+- **pieno**: Claude Opus 5.5, il modello migliore;
+- **economico**: Claude Haiku 5.5, un modello piu' piccolo. Costa circa quaranta
+  volte meno (0,10 dollari per milione di token in ingresso contro 4), e la stessa
+  demo costerebbe circa un centesimo. Racconta in modo piu' semplice: e' una
+  scelta di compromesso, da provare;
+- **umano**: nessun modello. Racconta uno di voi a voce, e la Locanda resta il
+  tavolo: codice, schede, diario sulla TV, e i dadi liberi sul telefono, dal d4 al
+  d20. Costo zero.
+
+Nel codice, il master e' uno solo, ma ogni stanza ha il campo `master` e la
+chiamata all'API sceglie il modello in base a quello. La funzione `master_di(stanza)`
+restituisce il master Claude oppure `None` quando racconta un umano: tutto il
+resto del server chiede a lei, invece di controllare la chiave API in dieci posti.
+
+Due dettagli che dipendono dal modello:
+
+- **I prezzi.** Il costo si calcola chiamata per chiamata con la tabella `PREZZI`
+  del modello usato, cosi' resta giusto anche se si cambia master tra una sessione e
+  l'altra.
+- **Il paracadute.** Opus accetta i `fallbacks` lato server (se rifiuta di
+  rispondere, il server riprova con un altro modello). Haiku non li supporta, quindi
+  per lui non li chiediamo: un parametro non supportato farebbe fallire la richiesta.
+
+### Il costo per serata
+
+Alla chiusura della sessione la Locanda aggiunge una riga a `costi.md` nella cartella
+della campagna (data, sessione, tipo di master, chiamate, dollari), mostra il costo
+nel saluto sulla TV e azzera il contatore. `costi.md` resta sul computer, come i
+salvataggi: e' un dato vostro. Per il portfolio basta la tabella qui sopra, che
+aggiorneremo con le prime serate vere.
+
+### Prossimo passo
+
+La prima serata vera con Miryam, misurando il costo con i dadi interattivi, che
+aggiungono una chiamata a ogni tiro.
+

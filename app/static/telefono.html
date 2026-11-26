@@ -55,7 +55,9 @@
         <div class="pulsanti">
           <button type="submit">Invia</button>
         </div>
-        <p class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.</p>
+        <p id="nota-dadi" class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.</p>
+        <!-- Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui -->
+        <div id="dadi-liberi" class="dadi-liberi" hidden></div>
         <p id="ultimo-dado" class="ultimo-dado"></p>
       </form>
 
@@ -136,6 +138,15 @@
         }
       });
 
+      document.getElementById("dadi-liberi").replaceChildren(...[4, 6, 8, 10, 12, 20].map((facce) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondario";
+        b.textContent = `d${facce}`;
+        b.addEventListener("click", () => canale.invia({ tipo: "dado", facce }));
+        return b;
+      }));
+
       document.getElementById("inizia").addEventListener("click", () => {
         canale.invia({ tipo: "pronto" });
       });
@@ -157,6 +168,11 @@
         document.getElementById("inizia").textContent = stato.iniziata ? "Unisciti alla partita" : "Inizia";
         document.getElementById("aspetta").hidden = !seduto || stato.iniziata;
         document.getElementById("azione").hidden = !seduto || !stato.iniziata;
+        const umano = stato.master === "umano";
+        document.getElementById("dadi-liberi").hidden = !umano;
+        document.getElementById("nota-dadi").textContent = umano
+          ? "Stasera il master è uno di voi: tira il dado che ti chiede."
+          : "I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.";
 
         const tiro = stato.tiro_atteso;
         const mio = tiro && tiro.personaggio === chiave;
