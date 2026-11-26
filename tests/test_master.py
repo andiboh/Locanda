@@ -468,3 +468,38 @@ def test_ogni_campagna_tiene_il_suo_tema(client):
 def test_le_pagine_vanno_sempre_ricontrollate(client):
     assert client.get("/static/telefono.html").headers["cache-control"] == "no-cache"
     assert client.get("/").headers["cache-control"] == "no-cache"
+
+
+def test_nemici_in_scena(con_master, client):
+    finto = con_master([
+        risposta("tool_use", blocco_testo("Dal buio escono due topi enormi."),
+                 strumento("t1", "aggiungi_nemici", {"nemici": [
+                     {"nome": "Topo gigante", "tipo": "bestia", "pf": 7},
+                     {"nome": "Topo gigante", "tipo": "bestia", "pf": 7}]})),
+        risposta("tool_use", strumento("t2", "ferisci_nemico", {"nome": "Topo gigante 2", "variazione": -9}),
+                 strumento("t3", "ferisci_nemico", {"nome": "Ratto", "variazione": -1})),
+        risposta("end_turn", blocco_testo("Un topo crolla. L'altro vi fissa. Cosa fate?")),
+        risposta("tool_use", strumento("t4", "togli_nemici", {})),
+        risposta("end_turn", blocco_testo("Il topo scappa nel buio.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Scendo in cantina"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["testo"].startswith("Un topo crolla"))
+        nemici = server.locanda.trova(codice).nemici
+        assert nemici == [
+            {"nome": "Topo gigante", "tipo": "bestia", "pf": 7, "pf_max": 7},
+            {"nome": "Topo gigante 2", "tipo": "bestia", "pf": 0, "pf_max": 7},
+        ]
+        # Un nome sbagliato torna al master come errore, con l'elenco giusto.
+        errore = finto.richieste[2]["messages"][-1]["content"][1]
+        assert errore["is_error"] and "Topo gigante 2" in errore["content"]
+        # Al turno dopo il master vede i nemici nello stato.
+        telefono.send_json({"tipo": "azione", "testo": "Lo inseguo"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["testo"] == "Il topo scappa nel buio.")
+        assert "Nemico in scena, Topo gigante 2: sconfitto." in finto.richieste[3]["messages"][-1]["content"]
+        assert server.locanda.trova(codice).nemici == []

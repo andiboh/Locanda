@@ -265,6 +265,22 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .numero-giocatori button { width: 3em; height: 3em; padding: 0; font-size: 1em; }
 .numero-giocatori button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
 .tv .sotto-diario p { margin: 0; }
+/* I nemici in scena, in fila sotto il racconto. */
+.nemici { display: flex; flex-wrap: wrap; gap: 0.6em 1.2em; margin-bottom: 0.5em; font-size: 0.75em; }
+.nemico {
+  display: flex; align-items: center; gap: 0.5em;
+  background: var(--pannello); border: 1px solid var(--bordo);
+  border-radius: var(--raggio); padding: 0.35em 0.8em 0.35em 0.5em;
+  min-width: 11em; transition: opacity 0.6s;
+}
+.nemico svg { width: 2.2em; height: 2.2em; color: var(--rosso); flex: none; }
+.nemico-testo { flex: 1; display: grid; gap: 0.25em; }
+.nemico .barra { height: 0.45em; background: var(--bordo); border-radius: 1em; overflow: hidden; }
+.nemico .riempimento { height: 100%; background: var(--rosso); transition: width 0.8s ease; }
+.nemico .riempimento.grave { opacity: 0.6; }
+.nemico.sconfitto { opacity: 0.45; }
+.nemico.sconfitto svg { color: var(--testo-tenue); }
+.nemico.sconfitto .nemico-nome { text-decoration: line-through; }
 .tiro-atteso {
   display: flex;
   align-items: center;

@@ -1202,3 +1202,35 @@ master, la prima avventura in quattro scene con classi difficolta' e nemici gia'
 calcolati, i ganci per le avventure successive e la scena d'apertura. E' un **prompt**
 a tutti gli effetti, letto dal master a ogni sessione: piu' e' concreto (numeri,
 nomi, scelte possibili), meno il master deve inventare, e piu' la partita e' coerente.
+
+## Passo diciassette: i nemici sulla TV
+
+Nei combattimenti ora la TV mostra i nemici in scena: un'immagine per tipo, il nome
+e una barra dei punti ferita che scende a ogni colpo. Il numero esatto non si vede:
+come al tavolo vero, i giocatori capiscono solo se il nemico e' fresco, ferito o
+quasi a terra.
+
+### Tre strumenti nuovi per il master
+
+- `aggiungi_nemici`: all'inizio del combattimento, una lista di nemici con nome,
+  tipo e punti ferita. Lo schema JSON dice che `tipo` puo' essere solo uno di otto
+  valori (bestia, non morto, umanoide, mostro, costrutto, pianta, drago, spirito):
+  con `strict` l'API garantisce che il modello non ne inventi altri, e la TV ha
+  sempre un'immagine pronta.
+- `ferisci_nemico`: cambia i punti ferita di un nemico. Se il nome non esiste, lo
+  strumento solleva un errore con l'elenco dei nomi giusti: l'errore torna al
+  master, che si corregge da solo al giro dopo. E' un esempio di **errore
+  informativo**: scritto per chi lo deve leggere, che qui e' un modello.
+- `togli_nemici`: a combattimento finito.
+
+Nomi uguali vengono numerati ("Topo gigante", "Topo gigante 2"), cosi' il master
+puo' colpire quello giusto. I nemici entrano anche nello stato che accompagna ogni
+messaggio: il master non deve ricordarsi i punti ferita, li rilegge ogni volta.
+
+### Immagini senza file
+
+Le immagini sono **SVG** scritte direttamente nel codice della pagina: piccole forme
+geometriche (una zampa, un teschio, un occhio) colorate con `currentColor`, cioe' con
+il colore del testo del tema attivo. Niente file da scaricare, niente problemi di
+licenza, e cambiano colore da sole con il tema. Le illustrazioni vere restano
+un'idea per piu' avanti.

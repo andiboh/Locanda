@@ -77,6 +77,9 @@ GUIDA_DIFFICOLTA = {
     "venti, nemici piu' numerosi o piu' forti di quanto scritto, tattiche spietate. La morte di un "
     "personaggio e' possibile. Resta pero' giusto: ogni pericolo si puo' intuire o evitare.",
 }
+# I tipi di nemico: ognuno ha la sua immagine sulla TV.
+TIPI_NEMICO = {"bestia", "non_morto", "umanoide", "mostro", "costrutto", "pianta", "drago", "spirito"}
+
 NOMI_CARATTERISTICHE = {"FOR": "Forza", "DES": "Destrezza", "COS": "Costituzione",
                         "INT": "Intelligenza", "SAG": "Saggezza", "CAR": "Carisma"}
 
@@ -109,6 +112,10 @@ ostinato. Se un'azione e' banale non chiedere il tiro: riesce e basta.
 - Il modificatore del tiro lo prendi dalla scheda del personaggio: abilita', tiri salvezza, \
 attacchi. Se l'abilita' non e' in scheda usa il modificatore della caratteristica.
 - Per nemici e PNG tira tu con tira_dado.
+- Quando comincia un combattimento usa aggiungi_nemici: la TV mostra ogni nemico con la sua \
+immagine e una barra dei punti ferita. Quando un nemico subisce danni usa ferisci_nemico, \
+anche per il dardo incantato e gli altri incantesimi. Quando il combattimento finisce (nemici \
+sconfitti, in fuga o convinti) usa togli_nemici. I punti ferita dei nemici sono nello stato.
 - Non inventare mai un risultato.
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
@@ -299,6 +306,53 @@ def strumenti(stanza: Stanza) -> list[dict]:
             },
         },
         {
+            "name": "aggiungi_nemici",
+            "description": "Mette in scena dei nemici all'inizio di un combattimento: la TV li "
+            "mostra con un'immagine e la barra dei punti ferita. Nomi uguali vengono numerati.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "nemici": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "nome": {"type": "string", "description": "Breve, per esempio: Topo gigante."},
+                                "tipo": {"type": "string", "enum": sorted(TIPI_NEMICO)},
+                                "pf": {"type": "integer", "description": "Punti ferita massimi."},
+                            },
+                            "required": ["nome", "tipo", "pf"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["nemici"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "ferisci_nemico",
+            "description": "Cambia i punti ferita di un nemico in scena: negativo per i danni, "
+            "positivo se si cura. A zero il nemico e' sconfitto e la TV lo mostra.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "nome": {"type": "string", "description": "Il nome esatto, come nello stato."},
+                    "variazione": {"type": "integer"},
+                },
+                "required": ["nome", "variazione"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "togli_nemici",
+            "description": "Toglie tutti i nemici dalla TV quando il combattimento e' finito.",
+            "strict": True,
+            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        },
+        {
             "name": "cambia_scena",
             "description": "Cambia la scena mostrata sulla TV quando il gruppo arriva in un luogo nuovo.",
             "strict": True,
@@ -361,6 +415,36 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"personaggio": p["nome"], "pf": p["pf"], "pf_max": p["pf_max"]})
 
+    if nome == "aggiungi_nemici":
+        presenti = {n["nome"] for n in stanza.nemici}
+        for nuovo in dati["nemici"]:
+            # "Topo gigante", "Topo gigante 2", "Topo gigante 3": nomi sempre diversi.
+            base, numero, nome_nemico = nuovo["nome"].strip() or "Nemico", 1, nuovo["nome"].strip() or "Nemico"
+            while nome_nemico in presenti:
+                numero += 1
+                nome_nemico = f"{base} {numero}"
+            presenti.add(nome_nemico)
+            pf = max(1, nuovo["pf"])
+            tipo = nuovo["tipo"] if nuovo["tipo"] in TIPI_NEMICO else "mostro"
+            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf})
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"nemici_in_scena": [n["nome"] for n in stanza.nemici]})
+
+    if nome == "ferisci_nemico":
+        nemico = next((n for n in stanza.nemici if n["nome"] == dati["nome"]), None)
+        if nemico is None:
+            nomi = ", ".join(n["nome"] for n in stanza.nemici) or "nessuno"
+            raise ValueError(f"Nessun nemico in scena si chiama {dati['nome']}. In scena: {nomi}.")
+        nemico["pf"] = max(0, min(nemico["pf_max"], nemico["pf"] + dati["variazione"]))
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"nemico": nemico["nome"], "pf": nemico["pf"], "pf_max": nemico["pf_max"],
+                           "sconfitto": nemico["pf"] == 0})
+
+    if nome == "togli_nemici":
+        stanza.nemici = []
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"nemici_in_scena": []})
+
     if nome == "cambia_scena":
         stanza.scena = dati["titolo"]
         await notifica({"tipo": "stato", "stato": stanza.stato()})
@@ -383,6 +467,9 @@ def stato_per_il_master(stanza: Stanza) -> str:
     righe = [f"Scena: {stanza.scena}.", "Al tavolo: " + ", ".join(p["nome"] for p in al_tavolo) + "."]
     for p in al_tavolo:
         righe.append(f"{p['nome']}: {p['pf']} punti ferita su {p['pf_max']}.")
+    for n in stanza.nemici:
+        stato = "sconfitto" if n["pf"] == 0 else f"{n['pf']} punti ferita su {n['pf_max']}"
+        righe.append(f"Nemico in scena, {n['nome']}: {stato}.")
     return "\n".join(righe)
 
 
