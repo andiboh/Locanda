@@ -25,6 +25,7 @@ const narratore = (() => {
   let voceScelta = null;
   let inSospeso = null;   // { testo } da leggere al primo tocco
   let avanzamento = 0;    // quanto del racconto in corso e' stato letto
+  let testoInCorso = null; // il racconto che la voce sta leggendo
   let generazione = 0;    // cresce a ogni nuovo racconto: le vecchie frasi tacciono
 
   // La voce italiana migliore tra quelle installate: prima le "naturali"
@@ -64,7 +65,9 @@ const narratore = (() => {
     if (modo === "nessuna") return;
     if (!puoParlare()) {
       inSospeso = testo;
-      document.getElementById("attiva-voce").hidden = false;
+      // Sulla TV c'e' un avviso "tocca per attivare la voce"; sul telefono no.
+      const avviso = document.getElementById("attiva-voce");
+      if (avviso) avviso.hidden = false;
       return;
     }
     // Un racconto nuovo prende il posto di quello vecchio.

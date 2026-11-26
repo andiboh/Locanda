@@ -28,6 +28,8 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   pochi spunti e il master scrive l'avventura) o **importata** (si carica il PDF o il
   testo di un'avventura trovata, e il master la adatta alla Locanda). Serve Claude.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
+- Chi gioca a distanza segue il racconto anche dal telefono, nel riquadro **Il racconto**,
+  e puo' farselo leggere ad alta voce dal telefono stesso.
 - La TV puo' anche **leggere ad alta voce** il racconto del master, e il testo scorre
   insieme alla voce. Tre modi, scelti sulla TV e ricordati da ogni campagna: senza voce,
   voce gratis (quella del browser: su Windows le migliori sono in Edge) e voce Google
