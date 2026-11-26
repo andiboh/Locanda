@@ -5,11 +5,15 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 
 ## Come funziona
 
-- Sulla TV si apre una **stanza**, che mostra un codice di quattro lettere.
+- Sulla TV si sceglie una **campagna**: si continua una gia' iniziata o se ne crea una
+  nuova partendo dalla campagna di esempio. La campagna si apre in una **stanza**, che
+  mostra un codice di quattro lettere.
 - Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio.
 - Dal telefono si scrive l'azione o si tira il dado; tutto compare sulla TV in tempo reale.
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
+- La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla
+  TV fa scrivere al master il riassunto, da cui riparte la sessione successiva.
 
 ## Avvio in locale
 
@@ -27,7 +31,7 @@ di Anthropic. Il file `.env` resta solo sul tuo computer: non va mai su GitHub.
 
 Poi:
 
-- sul portatile o sulla TV apri `http://localhost:8000` e premi "Apri una stanza";
+- sul portatile o sulla TV apri `http://localhost:8000` e scegli o crea una campagna;
 - quanto ha speso il master in una stanza si vede su `http://localhost:8000/api/stanze/CODICE/costi`;
 - sul telefono, collegato allo stesso Wi-Fi, apri `http://INDIRIZZO-DEL-PORTATILE:8000`
   e scrivi il codice. L'indirizzo del portatile si trova con `ipconfig` su Windows
@@ -48,11 +52,25 @@ app/
   stanze.py      stanze, stato del gioco e invio dei messaggi agli schermi
   dadi.py        tiro dei dadi, usato anche come strumento del master
   master.py      il master: agente Claude con strumenti e ciclo agentico
+  campagne.py    creazione, salvataggio e riassunti delle campagne
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
-data/
-  personaggi.json  schede dei personaggi
-  campagna.md      ambientazione e riassunti, letti dal master
+esempi/
+  campagna-esempio/  modello copiato per ogni campagna nuova:
+                     campagna.md, personaggi.json, riassunti.md
+campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/
   studio.md      documento di studio: decisioni, concetti, errori
 tests/           test automatici
 ```
+
+## Le campagne
+
+Ogni campagna e' una cartella dentro `campagne/`:
+
+- `campagna.md`: ambientazione, mistero, personaggi e prossima scena. Il master lo legge
+  all'inizio di ogni sessione: modificalo pure a mano.
+- `personaggi.json`: le schede iniziali dei personaggi.
+- `riassunti.md`: i riassunti delle sessioni passate, aggiunti dal master a fine serata.
+- `salvataggio.json`: lo stato della partita, scritto in automatico.
+
+La cartella `campagne/` non va su GitHub: resta solo sul computer che fa da server.

@@ -10,11 +10,14 @@ from app.main import app
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    # Usato come "with", il TestClient tiene un solo ciclo di eventi per tutti
+    # i WebSocket del test, come succede nel server vero.
+    with TestClient(app) as c:
+        yield c
 
 
 def crea_stanza(client) -> str:
-    risposta = client.post("/api/stanze")
+    risposta = client.post("/api/campagne", json={"nome": "Prova"})
     assert risposta.status_code == 200
     return risposta.json()["codice"]
 
@@ -36,20 +39,20 @@ def test_stanza_inesistente(client):
 def test_personaggi_nella_stanza(client):
     codice = crea_stanza(client)
     dati = client.get(f"/api/stanze/{codice.lower()}").json()
-    assert dati["personaggi"] == {"franco": "Franco", "luna": "Luna"}
+    assert dati["personaggi"] == {"brina": "Brina", "tobia": "Tobia"}
 
 
 def test_azione_dal_telefono_arriva_alla_tv(client):
     codice = crea_stanza(client)
     with client.websocket_connect(f"/ws/{codice}") as tv:
         assert tv.receive_json()["tipo"] == "stato"
-        with client.websocket_connect(f"/ws/{codice}?personaggio=luna") as telefono:
+        with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
             stato = telefono.receive_json()["stato"]
-            assert stato["personaggi"]["luna"]["pf"] == 10
+            assert stato["personaggi"]["brina"]["pf"] == 10
 
             telefono.send_json({"tipo": "azione", "testo": "  Accendo una luce nel vicolo  "})
             voce = tv.receive_json()["voce"]
-            assert voce == {"tipo": "azione", "autore": "Luna", "testo": "Accendo una luce nel vicolo"}
+            assert voce == {"tipo": "azione", "autore": "Brina", "testo": "Accendo una luce nel vicolo"}
 
             telefono.send_json({"tipo": "dado", "facce": 20})
             voce = tv.receive_json()["voce"]
@@ -59,7 +62,7 @@ def test_azione_dal_telefono_arriva_alla_tv(client):
 
 def test_chi_entra_dopo_vede_il_diario(client):
     codice = crea_stanza(client)
-    with client.websocket_connect(f"/ws/{codice}?personaggio=franco") as telefono:
+    with client.websocket_connect(f"/ws/{codice}?personaggio=tobia") as telefono:
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Entro nella locanda"})
         telefono.receive_json()
@@ -92,7 +95,7 @@ def test_la_tv_cambia_il_tema_per_tutta_la_stanza(client):
         stato = tv.receive_json()["stato"]
         assert stato["tema"] == "locanda"
         assert "luna" in stato["temi"]
-        with client.websocket_connect(f"/ws/{codice}?personaggio=luna") as telefono:
+        with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
             telefono.receive_json()
             tv.send_json({"tipo": "tema", "tema": "luna"})
             assert telefono.receive_json() == {"tipo": "tema", "tema": "luna"}

@@ -1,20 +1,19 @@
 """Le stanze della Locanda.
 
-Una stanza e' una partita in corso. Ha un codice di quattro lettere, la
-lista degli schermi collegati (la TV e i telefoni) e lo stato del gioco.
-Per ora lo stato vive solo in memoria: se il server si spegne, si perde.
-Il salvataggio su file arrivera' in un passo successivo.
+Una stanza e' una campagna aperta in questo momento. Ha un codice di quattro
+lettere, la lista degli schermi collegati (la TV e i telefoni) e lo stato del
+gioco. Lo stato viene salvato nella cartella della campagna, quindi se il
+server si spegne la partita riprende da dove era rimasta.
 """
 
 import asyncio
-import json
 import random
 from dataclasses import dataclass, field
-from pathlib import Path
+
+from app import campagne
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
-FILE_PERSONAGGI = Path(__file__).resolve().parent.parent / "data" / "personaggi.json"
 MAX_DIARIO = 200
 
 # I temi grafici disponibili: chiave usata nel CSS e nome mostrato sulla TV.
@@ -27,15 +26,17 @@ TEMI = {
 }
 
 
-def carica_personaggi() -> dict:
-    with FILE_PERSONAGGI.open(encoding="utf-8") as f:
-        return json.load(f)
+def costi_vuoti() -> dict:
+    return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0}
 
 
 @dataclass
 class Stanza:
     codice: str
-    personaggi: dict = field(default_factory=carica_personaggi)
+    campagna: str
+    nome_campagna: str
+    personaggi: dict
+    sessione: int = 1
     diario: list = field(default_factory=list)
     scena: str = "La Locanda dei Viandanti"
     tema: str = "locanda"
@@ -46,14 +47,48 @@ class Stanza:
     novita: list = field(default_factory=list)
     master_al_lavoro: bool = False
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
-    costi: dict = field(default_factory=lambda: {
-        "input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
-    })
+    costi: dict = field(default_factory=costi_vuoti)
+
+    @classmethod
+    def da_campagna(cls, codice: str, id_campagna: str) -> "Stanza":
+        """Apre una campagna: parte dal salvataggio, se c'e', altrimenti dalle schede."""
+        s = campagne.leggi_salvataggio(id_campagna)
+        stanza = cls(
+            codice=codice,
+            campagna=id_campagna,
+            nome_campagna=s.get("nome", id_campagna),
+            personaggi=s.get("personaggi") or campagne.leggi_personaggi(id_campagna),
+            sessione=s.get("sessione", 1),
+            diario=s.get("diario", []),
+            scena=s.get("scena", "La Locanda dei Viandanti"),
+            tema=s.get("tema", "locanda"),
+            storia=s.get("storia", []),
+            novita=s.get("novita", []),
+            costi={**costi_vuoti(), **s.get("costi", {})},
+        )
+        if stanza.tema not in TEMI:
+            stanza.tema = "locanda"
+        return stanza
+
+    def salva(self) -> None:
+        campagne.scrivi_salvataggio(self.campagna, {
+            "nome": self.nome_campagna,
+            "sessione": self.sessione,
+            "scena": self.scena,
+            "tema": self.tema,
+            "personaggi": self.personaggi,
+            "diario": self.diario,
+            "storia": self.storia,
+            "novita": self.novita,
+            "costi": self.costi,
+        })
 
     def stato(self) -> dict:
         """Quello che ogni schermo deve sapere per disegnarsi da zero."""
         return {
             "codice": self.codice,
+            "campagna": self.nome_campagna,
+            "sessione": self.sessione,
             "scena": self.scena,
             "personaggi": self.personaggi,
             "diario": self.diario,
@@ -82,12 +117,16 @@ class Locanda:
     def __init__(self) -> None:
         self.stanze: dict[str, Stanza] = {}
 
-    def nuova_stanza(self) -> Stanza:
+    def apri(self, id_campagna: str) -> Stanza:
+        """Apre la stanza di una campagna. Se e' gia' aperta, restituisce quella."""
+        for stanza in self.stanze.values():
+            if stanza.campagna == id_campagna:
+                return stanza
         while True:
             codice = "".join(random.choices(ALFABETO_CODICI, k=4))
             if codice not in self.stanze:
                 break
-        stanza = Stanza(codice=codice)
+        stanza = Stanza.da_campagna(codice, id_campagna)
         self.stanze[codice] = stanza
         return stanza
 

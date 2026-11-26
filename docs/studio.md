@@ -504,5 +504,99 @@ del browser, cosi' anche la pagina iniziale si apre con quei colori.
 
 ### Prossimo passo
 
+Campagne e salvataggi, nel passo cinque.
+
+---
+
+## Passo cinque: campagne, salvataggi e fine sessione
+
+**Obiettivo.** Una partita non deve sparire se il portatile si spegne, e una
+campagna deve poter continuare per molte serate. Dalla pagina iniziale si
+continua una campagna o se ne crea una nuova; tutto si salva da solo; a fine
+serata il master scrive il riassunto.
+
+### Concetto: separare il codice dai dati
+
+Il repository contiene il **codice** e una **campagna di esempio**
+(`esempi/campagna-esempio`, con personaggi inventati). Le campagne vere e i loro
+salvataggi stanno in `campagne/`, che e' nel `.gitignore`: restano solo sul
+computer che fa da server. Cosi' il repository si puo' mostrare a chiunque senza
+dati personali, e ogni persona che lo scarica ha le sue campagne.
+
+Creare una campagna nuova vuol dire copiare la cartella di esempio
+(`shutil.copytree`) con il nome scelto.
+
+### Concetto: la persistenza
+
+Finora lo stato viveva in variabili Python, cioe' nella memoria del processo:
+spento il server, sparito tutto. **Persistere** vuol dire scriverlo su disco.
+Qui usiamo il formato piu' semplice, un file JSON per campagna
+(`salvataggio.json`), scritto dopo ogni azione e ogni turno del master. Alla
+riapertura, `Stanza.da_campagna` ricostruisce la stanza dal file.
+
+Due dettagli importanti:
+
+- **Scrittura atomica.** Si scrive prima su `salvataggio.tmp` e poi lo si rinomina
+  sopra quello vecchio. La rinomina e' un'operazione istantanea: se il computer si
+  spegne a meta' scrittura, resta il salvataggio precedente intatto, mai un file
+  rotto a meta'.
+- **Solo dati semplici.** JSON sa salvare dizionari, liste, testi e numeri, non
+  oggetti Python. Le risposte dell'SDK di Anthropic sono oggetti, quindi le
+  convertiamo subito in dizionari con `model_dump()` (funzione `a_dizionario`).
+  I blocchi devono restare identici, ragionamento compreso, perche' vanno
+  rimandati all'API cosi' come sono arrivati.
+
+Quando il progetto andra' online, il file JSON diventera' un database (per
+esempio Supabase), ma l'idea resta la stessa: leggere lo stato all'apertura,
+scriverlo a ogni cambiamento.
+
+### Concetto: non fidarsi dei nomi che arrivano da fuori
+
+Il nome della campagna lo scrive l'utente e diventa il nome di una cartella. Se
+qualcuno scrivesse `../../Windows`, un programma ingenuo potrebbe scrivere fuori
+dalla cartella prevista (si chiama *path traversal*). `da_nome_a_id` trasforma
+ogni nome in lettere minuscole, cifre e trattini ("Porto Lanterna!" diventa
+`porto-lanterna`), e `cartella()` rifiuta qualsiasi id che non abbia gia' quella
+forma. Regola generale: tutto cio' che arriva dal browser va controllato.
+
+### Concetto: la memoria di un agente e i riassunti
+
+La conversazione con il master cresce a ogni turno, e la rimandiamo intera a ogni
+chiamata: dopo molte serate diventerebbe lunghissima e cara. E' il problema della
+**gestione del contesto**, centrale in ogni agente che lavora a lungo.
+
+La soluzione scelta e' la stessa di un master umano con il suo quaderno: a fine
+serata "Chiudi la sessione" chiede al master un riassunto, che si aggiunge a
+`riassunti.md`. Poi la conversazione riparte da zero, e la sessione dopo il master
+trova nel prompt di sistema l'ambientazione piu' tutti i riassunti. Si perde il
+dettaglio parola per parola, si tiene cio' che conta, e il costo per turno torna
+basso.
+
+Per il riassunto mandiamo la storia piu' una richiesta finale, con
+`tool_choice={"type": "none"}`: cosi' il master scrive soltanto, senza tirare dadi
+o cambiare scena. La richiesta non entra nella storia salvata.
+
+Il pulsante sulla TV chiede due tocchi ("Sicuri? Premete di nuovo") per non
+chiudere la sessione per sbaglio. Non usiamo le finestre di conferma del browser,
+che su una smart TV sono scomode.
+
+### Una sola stanza per campagna
+
+Se si sceglie "continua" su una campagna gia' aperta, il server restituisce la
+stanza esistente con lo stesso codice, invece di aprirne una seconda che
+scriverebbe sullo stesso salvataggio.
+
+### Errori incontrati e come li abbiamo risolti
+
+10. **Un test del tema si bloccava dopo aver aggiunto il salvataggio.** Il test
+    usava il `TestClient` senza `with`, quindi la TV e il telefono giravano in due
+    cicli di eventi diversi, e il messaggio mandato dal ciclo della TV al
+    WebSocket del telefono, con ogni probabilita', non arrivava. Prima funzionava per caso. Soluzione:
+    anche questi test usano `with TestClient(...)`, con un solo ciclo di eventi
+    come nel server vero. E' la stessa precauzione presa nei test del master, che
+    qui si e' rivelata necessaria.
+
+### Prossimo passo
+
 La prima sessione vera con Miryam, misurando i costi di una serata. Poi voce e
-immagini.
+immagini, e piu' avanti la creazione dei personaggi guidata dal master.
