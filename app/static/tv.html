@@ -36,6 +36,11 @@
         <img class="qr qr-grande" alt="Codice QR per entrare dal telefono" hidden>
         <p class="tenue">Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.</p>
         <p class="tenue piccolo">Oppure aprite <strong id="indirizzo"></strong> e scrivete il codice della stanza.</p>
+        <!-- Con il master umano: il suo codice, che apre lo schermo con la storia -->
+        <div id="blocco-qr-master" class="blocco-qr-master" hidden>
+          <img class="qr qr-master" alt="Codice QR per chi fa il master">
+          <p class="tenue piccolo">Chi fa il master inquadri questo: sul suo telefono avrà la storia, i tiri e i nemici. Gli altri non lo guardino!</p>
+        </div>
       </div>
     </section>
 
@@ -89,7 +94,7 @@
       infoStanza = dati;
       if (ultimoStato) disegnaMasterTv(ultimoStato);
       document.getElementById("indirizzo").textContent = dati.indirizzo_telefono.replace(/^http:\/\//, "");
-      document.querySelectorAll("img.qr").forEach((img) => {
+      document.querySelectorAll("img.qr:not(.qr-master)").forEach((img) => {
         img.src = `/api/stanze/${codice}/qr`;
         img.hidden = false;
       });
@@ -209,6 +214,11 @@
         b.addEventListener("click", () => canale.invia({ tipo: "scegli_master", master: chiave }));
         return b;
       }));
+
+      const bloccoMaster = document.getElementById("blocco-qr-master");
+      bloccoMaster.hidden = stato.master !== "umano";
+      const imgMaster = bloccoMaster.querySelector("img");
+      if (!bloccoMaster.hidden && !imgMaster.getAttribute("src")) imgMaster.src = `/api/stanze/${codice}/qr-master`;
 
       // La difficolta', come il master, si cambia solo prima di cominciare.
       const NOMI_DIFFICOLTA = { facile: "facile", media: "media", difficile: "difficile", molto_difficile: "molto difficile" };

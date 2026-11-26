@@ -492,3 +492,36 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .leggi-voce input { width: auto; }
 .proposta p { margin: 0.2em 0; }
 .proposta { margin-bottom: 0.8em; }
+
+/* Il QR del master umano, sulla TV, accanto a quello dei giocatori */
+.blocco-qr-master { display: flex; align-items: center; gap: 1.2vw; margin-top: 1.5vh; text-align: left; }
+.blocco-qr-master[hidden] { display: none; }
+.qr-master { width: min(16vh, 12vw); height: auto; flex: none; }
+
+/* Lo schermo del master umano */
+.schermo-master header h1 { margin-bottom: 0.1em; }
+.schermo-master .pannello { display: grid; gap: 0.6em; }
+.schermo-master label { display: grid; gap: 0.2em; font-size: 0.9em; }
+.schermo-master select {
+  font: inherit; color: inherit; width: 100%;
+  background: var(--pannello); border: 2px solid var(--bordo); border-radius: var(--raggio); padding: 0.5em 0.6em;
+}
+.schede-master { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4em; }
+.schede-master button { justify-content: center; }
+.schede-master button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); opacity: 1; }
+.vista-master { display: grid; gap: 0.8em; }
+.vista-master[hidden] { display: none; }
+.riga-tiro { display: grid; grid-template-columns: repeat(auto-fit, minmax(5em, 1fr)); gap: 0.5em; }
+.elenco-pf { display: grid; gap: 0.9em; }
+.riga-pf p { margin: 0 0 0.3em; }
+.riga-pf .barra { height: 0.6em; background: var(--bordo); border-radius: 0.3em; overflow: hidden; }
+.riga-pf .riempimento { height: 100%; background: var(--verde); transition: width 0.3s; }
+.riga-pf.a-terra { opacity: 0.55; }
+.pulsanti-pf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4em; margin-top: 0.4em; }
+.pulsanti-pf button { justify-content: center; }
+.dadi-nascosti { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.esito-nascosto { font-size: 1.3em; color: var(--accento); min-height: 1.5em; margin: 0; }
+.in-attesa { border-color: var(--accento); }
+.testo-storia { display: block; }
+.testo-storia h2, .testo-storia h3, .testo-storia h4 { margin: 1em 0 0.3em; }
+.testo-storia ul { padding-left: 1.2em; }

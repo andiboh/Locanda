@@ -43,6 +43,11 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   liberi sul telefono. E si sceglie la **difficolta'**: facile, media, difficile o molto
   difficile; la TV la puo' cambiare finche' la sessione non comincia. Alla chiusura della sessione la TV mostra quanto e' costata la
   serata, e la campagna la annota in `costi.md`.
+- Con il master umano la TV mostra un secondo QR: chi fa il master lo inquadra e apre lo
+  **schermo del master**. Li' legge la storia con i suoi segreti, scrive il racconto che
+  compare sulla TV, chiede i tiri ai giocatori (bonus presi dalle schede, soglia a scelta),
+  mette in scena i nemici, toglie e ridà punti ferita, tira di nascosto. Funziona senza
+  chiave API: non costa niente.
 - La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla
   TV fa scrivere al master il riassunto, da cui riparte la sessione successiva.
 - In una campagna le avventure sono **capitoli**: quando una finisce, il master scrive
