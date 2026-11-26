@@ -11,7 +11,10 @@
   <main class="tv">
     <header>
       <h1 id="scena">Locanda</h1>
-      <div class="codice">Codice stanza <strong id="codice"></strong></div>
+      <div class="codice">
+        Codice stanza <strong id="codice"></strong>
+        <span id="campagna" class="campagna"></span>
+      </div>
     </header>
     <section id="diario" class="diario">
       <div id="benvenuto" class="benvenuto">
@@ -21,6 +24,8 @@
     </section>
     <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
   </main>
+
+  <button id="chiudi" class="secondario chiudi-sessione">Chiudi la sessione</button>
 
   <div class="scelta-tema">
     <div id="elenco-temi" class="elenco-temi" hidden></div>
@@ -117,6 +122,25 @@
       });
     }
 
+    // Chiudere la sessione chiede due tocchi, per non farlo per sbaglio.
+    const pulsanteChiudi = document.getElementById("chiudi");
+    let attesaConferma = null;
+    pulsanteChiudi.addEventListener("click", () => {
+      if (!pulsanteChiudi.classList.contains("conferma")) {
+        pulsanteChiudi.classList.add("conferma");
+        pulsanteChiudi.textContent = "Sicuri? Premete di nuovo";
+        attesaConferma = setTimeout(ripristinaChiudi, 5000);
+        return;
+      }
+      clearTimeout(attesaConferma);
+      ripristinaChiudi();
+      canale.invia({ tipo: "chiudi_sessione" });
+    });
+    function ripristinaChiudi() {
+      pulsanteChiudi.classList.remove("conferma");
+      pulsanteChiudi.textContent = "Chiudi la sessione";
+    }
+
     const canale = apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "tema") {
         cambiaTema(messaggio.tema);
@@ -126,6 +150,8 @@
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
+        document.getElementById("campagna").textContent =
+          `${messaggio.stato.campagna}, sessione ${messaggio.stato.sessione}`;
         if (messaggio.stato.diario.length > 0) {
           diario.replaceChildren();
           messaggio.stato.diario.slice(-VOCI_VISIBILI).forEach(mostraVoce);

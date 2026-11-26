@@ -4,10 +4,11 @@ Avvio in locale:
     uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Indirizzi:
-    /                      pagina iniziale: crea una stanza o entra in una esistente
+    /                      pagina iniziale: continua o crea una campagna, oppure entra con un codice
     /tv/CODICE             la vista per la TV
     /telefono/CODICE       la vista per il telefono di un giocatore
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
+    /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/stanze/CODICE/costi   token usati e costo stimato del master
 
 Il master si accende da solo se nel file .env c'e' ANTHROPIC_API_KEY.
@@ -26,8 +27,9 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from app import dadi
+from app import campagne, dadi
 from app.master import crea_master
 from app.stanze import TEMI, Locanda, Stanza
 
@@ -61,10 +63,38 @@ def pagina_telefono(codice: str):
 
 # API -----------------------------------------------------------------------
 
+class NuovaCampagna(BaseModel):
+    nome: str
+
+
+class AperturaStanza(BaseModel):
+    campagna: str
+
+
+@app.get("/api/campagne")
+def elenco_campagne():
+    return campagne.elenca()
+
+
+@app.post("/api/campagne")
+def nuova_campagna(richiesta: NuovaCampagna):
+    try:
+        id_campagna = campagne.crea(richiesta.nome)
+    except FileExistsError as errore:
+        raise HTTPException(status_code=409, detail=str(errore))
+    except ValueError as errore:
+        raise HTTPException(status_code=400, detail=str(errore))
+    return {"codice": locanda.apri(id_campagna).codice}
+
+
 @app.post("/api/stanze")
-def crea_stanza():
-    stanza = locanda.nuova_stanza()
-    return {"codice": stanza.codice}
+def apri_stanza(richiesta: AperturaStanza):
+    try:
+        if not campagne.cartella(richiesta.campagna).exists():
+            raise ValueError
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Campagna non trovata")
+    return {"codice": locanda.apri(richiesta.campagna).codice}
 
 
 @app.get("/api/stanze/{codice}")
@@ -74,6 +104,7 @@ def leggi_stanza(codice: str):
         raise HTTPException(status_code=404, detail="Stanza non trovata")
     return {
         "codice": stanza.codice,
+        "campagna": stanza.nome_campagna,
         "personaggi": {chiave: p["nome"] for chiave, p in stanza.personaggi.items()},
         "master": master is not None,
     }
@@ -108,9 +139,13 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
             messaggio = await ws.receive_json()
             if personaggio is None:
                 # La TV non manda azioni, ma puo' scegliere il tema della stanza.
+                # E puo' chiudere la sessione.
                 if messaggio.get("tipo") == "tema" and messaggio.get("tema") in TEMI:
                     stanza.tema = messaggio["tema"]
+                    stanza.salva()
                     await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
+                elif messaggio.get("tipo") == "chiudi_sessione":
+                    avvia_in_sottofondo(chiudi_sessione(stanza))
                 continue
             voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
             if voce is None:
@@ -118,8 +153,9 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
             stanza.annota(voce)
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
             stanza.novita.append(descrivi(voce))
+            stanza.salva()
             if voce["tipo"] == "azione" and master is not None:
-                avvia_turno_master(stanza)
+                avvia_in_sottofondo(turno_master(stanza))
     except WebSocketDisconnect:
         pass
     finally:
@@ -156,13 +192,13 @@ def descrivi(voce: dict) -> str:
 
 # Il master ---------------------------------------------------------------
 
-def avvia_turno_master(stanza: Stanza) -> None:
-    """Fa partire il turno del master in sottofondo.
+def avvia_in_sottofondo(lavoro) -> None:
+    """Fa partire un lavoro del master in sottofondo.
 
-    Cosi' il canale del giocatore resta libero mentre Claude pensa.
+    Cosi' il canale di chi l'ha chiesto resta libero mentre Claude pensa.
     Teniamo un riferimento al task, altrimenti Python potrebbe cancellarlo.
     """
-    task = asyncio.create_task(turno_master(stanza))
+    task = asyncio.create_task(lavoro)
     turni_in_corso.add(task)
     task.add_done_callback(turni_in_corso.discard)
 
@@ -188,7 +224,40 @@ async def turno_master(stanza: Stanza) -> None:
         finally:
             await imposta_al_lavoro(stanza, False)
         stanza.annota(voce)
+        stanza.salva()
         await stanza.trasmetti({"tipo": "voce", "voce": voce})
+
+
+async def chiudi_sessione(stanza: Stanza) -> None:
+    """Fine serata: il master scrive il riassunto e la sessione dopo riparte da li'.
+
+    Il riassunto si aggiunge a riassunti.md della campagna; la conversazione
+    con il master e il diario ripartono da zero, cosi' la sessione nuova costa
+    meno e il master ricorda la storia grazie ai riassunti.
+    """
+    async with stanza.turno_master:
+        await imposta_al_lavoro(stanza, True)
+        try:
+            testo = await master.riassunto(stanza) if master is not None else ""
+        except Exception:
+            log.exception("Il master non ha scritto il riassunto")
+            await imposta_al_lavoro(stanza, False)
+            voce = {"tipo": "sistema", "autore": "Locanda",
+                    "testo": "Il master non riesce a scrivere il riassunto. La sessione resta aperta: riprovate."}
+            stanza.annota(voce)
+            await stanza.trasmetti({"tipo": "voce", "voce": voce})
+            return
+        campagne.aggiungi_riassunto(
+            stanza.campagna, stanza.sessione, testo or "Sessione chiusa senza riassunto del master.")
+        stanza.sessione += 1
+        stanza.storia, stanza.novita, stanza.diario = [], [], []
+        if testo:
+            stanza.annota({"tipo": "master", "autore": "Master", "testo": testo})
+        stanza.annota({"tipo": "sistema", "autore": "Locanda",
+                       "testo": f"Sessione chiusa e salvata. Alla prossima: sessione {stanza.sessione}."})
+        stanza.salva()
+        await imposta_al_lavoro(stanza, False)
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:

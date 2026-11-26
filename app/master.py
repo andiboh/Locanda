@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import dadi
+from app import campagne, dadi
 from app.stanze import Stanza
 
 log = logging.getLogger("locanda.master")
@@ -30,7 +30,6 @@ log = logging.getLogger("locanda.master")
 MODELLO = os.environ.get("LOCANDA_MODELLO", "claude-opus-5-5")
 EFFORT = os.environ.get("LOCANDA_EFFORT", "medium")
 MAX_GIRI_STRUMENTI = 10
-FILE_CAMPAGNA = Path(__file__).resolve().parent.parent / "data" / "campagna.md"
 
 # Prezzi in dollari per milione di token (Claude Opus 5.5, novembre 2026).
 # Servono solo a stimare quanto costa una sessione.
@@ -72,14 +71,35 @@ def crea_master() -> "Master | None":
     return Master(anthropic.AsyncAnthropic())
 
 
-def sistema() -> str:
-    """Il prompt di sistema: istruzioni fisse piu' la campagna.
+def sistema(stanza: Stanza) -> str:
+    """Il prompt di sistema: istruzioni fisse, la campagna e i riassunti passati.
 
-    Resta identico per tutta la partita, cosi' la cache dei prompt funziona.
+    Resta identico per tutta la sessione, cosi' la cache dei prompt funziona.
     Le cose che cambiano (punti ferita, scena) vanno nei messaggi, non qui.
     """
-    campagna = FILE_CAMPAGNA.read_text(encoding="utf-8")
-    return f"{ISTRUZIONI}\n\n{campagna}"
+    campagna = campagne.leggi_testo(stanza.campagna, "campagna.md")
+    riassunti = campagne.leggi_testo(stanza.campagna, "riassunti.md").strip()
+    testo = f"{ISTRUZIONI}\n\n{campagna}"
+    if riassunti:
+        testo += f"\n\n# Riassunti delle sessioni precedenti\n\n{riassunti}"
+    return testo
+
+
+RICHIESTA_RIASSUNTO = """La sessione di stasera e' finita. Scrivi il riassunto da cui ripartire la \
+prossima volta: cosa e' successo, i PNG incontrati, gli indizi ancora aperti, dove si trovano i \
+personaggi e il loro stato (punti ferita, oggetti trovati, oro). Prosa semplice in italiano, frasi \
+brevi, al massimo duecento parole. Non usare strumenti."""
+
+
+def a_dizionario(blocco) -> dict:
+    """Converte un blocco della risposta in un dizionario salvabile in JSON.
+
+    La storia va salvata su file, quindi deve contenere solo dati semplici.
+    I blocchi vanno pero' rimandati all'API identici, ragionamento compreso.
+    """
+    if hasattr(blocco, "model_dump"):
+        return blocco.model_dump(mode="json", exclude_none=True)
+    return dict(vars(blocco))
 
 
 def strumenti(stanza: Stanza) -> list[dict]:
@@ -198,49 +218,66 @@ class Master:
             del stanza.storia[inizio:]
             raise
 
+    async def _chiama(self, stanza: Stanza, messaggi: list, **altro):
+        risposta = await self.client.beta.messages.create(
+            model=MODELLO,
+            max_tokens=16000,
+            system=sistema(stanza),
+            tools=strumenti(stanza),
+            messages=messaggi,
+            thinking={"type": "adaptive"},
+            output_config={"effort": EFFORT},
+            cache_control={"type": "ephemeral"},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            **altro,
+        )
+        registra_costi(stanza, risposta.usage)
+        return risposta.stop_reason, [a_dizionario(b) for b in risposta.content]
+
     async def _giri(self, stanza: Stanza, notifica: Notifica) -> str:
         for _ in range(MAX_GIRI_STRUMENTI):
-            risposta = await self.client.beta.messages.create(
-                model=MODELLO,
-                max_tokens=16000,
-                system=sistema(),
-                tools=strumenti(stanza),
-                messages=stanza.storia,
-                thinking={"type": "adaptive"},
-                output_config={"effort": EFFORT},
-                cache_control={"type": "ephemeral"},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-            registra_costi(stanza, risposta.usage)
-            stanza.storia.append({"role": "assistant", "content": risposta.content})
+            stop_reason, contenuto = await self._chiama(stanza, stanza.storia)
+            stanza.storia.append({"role": "assistant", "content": contenuto})
 
-            if risposta.stop_reason == "tool_use":
+            if stop_reason == "tool_use":
                 risultati = []
-                for blocco in risposta.content:
-                    if blocco.type != "tool_use":
+                for blocco in contenuto:
+                    if blocco["type"] != "tool_use":
                         continue
                     try:
-                        esito = await esegui_strumento(stanza, blocco.name, blocco.input, notifica)
-                        risultati.append({"type": "tool_result", "tool_use_id": blocco.id, "content": esito})
+                        esito = await esegui_strumento(stanza, blocco["name"], blocco["input"], notifica)
+                        risultati.append({"type": "tool_result", "tool_use_id": blocco["id"], "content": esito})
                     except Exception as errore:  # lo diciamo a Claude, che puo' correggersi
                         risultati.append({
-                            "type": "tool_result", "tool_use_id": blocco.id,
+                            "type": "tool_result", "tool_use_id": blocco["id"],
                             "content": f"Errore: {errore}", "is_error": True,
                         })
                 # Tutti i risultati in un unico messaggio, come chiede l'API.
                 stanza.storia.append({"role": "user", "content": risultati})
                 continue
 
-            if risposta.stop_reason == "pause_turn":
+            if stop_reason == "pause_turn":
                 continue
 
-            if risposta.stop_reason == "refusal":
+            if stop_reason == "refusal":
                 return "Il master si ferma un attimo e preferisce non proseguire su questa strada. Provate qualcos'altro."
 
-            return "\n\n".join(b.text for b in risposta.content if b.type == "text").strip()
+            return testo_di(contenuto)
 
         return "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore."
+
+    async def riassunto(self, stanza: Stanza) -> str:
+        """Chiede al master il riassunto della sessione, senza toccare la storia."""
+        if not stanza.storia:
+            return ""
+        messaggi = [*stanza.storia, {"role": "user", "content": RICHIESTA_RIASSUNTO}]
+        _, contenuto = await self._chiama(stanza, messaggi, tool_choice={"type": "none"})
+        return testo_di(contenuto)
+
+
+def testo_di(contenuto: list[dict]) -> str:
+    return "\n\n".join(b["text"] for b in contenuto if b["type"] == "text").strip()
 
 
 def registra_costi(stanza: Stanza, usage) -> None:

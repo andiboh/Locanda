@@ -1,0 +1,26 @@
+{
+  "brina": {
+    "nome": "Brina",
+    "giocatore": "Giocatore uno",
+    "descrizione": "Halfling, ladra di primo livello, background Vagabonda",
+    "pf_max": 10,
+    "pf": 10,
+    "ca": 14,
+    "iniziativa": 3,
+    "caratteristiche": {"FOR": 8, "DES": 16, "COS": 14, "INT": 12, "SAG": 13, "CAR": 10},
+    "oro": 15,
+    "inventario": ["Pugnale", "Fionda", "Arnesi da scasso", "Mappa strappata"]
+  },
+  "tobia": {
+    "nome": "Tobia",
+    "giocatore": "Giocatore due",
+    "descrizione": "Umano, chierico di primo livello, background Accolito",
+    "pf_max": 11,
+    "pf": 11,
+    "ca": 16,
+    "iniziativa": 0,
+    "caratteristiche": {"FOR": 14, "DES": 10, "COS": 16, "INT": 10, "SAG": 15, "CAR": 12},
+    "oro": 20,
+    "inventario": ["Mazza", "Scudo", "Simbolo sacro", "Remo intagliato"]
+  }
+}

@@ -151,7 +151,10 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 }
 .home header { text-align: center; }
 .home .riga { display: flex; gap: 0.6em; }
-.home .riga input { text-transform: uppercase; letter-spacing: 0.2em; }
+.home .codice-stanza { text-transform: uppercase; letter-spacing: 0.2em; }
+.elenco-campagne { display: grid; gap: 0.6em; margin-bottom: 1em; }
+.elenco-campagne button { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; text-align: left; }
+.elenco-campagne span { font-size: 0.8em; opacity: 0.8; }
 .errore { color: var(--rosso); min-height: 1.5em; margin: 0.5em 0 0; }
 
 /* Vista TV -------------------------------------------------------------- */
@@ -161,7 +164,7 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
   display: grid;
   /* minmax(0, 1fr): il diario prende lo spazio rimasto ma non puo' allargare la pagina */
   grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 2vw 3vw;
+  padding: 2vw 3vw calc(2vw + 48px); /* spazio per i pulsanti in basso */
   gap: 1.5vw;
   font-size: clamp(20px, 2.1vw, 44px);
 }
@@ -170,7 +173,8 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
   justify-content: space-between;
   align-items: baseline;
 }
-.tv .codice { color: var(--testo-tenue); }
+.tv .codice { color: var(--testo-tenue); text-align: right; }
+.tv .campagna { display: block; font-size: 0.6em; }
 .tv .codice strong { color: var(--accento); letter-spacing: 0.15em; font-size: 1.4em; }
 .tv .diario {
   display: flex;
@@ -252,3 +256,17 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
   font-size: 1.1em;
 }
 .elenco-temi button[aria-pressed="true"] { outline: 3px solid var(--accento); outline-offset: 2px; }
+
+/* Chiusura della sessione, in basso a sinistra sulla TV ------------------ */
+
+.chiudi-sessione {
+  position: fixed;
+  left: 1.2vw;
+  bottom: 1.2vw;
+  font-size: 16px;
+  padding: 0.4em 0.9em;
+  opacity: 0.6;
+  z-index: 10;
+}
+.chiudi-sessione:hover, .chiudi-sessione:focus-visible { opacity: 1; }
+.chiudi-sessione.conferma { opacity: 1; border-color: var(--rosso); color: var(--rosso); }

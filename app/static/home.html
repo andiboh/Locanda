@@ -15,15 +15,23 @@
 
     <section class="pannello">
       <h2>Sulla TV</h2>
-      <p>Apri una nuova stanza: comparira' un codice da usare sui telefoni.</p>
-      <button id="crea">Apri una stanza</button>
+      <div id="continua" hidden>
+        <p>Continua una campagna:</p>
+        <div id="elenco-campagne" class="elenco-campagne"></div>
+      </div>
+      <p>Oppure iniziane una nuova, partendo dalla campagna di esempio:</p>
+      <form id="nuova" class="riga">
+        <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Nome della campagna" aria-label="Nome della nuova campagna">
+        <button type="submit">Inizia</button>
+      </form>
+      <p id="errore-campagna" class="errore"></p>
     </section>
 
     <section class="pannello">
       <h2>Sul telefono</h2>
       <p>Scrivi il codice che vedi sulla TV.</p>
       <form id="entra" class="riga">
-        <input id="codice" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Codice della stanza">
+        <input id="codice" class="codice-stanza" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Codice della stanza">
         <button type="submit">Entra</button>
       </form>
       <p id="errore" class="errore"></p>
@@ -32,10 +40,48 @@
 
   <script src="/static/comune.js"></script>
   <script>
-    document.getElementById("crea").addEventListener("click", async () => {
-      const risposta = await fetch("/api/stanze", { method: "POST" });
-      const dati = await risposta.json();
+    function vaiAllaTv(dati) {
       window.location.href = `/tv/${dati.codice}`;
+    }
+
+    // Le campagne gia' create, dalla piu' recente: un pulsante per ognuna.
+    async function mostraCampagne() {
+      const campagne = await (await fetch("/api/campagne")).json();
+      const elenco = document.getElementById("elenco-campagne");
+      elenco.replaceChildren(...campagne.map((c) => {
+        const pulsante = document.createElement("button");
+        pulsante.className = "secondario";
+        pulsante.innerHTML = "<strong></strong><span></span>";
+        pulsante.querySelector("strong").textContent = c.nome;
+        pulsante.querySelector("span").textContent = `sessione ${c.sessione}`;
+        pulsante.addEventListener("click", async () => {
+          const risposta = await fetch("/api/stanze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ campagna: c.id }),
+          });
+          vaiAllaTv(await risposta.json());
+        });
+        return pulsante;
+      }));
+      document.getElementById("continua").hidden = campagne.length === 0;
+    }
+    mostraCampagne();
+
+    document.getElementById("nuova").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const nome = document.getElementById("nome-campagna").value.trim();
+      const risposta = await fetch("/api/campagne", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome }),
+      });
+      const dati = await risposta.json();
+      if (!risposta.ok) {
+        document.getElementById("errore-campagna").textContent = dati.detail;
+        return;
+      }
+      vaiAllaTv(dati);
     });
 
     document.getElementById("entra").addEventListener("submit", async (evento) => {
