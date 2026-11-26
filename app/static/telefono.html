@@ -14,6 +14,21 @@
     <!-- Primo momento: scegli il tuo personaggio -->
     <section id="scelta" class="scelta" hidden>
       <h1>Scegli il tuo personaggio</h1>
+      <p id="nessun-personaggio" class="tenue" hidden>Non ci sono ancora personaggi: crea il tuo.</p>
+      <div id="elenco-personaggi" class="scelta"></div>
+      <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span>Scegli specie e classe, il master scrive la scheda</span></button>
+    </section>
+
+    <!-- Creare un personaggio da zero, un passo alla volta -->
+    <section id="crea" class="crea" hidden>
+      <h1>Il tuo personaggio</h1>
+      <p id="crea-passo" class="tenue piccolo"></p>
+      <div id="crea-corpo"></div>
+      <p id="crea-errore" class="errore"></p>
+      <div id="crea-pulsanti" class="crea-pulsanti">
+        <button type="button" id="crea-indietro" class="secondario">Indietro</button>
+        <button type="button" id="crea-avanti">Avanti</button>
+      </div>
     </section>
 
     <!-- Alla fine della serata -->
@@ -71,6 +86,11 @@
         <dl id="magie" class="elenco-magie"></dl>
       </details>
 
+      <details class="pannello" id="sezione-storia" hidden>
+        <summary>Storia</summary>
+        <p id="storia"></p>
+      </details>
+
       <details class="pannello">
         <summary>Inventario e oro</summary>
         <p>Oro: <strong id="oro"></strong> monete</p>
@@ -121,7 +141,12 @@
         if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
         else if (messaggio.tipo === "stato") applicaTema(messaggio.stato.tema);
       });
-      const scelta = document.getElementById("scelta");
+      const scelta = document.getElementById("elenco-personaggi");
+      const nessuno = Object.keys(dati.personaggi).length === 0;
+      document.getElementById("nessun-personaggio").hidden = !nessuno || !dati.creazione_aperta;
+      const apri = document.getElementById("apri-creazione");
+      apri.hidden = !dati.creazione_aperta;
+      apri.onclick = () => apriCreazione(dati.master_crea_schede);
       for (const [chiave, p] of Object.entries(dati.personaggi)) {
         // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
         // telefono resta selezionabile (magari e' il tuo, ricaricato), ma si vede.
@@ -138,7 +163,193 @@
         });
         scelta.append(pulsante);
       }
-      scelta.hidden = false;
+      document.getElementById("scelta").hidden = false;
+    }
+
+    // La creazione del personaggio: un passo per schermata, con pulsanti grandi.
+    // Le scelte restano in "bozza" anche tornando indietro.
+    const NUMERI = ["uno", "due", "tre", "quattro", "cinque", "sei"];
+    const bozza = { nome: "", giocatore: "", specie: null, classe: null, origine: null, storia: "" };
+    let catalogo = null;
+    let passo = 0;
+    let creato = null;       // la chiave dell'ultimo personaggio creato, per rifarlo
+    let conClaude = false;
+
+    const PASSI = [
+      { titolo: "Come si chiama?", disegna: (corpo) => {
+          corpo.append(campo("nome", "Il nome del personaggio", "Per esempio: Brina"),
+                       campo("giocatore", "E tu come ti chiami?", "Il tuo nome"));
+        }, pronto: () => bozza.nome.trim() !== "" },
+      { titolo: "Di che specie è?", disegna: (corpo) => corpo.append(elencoScelte("specie", catalogo.specie)),
+        pronto: () => bozza.specie !== null },
+      { titolo: "Che cosa sa fare?", disegna: (corpo) => corpo.append(elencoScelte("classe", catalogo.classi)),
+        pronto: () => bozza.classe !== null },
+      { titolo: "Da dove viene?", disegna: (corpo) => corpo.append(elencoScelte("origine", catalogo.origini)),
+        pronto: () => bozza.origine !== null },
+      { titolo: "Com'è?", disegna: (corpo) => {
+          const etichetta = document.createElement("label");
+          etichetta.textContent = "Aspetto, carattere, cosa cerca nella vita. Anche due parole: il resto lo inventa il master. Puoi anche lasciare vuoto.";
+          const area = document.createElement("textarea");
+          area.maxLength = 600;
+          area.value = bozza.storia;
+          area.placeholder = "Per esempio: ha una cicatrice sul mento e cerca la sorella scomparsa";
+          area.addEventListener("input", () => { bozza.storia = area.value; });
+          etichetta.append(area);
+          corpo.append(etichetta);
+        }, pronto: () => true },
+      { titolo: "Riepilogo", disegna: (corpo) => {
+          const nomi = {
+            specie: catalogo.specie[bozza.specie].nome, classe: catalogo.classi[bozza.classe].nome,
+            origine: catalogo.origini[bozza.origine].nome,
+          };
+          const p = document.createElement("p");
+          p.textContent = `${bozza.nome}: ${nomi.specie}, ${nomi.classe.toLowerCase()}, origine ${nomi.origine}.`;
+          const nota = document.createElement("p");
+          nota.className = "tenue";
+          nota.textContent = conClaude
+            ? "Premi Avanti: il master scrive la tua scheda, con magie, equipaggiamento e storia. Ci vuole qualche secondo."
+            : "Premi Avanti: la Locanda calcola la tua scheda con le regole.";
+          corpo.append(p, nota);
+        }, pronto: () => true },
+    ];
+
+    function campo(chiave, etichettaTesto, segnaposto) {
+      const etichetta = document.createElement("label");
+      etichetta.textContent = etichettaTesto;
+      const input = document.createElement("input");
+      input.maxLength = 40;
+      input.autocomplete = "off";
+      input.placeholder = segnaposto;
+      input.value = bozza[chiave];
+      input.addEventListener("input", () => { bozza[chiave] = input.value; aggiornaAvanti(); });
+      etichetta.append(input);
+      return etichetta;
+    }
+
+    function elencoScelte(chiave, opzioni) {
+      const gruppo = document.createElement("div");
+      gruppo.className = "scelta-master";
+      gruppo.setAttribute("role", "radiogroup");
+      gruppo.replaceChildren(...Object.entries(opzioni).map(([id, o]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondario";
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", bozza[chiave] === id);
+        b.innerHTML = "<strong></strong><span></span>";
+        b.querySelector("strong").textContent = o.nome;
+        b.querySelector("span").textContent = o.frase;
+        b.addEventListener("click", () => {
+          bozza[chiave] = id;
+          gruppo.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
+          // Scelto, si passa da soli al passo dopo: un tocco in meno.
+          setTimeout(() => vaiAlPasso(passo + 1), 250);
+        });
+        return b;
+      }));
+      return gruppo;
+    }
+
+    function aggiornaAvanti() {
+      document.getElementById("crea-avanti").disabled = !PASSI[passo].pronto();
+    }
+
+    function vaiAlPasso(numero) {
+      passo = numero;
+      const corpo = document.getElementById("crea-corpo");
+      const titolo = document.createElement("h2");
+      titolo.className = "sottotitolo";
+      titolo.textContent = PASSI[passo].titolo;
+      corpo.replaceChildren(titolo);
+      PASSI[passo].disegna(corpo);
+      document.getElementById("crea-passo").textContent = `Passo ${NUMERI[passo]} di ${NUMERI[PASSI.length - 1]}`;
+      document.getElementById("crea-errore").textContent = "";
+      document.getElementById("crea-pulsanti").hidden = false;
+      document.getElementById("crea-indietro").textContent = passo === 0 ? "Annulla" : "Indietro";
+      document.getElementById("crea-avanti").textContent = passo === PASSI.length - 1 ? "Crea il personaggio" : "Avanti";
+      aggiornaAvanti();
+      window.scrollTo(0, 0);
+    }
+
+    async function apriCreazione(claude) {
+      conClaude = claude;
+      if (!catalogo) catalogo = await (await fetch("/api/creazione")).json();
+      document.getElementById("scelta").hidden = true;
+      document.getElementById("crea").hidden = false;
+      vaiAlPasso(0);
+    }
+
+    document.getElementById("crea-indietro").addEventListener("click", () => {
+      if (passo === 0) {
+        document.getElementById("crea").hidden = true;
+        document.getElementById("scelta").hidden = false;
+      } else {
+        vaiAlPasso(passo - 1);
+      }
+    });
+    document.getElementById("crea-avanti").addEventListener("click", () => {
+      if (passo < PASSI.length - 1) vaiAlPasso(passo + 1);
+      else creaPersonaggio();
+    });
+
+    async function creaPersonaggio() {
+      const corpo = document.getElementById("crea-corpo");
+      const attesa = document.createElement("p");
+      attesa.className = "pensa";
+      attesa.textContent = conClaude ? "Il master sta scrivendo la tua scheda..." : "Calcolo la scheda...";
+      corpo.replaceChildren(attesa);
+      document.getElementById("crea-pulsanti").hidden = true;
+      document.getElementById("crea-passo").textContent = "";
+      const risposta = await fetch(`/api/stanze/${codice}/personaggi`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...bozza, sostituisci: creato }),
+      });
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        vaiAlPasso(PASSI.length - 1);
+        document.getElementById("crea-errore").textContent = dati.detail || "Qualcosa non ha funzionato. Riprova.";
+        return;
+      }
+      creato = dati.chiave;
+      mostraCreato(dati.chiave, dati.scheda);
+    }
+
+    // La scheda appena nata: si gioca con questa, si rifa', o si cambiano le scelte.
+    function mostraCreato(chiave, p) {
+      const corpo = document.getElementById("crea-corpo");
+      const nome = document.createElement("h2");
+      nome.textContent = p.nome;
+      const descrizione = document.createElement("p");
+      descrizione.className = "tenue";
+      descrizione.textContent = p.descrizione;
+      const numeri = document.createElement("p");
+      numeri.textContent = `Punti ferita ${p.pf_max}, classe armatura ${p.ca}.`;
+      corpo.replaceChildren(nome, descrizione, numeri);
+      if (p.storia) {
+        const storia = document.createElement("p");
+        storia.textContent = p.storia;
+        corpo.append(storia);
+      }
+      const gioca = document.createElement("button");
+      gioca.type = "button";
+      gioca.textContent = "Gioco con questo personaggio";
+      gioca.addEventListener("click", () => { window.location.search = `?personaggio=${chiave}`; });
+      const rifai = document.createElement("button");
+      rifai.type = "button";
+      rifai.className = "secondario";
+      rifai.textContent = conClaude ? "Rifalla, con le stesse scelte" : "Cambia le scelte";
+      rifai.addEventListener("click", () => (conClaude ? creaPersonaggio() : vaiAlPasso(0)));
+      const cambia = document.createElement("button");
+      cambia.type = "button";
+      cambia.className = "secondario";
+      cambia.textContent = "Cambia le scelte";
+      cambia.addEventListener("click", () => vaiAlPasso(0));
+      const pulsanti = document.createElement("div");
+      pulsanti.className = "crea-fine";
+      pulsanti.append(gioca, rifai);
+      if (conClaude) pulsanti.append(cambia);
+      corpo.append(pulsanti);
     }
 
     function avviaGioco(chiave) {
@@ -369,6 +580,8 @@
       document.getElementById("pf").textContent = `${p.pf} su ${p.pf_max}`;
       document.getElementById("barra-pf").style.width = `${(100 * p.pf) / p.pf_max}%`;
       document.getElementById("oro").textContent = p.oro;
+      document.getElementById("sezione-storia").hidden = !p.storia;
+      document.getElementById("storia").textContent = p.storia || "";
 
       // I riquadri: il numero grande e' quello che conta al tavolo. Per le
       // caratteristiche e' il bonus da aggiungere al dado; il punteggio sta sotto.

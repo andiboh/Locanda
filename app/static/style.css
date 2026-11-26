@@ -466,3 +466,12 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 
 /* Il browser non lascia parlare la pagina prima di un tocco: lo diciamo. */
 .attiva-voce { font-size: 0.6em; color: var(--accento); text-align: center; margin: 0.3em 0 0; }
+
+/* Creazione del personaggio, sul telefono ------------------------------- */
+
+.crea label { display: grid; gap: 0.4em; margin-bottom: 1em; }
+.crea textarea { min-height: 7em; }
+.crea-pulsanti { display: grid; grid-template-columns: 1fr 2fr; gap: 0.6em; margin-top: 1em; }
+.crea-pulsanti[hidden] { display: none; }
+.crea-fine { display: grid; gap: 0.6em; margin-top: 1em; }
+.telefono #apri-creazione { margin-top: 0.6em; border-style: dashed; }

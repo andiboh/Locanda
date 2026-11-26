@@ -32,6 +32,8 @@
           <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazione"></div>
           <p>Come si chiama la vostra campagna?</p>
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
+          <p>I personaggi?</p>
+          <div id="personaggi-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Personaggi"></div>
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
           <p>Quanto è difficile?</p>
@@ -130,13 +132,14 @@
     // Le scelte della partita: chi fa il master e quanto e' difficile. Ogni
     // opzione e' un pulsante; le scelte valgono sia per la demo sia per una
     // campagna nuova. Senza chiave API si gioca solo con un master umano.
-    const scelte = { master: "pieno", difficolta: "media", ambientazione: null };
+    const scelte = { master: "pieno", difficolta: "media", ambientazione: null, personaggi: "nuovi" };
     const TITOLI = {
       master: { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" },
       difficolta: { facile: "Facile", media: "Media", difficile: "Difficile", molto_difficile: "Molto difficile" },
       ambientazione: {},  // arrivano dal server con il catalogo
+      personaggi: { nuovi: "Li create voi", pronti: "Già pronti" },
     };
-    const gruppi = { master: [], difficolta: [], ambientazione: [] };
+    const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [] };
 
     function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
       gruppi[tipo].push(contenitore);
@@ -205,6 +208,11 @@
         disegnaScelta(document.getElementById(`master-${luogo}`), "master", modalita_master, senzaClaude);
         disegnaScelta(document.getElementById(`difficolta-${luogo}`), "difficolta", difficolta);
       }
+      gruppi.personaggi = [];
+      disegnaScelta(document.getElementById("personaggi-nuova"), "personaggi", {
+        nuovi: "Ognuno crea il suo dal telefono, prima di cominciare.",
+        pronti: "Quelli dell'ambientazione, per partire subito.",
+      });
       preparaDemo(demo);
       const elenco = document.getElementById("elenco-campagne");
 
@@ -236,7 +244,7 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta, ambientazione: scelte.ambientazione });
+      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta, ambientazione: scelte.ambientazione, personaggi: scelte.personaggi });
       if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;

@@ -173,7 +173,8 @@
 
     // Prima di cominciare: i pulsanti da uno a cinque e chi ha gia' premuto Inizia.
     function disegnaAttesa(stato) {
-      const quanti = Math.min(5, Object.keys(stato.personaggi).length);
+      // Fino a cinque giocatori: chi non ha un personaggio lo crea dal telefono.
+      const quanti = 5;
       const pulsanti = document.getElementById("numero-giocatori");
       pulsanti.replaceChildren(...Array.from({ length: quanti }, (_, i) => {
         const b = document.createElement("button");

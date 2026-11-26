@@ -1330,3 +1330,75 @@ un MP3 di un secondo (`monkeypatch` di pytest). Nel browser, durante lo sviluppo
 anche la sintesi vocale e' stata sostituita da una finta che "pronuncia" una parola
 ogni venti millisecondi: cosi' si e' potuto verificare che il testo scorre insieme
 alla voce senza ascoltare nulla.
+
+## Passo diciannove: il personaggio nasce dal telefono
+
+Fino a qui i personaggi arrivavano gia' pronti, scritti a mano in `personaggi.json`.
+Ora una campagna nuova puo' partire vuota: ogni giocatore crea il suo dal telefono,
+prima che la sessione cominci. Nella pagina iniziale, in "Nuova campagna", c'e' la
+scelta "I personaggi?": li create voi, oppure quelli gia' pronti dell'ambientazione.
+
+### Cinque domande, una per schermata
+
+Il percorso e' pensato per chi non conosce le regole: una domanda per schermata,
+pulsanti grandi con una frase che spiega ogni scelta, e appena si tocca una scelta
+si passa da soli alla domanda dopo.
+
+1. Come si chiama, e come si chiama chi lo gioca.
+2. Di che specie e' (elfo, nano, umano e cosi' via).
+3. Che cosa sa fare: la classe.
+4. Da dove viene: l'origine, che nelle regole in inglese si chiama *background*.
+5. Com'e': due righe libere su aspetto e carattere. Si puo' anche lasciare vuoto.
+
+Alla fine il telefono mostra la scheda nata, con la storia, e tre pulsanti: gioco con
+questo personaggio, rifalla con le stesse scelte, cambia le scelte.
+
+### Due tempi: prima i conti, poi il master
+
+La scheda si costruisce in due tempi, in `app/creazione.py`:
+
+1. **I conti con le regole** (`scheda_di_base`). Sempre uguali, senza intelligenza
+   artificiale: i punteggi standard quindici, quattordici, tredici, dodici, dieci e otto
+   messi dove servono alla classe; piu' due e piu' uno dall'origine; punti ferita dal
+   dado vita piu' la Costituzione; classe armatura dall'armatura iniziale; abilita',
+   attacchi, magie e capacita' da piccole tabelle. Funziona anche senza chiave API.
+2. **La rifinitura del master** (`Master.crea_scheda`). Se c'e' Claude, riceve le
+   scelte e la scheda di base, e scrive la scheda finale: magie adatte alla storia,
+   equipaggiamento, e una storia di tre o quattro frasi che sviluppa quello che ha
+   scritto il giocatore.
+
+Perche' due tempi? Perche' i modelli sono bravissimi con le parole e meno affidabili
+con i conti. Gli diamo i numeri gia' fatti e gli chiediamo di toccarli solo se c'e' un
+errore. Poi la funzione `unisci` controlla quello che torna: un valore fuori misura
+(per esempio novantanove punti ferita al primo livello) viene scartato e resta quello
+della base. E se Claude non risponde, il personaggio nasce lo stesso, con la base.
+E' un principio generale: **il modello propone, il codice controlla**.
+
+### Uno strumento obbligatorio
+
+Per avere la scheda sempre nello stesso formato usiamo uno strumento, `scrivi_scheda`,
+con uno schema JSON stretto (`strict`), e lo rendiamo obbligatorio con
+`tool_choice`: Claude non puo' rispondere a parole, deve compilare lo strumento.
+Due dettagli imparati facendo:
+
+- Gli schemi stretti vogliono conoscere in anticipo i nomi di tutte le chiavi. Le
+  abilita' sono un oggetto con chiavi libere ("Arcano": cinque), quindi nello schema
+  diventano un elenco di coppie nome e bonus, e il codice le riconverte.
+- Con uno strumento obbligatorio non si puo' usare il ragionamento esteso
+  (*thinking*). Qui non serve: e' un compito breve e guidato.
+
+E' una chiamata a parte, fuori dalla storia della partita: non sporca la
+conversazione del master e non rompe la cache del prompt della serata. Il costo si
+somma a quello della serata. Con il master umano si usa il modello economico.
+
+### Rifare senza moltiplicare
+
+"Rifalla" manda di nuovo le scelte con il campo `sostituisci`: il server toglie la
+scheda vecchia e mette quella nuova. Ma solo se e' una scheda appena creata da un
+telefono in questa serata (la stanza le ricorda in `appena_creati`) e nessuno ha
+ancora premuto Inizia con quel personaggio. Senza questo controllo, un telefono
+potrebbe cancellare il personaggio di un altro giocatore.
+
+Anche le chiavi dei personaggi si scelgono con cura: "Brìna" diventa `brina`, e se
+esiste gia' diventa `brina-2`. Due giocatori possono dare lo stesso nome senza che
+una scheda cancelli l'altra.

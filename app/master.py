@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, dadi
+from app import campagne, creazione, dadi
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -206,6 +206,8 @@ def scheda_testo(p: dict) -> str:
         righe.append(f"Attacco: {att['nome']}, {con_segno(att['colpire'])} a colpire, danni {att['danni']}.")
     for voce in p.get("magie", []) + p.get("capacita", []):
         righe.append(f"{voce['nome']}: {voce['descrizione']}")
+    if p.get("storia"):
+        righe.append(f"Storia: {p['storia']}")
     return "\n".join(righe)
 
 
@@ -552,6 +554,32 @@ class Master:
             return testo_di(contenuto)
 
         return "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore."
+
+    async def crea_scheda(self, stanza: Stanza, scelte: dict, base: dict) -> dict:
+        """Il master rifinisce la scheda di un personaggio nuovo.
+
+        Una chiamata sola, fuori dalla storia della partita: e' un lavoro a parte.
+        Lo strumento scrivi_scheda e' obbligatorio (tool_choice), cosi' la risposta
+        e' sempre una scheda nello schema giusto. Con uno strumento obbligatorio il
+        ragionamento esteso non si puo' usare, e qui non serve.
+        Con il master umano usiamo il modello economico: costa una frazione di centesimo.
+        """
+        modello = MODELLI.get(stanza.master, MODELLI["economico"])
+        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:4000]
+        richiesta = json.dumps({"scelte_del_giocatore": scelte, "scheda_di_base": base}, ensure_ascii=False)
+        risposta = await self.client.beta.messages.create(
+            model=modello,
+            max_tokens=6000,
+            system=f"{creazione.ISTRUZIONI_SCHEDA}\n\n# Ambientazione\n\n{ambientazione}",
+            tools=[creazione.STRUMENTO_SCHEDA],
+            tool_choice={"type": "tool", "name": "scrivi_scheda"},
+            messages=[{"role": "user", "content": richiesta}],
+        )
+        registra_costi(stanza, risposta.usage, modello)
+        for blocco in map(a_dizionario, risposta.content):
+            if blocco["type"] == "tool_use":
+                return creazione.unisci(base, blocco["input"])
+        return base
 
     async def riassunto(self, stanza: Stanza) -> str:
         """Chiede al master il riassunto della sessione, senza toccare la storia."""

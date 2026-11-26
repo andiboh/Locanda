@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as server
+import app.master as master_mod
 from app import campagne
 from app.master import Master
 from tests.aiuti import partita_iniziata
@@ -559,3 +560,104 @@ def test_la_voce_a_consumo_legge_solo_i_racconti_del_master(client, monkeypatch)
     assert letti == [racconto]
     assert stanza.costi["caratteri_voce"] == len(racconto)
     assert client.post(f"/api/stanze/{codice}/voce", json={"testo": racconto, "pezzo": 1}).status_code == 404
+
+
+def test_ogni_combinazione_da_una_scheda_valida():
+    from app import creazione
+    for specie in creazione.SPECIE:
+        for classe in creazione.CLASSI:
+            for origine in creazione.ORIGINI:
+                s = creazione.scheda_di_base({"nome": "Prova", "specie": specie, "classe": classe, "origine": origine})
+                assert s["pf"] == s["pf_max"] >= 6
+                assert 10 <= s["ca"] <= 20
+                assert sorted(s["caratteristiche"]) == sorted(creazione.ORDINE)
+                assert max(s["caratteristiche"].values()) <= 17
+                assert s["attacchi"] and s["abilita"] and s["capacita"]
+                # Il testo per il master si costruisce senza errori.
+                assert "Prova" in master_mod.scheda_testo(s)
+
+
+def test_scelte_sbagliate():
+    from app import creazione
+    with pytest.raises(ValueError):
+        creazione.scheda_di_base({"nome": "", "specie": "elfo", "classe": "mago", "origine": "sapiente"})
+    with pytest.raises(ValueError):
+        creazione.scheda_di_base({"nome": "X", "specie": "drago", "classe": "mago", "origine": "sapiente"})
+
+
+def test_campagna_con_personaggi_da_creare(client):
+    codice = client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"}).json()["codice"]
+    assert client.get(f"/api/stanze/{codice}").json()["personaggi"] == {}
+    scelte = {"nome": "Brìna", "giocatore": "Miryam", "specie": "elfo", "classe": "mago",
+              "origine": "sapiente", "storia": "Cerca un libro perduto."}
+    # Senza Claude la scheda si fa con le regole.
+    r = client.post(f"/api/stanze/{codice}/personaggi", json=scelte).json()
+    assert r["chiave"] == "brina"
+    assert r["scheda"]["storia"] == "Cerca un libro perduto."
+    assert "Percezione" in r["scheda"]["abilita"]  # sensi acuti dell'elfo
+    # Rifarla sostituisce quella appena creata, invece di aggiungerne un'altra.
+    r2 = client.post(f"/api/stanze/{codice}/personaggi", json={**scelte, "classe": "ladro", "sostituisci": "brina"}).json()
+    assert r2["chiave"] == "brina"
+    stanza = server.locanda.trova(codice)
+    assert list(stanza.personaggi) == ["brina"]
+    assert "ladro" in stanza.personaggi["brina"]["descrizione"]
+    # Un secondo personaggio con lo stesso nome ha una chiave diversa.
+    assert client.post(f"/api/stanze/{codice}/personaggi", json=scelte).json()["chiave"] == "brina-2"
+    # Non si puo' sostituire un personaggio che non e' appena stato creato.
+    stanza.personaggi["vecchio"] = dict(stanza.personaggi["brina"], nome="Vecchio")
+    client.post(f"/api/stanze/{codice}/personaggi", json={**scelte, "nome": "Altro", "sostituisci": "vecchio"})
+    assert "vecchio" in stanza.personaggi
+    # Si salva con la partita.
+    server.locanda.stanze.clear()
+    riaperta = client.post("/api/stanze", json={"campagna": "nuova"}).json()["codice"]
+    assert "brina" in server.locanda.trova(riaperta).personaggi
+    # In quanti si gioca: fino a cinque, anche se i personaggi sono di meno.
+    with client.websocket_connect(f"/ws/{riaperta}") as tv:
+        tv.receive_json()
+        tv.send_json({"tipo": "giocatori", "numero": 5})
+        assert tv.receive_json()["stato"]["giocatori_attesi"] == 5
+
+
+def test_il_master_rifinisce_la_scheda(con_master, client):
+    from app import creazione
+    codice = client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"}).json()["codice"]
+    base = creazione.scheda_di_base({"nome": "Brina", "specie": "elfo", "classe": "mago", "origine": "sapiente"})
+    dal_master = {
+        "descrizione": "Elfo, mago di primo livello, origine Sapiente", "storia": "Brina ha lasciato la biblioteca.",
+        "pf_max": 99, "ca": base["ca"], "iniziativa": base["iniziativa"],
+        "caratteristiche": base["caratteristiche"], "oro": 12, "inventario": ["Libro", "Candela"],
+        "tiri_salvezza": [{"nome": "Intelligenza", "bonus": 5}], "abilita": [{"nome": "Arcano", "bonus": 5}],
+        "attacchi": [{"nome": "Dardo di fuoco", "colpire": 5, "danni": "1d10 fuoco"}],
+        "magie": [{"nome": "Sonno", "descrizione": "Addormenta."}],
+        "capacita": [{"nome": "Trance", "descrizione": "Medita."}],
+    }
+    finto = con_master([risposta("tool_use", strumento("s1", "scrivi_scheda", dal_master))])
+    r = client.post(f"/api/stanze/{codice}/personaggi",
+                    json={"nome": "Brina", "specie": "elfo", "classe": "mago", "origine": "sapiente"}).json()
+    scheda = r["scheda"]
+    assert scheda["storia"] == "Brina ha lasciato la biblioteca."
+    assert scheda["inventario"] == ["Libro", "Candela"]
+    assert scheda["abilita"] == {"Arcano": 5}
+    # Punti ferita fuori misura: resta il valore della base.
+    assert scheda["pf_max"] == base["pf_max"] == scheda["pf"]
+    richiesta = finto.richieste[0]
+    assert richiesta["tool_choice"] == {"type": "tool", "name": "scrivi_scheda"}
+    assert "thinking" not in richiesta
+    assert server.locanda.trova(codice).costi["chiamate"] == 1
+
+
+def test_se_il_master_non_risponde_resta_la_scheda_di_base(con_master, client):
+    con_master([RuntimeError("rete giu'")])
+    codice = client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"}).json()["codice"]
+    r = client.post(f"/api/stanze/{codice}/personaggi",
+                    json={"nome": "Orso", "specie": "nano", "classe": "guerriero", "origine": "soldato"})
+    assert r.status_code == 200
+    assert r.json()["scheda"]["ca"] == 18
+
+
+def test_a_sessione_iniziata_non_si_creano_personaggi(client):
+    codice = client.post("/api/campagne", json={"nome": "Nuova"}).json()["codice"]
+    server.locanda.trova(codice).iniziata = True
+    r = client.post(f"/api/stanze/{codice}/personaggi",
+                    json={"nome": "Orso", "specie": "nano", "classe": "guerriero", "origine": "soldato"})
+    assert r.status_code == 409
