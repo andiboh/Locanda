@@ -58,6 +58,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Per accendere il master, copia `.env.example` come `.env` e inserisci la tua chiave API
 di Anthropic. Il file `.env` resta solo sul tuo computer: non va mai su GitHub.
+Se la Locanda e' raggiungibile da internet, aggiungi `LOCANDA_PAROLA_DORDINE`: ogni
+pagina chiedera' la parola d'ordine, e dal codice QR i telefoni entreranno senza
+scriverla. Con un proxy https davanti, avvia uvicorn con `--proxy-headers`.
 Per la voce Google aggiungi nello stesso file `GOOGLE_TTS_API_KEY`, una chiave di un
 progetto Google Cloud con l'API Text-to-Speech attiva. Senza, restano la voce gratis e
 la scelta senza voce.

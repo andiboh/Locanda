@@ -1473,3 +1473,64 @@ Due controlli prima di chiamare il master, perche' ogni chiamata costa:
 
 Il costo della scrittura finisce nel conto della prima serata, insieme al resto: a fine
 serata la TV dice quanto e' costata, tutto compreso.
+
+## Passo ventuno: la porta con la parola d'ordine
+
+Finche' la Locanda gira sul portatile, nel Wi-Fi di casa, chi la raggiunge e' gia' al
+tavolo. Ma il passo successivo e' metterla su internet, e li' chiunque potrebbe aprire
+la pagina, creare campagne e far lavorare il master con i nostri crediti. Prima di
+uscire di casa serve una porta: la **parola d'ordine**.
+
+Se nel file `.env` (o nelle impostazioni del servizio in cloud) c'e'
+`LOCANDA_PAROLA_DORDINE`, ogni pagina la chiede. Se non c'e', tutto resta aperto come
+prima: a casa non cambia niente. Il codice sta in `app/accesso.py`.
+
+### Cookie e gettone
+
+Chiedere la parola d'ordine a ogni pagina sarebbe insopportabile. Si fa come tutti i
+siti: la si scrive una volta, e il server risponde con un **cookie**, un piccolo dato
+che il browser conserva e rimanda da solo a ogni richiesta. Il cookie vale un anno.
+
+Nel cookie pero' non mettiamo la parola d'ordine: mettiamo un **gettone** ricavato da
+lei con **HMAC**, una funzione che mescola la parola con una chiave segreta in un modo
+che non si puo' invertire. Se qualcuno legge il cookie, non scopre la parola. E se si
+cambia la parola d'ordine, cambia il gettone e tutti i vecchi accessi smettono di valere:
+e' il modo per "chiudere fuori" tutti in un colpo.
+
+Il cookie ha tre opzioni di sicurezza:
+
+- `httponly`: il JavaScript della pagina non lo puo' leggere, quindi uno script
+  malevolo non lo puo' rubare;
+- `samesite=lax`: il browser non lo manda quando la richiesta parte da un altro sito;
+- `secure`: online, in https, viaggia solo cifrato.
+
+### Il controllo in un punto solo: il middleware
+
+Il controllo non e' scritto in ogni pagina: e' un **middleware**, una funzione che il
+server esegue prima di ogni richiesta (lo stesso meccanismo del passo dodici, per la
+cache). Se il gettone manca, le pagine rimandano a `/accesso`, le API rispondono
+"401, serve la parola d'ordine". Restano libere solo la pagina di accesso e i file
+statici che le servono.
+
+Attenzione: i **WebSocket** non passano dai middleware http. Il canale della stanza
+controlla il cookie da solo, all'apertura. E' il tipo di buco che si apre se si pensa
+"tanto c'e' il middleware": per questo c'e' un test che prova a collegarsi senza cookie.
+
+### Il QR apre la porta
+
+Far scrivere una parola d'ordine sul telefono a ogni serata sarebbe scomodo. Il codice
+QR sulla TV contiene anche il gettone (`?chiave=...`): inquadrandolo, il server
+trasforma il gettone in cookie e il telefono e' dentro. Chi vede la TV e' al tavolo,
+quindi va bene. Il QR ora usa anche lo stesso schema della pagina: `https` online.
+
+### Due difese contro chi prova a indovinare
+
+- Un secondo di attesa a ogni parola sbagliata: provarne migliaia diventa lentissimo.
+- Il confronto con `hmac.compare_digest`, che impiega sempre lo stesso tempo: con un
+  confronto normale una parola "quasi giusta" farebbe rispondere il server un
+  soffio piu' tardi, e misurando quei tempi si potrebbe indovinarla lettera per
+  lettera. Si chiama **attacco a tempo** (*timing attack*).
+
+E dopo l'accesso la pagina torna dove si voleva andare, ma solo verso un percorso
+dello stesso sito: un indirizzo esterno nel parametro `dopo` viene ignorato. Altrimenti
+qualcuno potrebbe mandare un link che, dopo l'accesso, porta su un sito finto.
