@@ -478,6 +478,16 @@ async def chiudi_sessione(stanza: Stanza) -> None:
     # terrebbe occupato il turno per sempre e la sessione non si chiuderebbe.
     stanza.annulla_tiro()
     async with stanza.turno_master:
+        if not stanza.iniziata:
+            # Nessuno ha giocato (il master non ha mai aperto la storia): non c'e'
+            # niente da riassumere e la sessione non conta. Si salva e basta, e la
+            # prossima volta si riparte dalla stessa sessione.
+            stanza.partecipanti, stanza.giocatori_attesi = [], None
+            stanza.salva()
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+            await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
+                                    "conclusa": stanza.conclusa, "costo": 0, "giocata": False})
+            return
         await imposta_al_lavoro(stanza, True)
         try:
             claude = master_di(stanza)
@@ -510,7 +520,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         # Gli schermi tornano alla pagina iniziale: la serata e' finita.
         await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
-                                "conclusa": stanza.conclusa, "costo": costo})
+                                "conclusa": stanza.conclusa, "costo": costo, "giocata": True})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:
