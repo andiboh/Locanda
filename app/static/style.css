@@ -566,3 +566,16 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
   .schede-master { grid-template-columns: repeat(2, 1fr); }
   .schede-master [data-vista="storia"] { display: none; }
 }
+
+/* Schermate a passi della pagina iniziale */
+.scelta-gruppo button { padding: 1em 1.1em; }
+.scelta-gruppo button strong { font-size: 1.15em; }
+.torna-inizio { width: 100%; margin-top: 1em; }
+.pulsanti-demo .torna-inizio { margin-top: 0; }
+.avviso-master {
+  border-left: 4px solid var(--accento);
+  padding: 0.5em 0.8em;
+  margin: -0.4em 0 1em;
+  font-size: 0.9em;
+  background: color-mix(in srgb, var(--accento) 10%, transparent);
+}

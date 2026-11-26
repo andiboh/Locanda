@@ -1814,3 +1814,42 @@ Sul telefono lo schermo del master ha le linguette: una sezione alla volta. Su u
 un portatile, dai novecento pixel in su, una **media query** CSS cambia la disposizione:
 la storia a sinistra, sempre visibile e con lo scorrimento suo, e i comandi a destra. Lo
 stesso HTML, due impaginazioni: e' il **design responsivo**.
+
+## Passo ventinove: una schermata alla volta
+
+### Il problema
+
+La pagina iniziale mostrava tutto insieme: i tre pulsanti grandi, il pannello aperto
+sotto, e in fondo il riquadro per entrare dal telefono. Ogni funzione nuova allungava la
+pagina, e chi la apriva per la prima volta non sapeva dove guardare.
+
+### La soluzione: schermate e un pulsante Indietro
+
+Ora la pagina e' fatta di **schermate**, e se ne vede una sola:
+- l'inizio ha solo Nuova campagna, Continua e la demo;
+- Nuova campagna chiede prima che tipo di avventura: le ambientazioni pronte oppure
+  un'avventura vostra (su misura, importata, o la campagna che state gia' giocando);
+- poi il luogo, solo del gruppo scelto; i dettagli, se servono; il nome;
+- per ultime, sempre, le impostazioni della partita: chi fa il master e la difficolta'.
+
+Ogni schermata ha il suo **Indietro**. Dal primo passo, Indietro riporta all'inizio.
+
+Tecnicamente non ci sono pagine nuove: e' sempre lo stesso HTML, e una funzione
+(`mostraSchermata`) accende un pezzo e spegne gli altri con l'attributo `hidden`. E' il
+modo piu' semplice di fare una piccola **applicazione a pagina singola**: niente
+ricariche, e le scelte fatte restano in memoria mentre si va avanti e indietro.
+
+### Un dettaglio: cambiare idea
+
+Se si sceglie "ambientazioni pronte", si sceglie un luogo, poi si torna indietro e si
+passa a "un'avventura vostra", il luogo scelto prima non vale piu'. Il codice lo
+dimentica nel momento in cui cambia il gruppo. E' una regola generale delle procedure a
+passi: quando cambia una scelta, vanno rimesse in discussione quelle che dipendevano da
+lei.
+
+### L'avviso per il master umano
+
+Lo schermo del master umano mostra la storia, i tiri, i personaggi e i nemici insieme:
+su un telefono si sta stretti. Quando si sceglie il master umano compare un consiglio:
+meglio un tablet o un portatile. E' un **avviso contestuale**: compare solo quando
+serve, invece di stare sempre in pagina.

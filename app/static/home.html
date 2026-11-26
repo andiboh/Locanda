@@ -16,6 +16,9 @@
 
     <section class="pannello">
       <h2>Sulla TV</h2>
+      <!-- Una schermata alla volta: l'inizio ha solo le tre scelte, e ogni
+           schermata dopo ha il suo pulsante Indietro. -->
+      <div id="schermata-inizio">
       <p>Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.</p>
       <div class="scelte">
         <button type="button" id="apri-nuova" aria-controls="pannello-nuova" aria-expanded="false">Nuova campagna</button>
@@ -25,16 +28,19 @@
         <strong>Prima volta? Provate la demo</strong>
         <span>Mezz'ora, da uno a cinque giocatori, personaggi già pronti</span>
       </button>
+      </div>
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
         <form id="nuova">
           <!-- Una domanda per schermata, come la creazione del personaggio -->
           <p id="passo-nuova" class="tenue piccolo"></p>
-          <section class="passo-nuova" data-passo="luogo">
-          <p>Dove si gioca?</p>
-          <p class="gruppo-titolo">Ambientazioni pronte</p>
+          <section class="passo-nuova" data-passo="gruppo">
+          <p>Che avventura volete giocare?</p>
+          <div id="gruppo-nuova" class="scelta-master scelta-gruppo" role="radiogroup" aria-label="Che avventura"></div>
+          </section>
+          <section class="passo-nuova" data-passo="luogo" hidden>
+          <p id="domanda-luogo">Dove si gioca?</p>
           <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazioni pronte"></div>
-          <p class="gruppo-titolo">Oppure un'avventura vostra</p>
           <div id="ambientazioni-altre" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Avventure scritte dal master"></div>
           </section>
           <section class="passo-nuova" data-passo="dettagli" hidden>
@@ -76,6 +82,7 @@
           <section class="passo-nuova" data-passo="master" hidden>
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
+          <p class="avviso-master" hidden>Con il master umano è consigliabile che il master abbia almeno un tablet o un portatile: il suo schermo mostra molte informazioni insieme, la storia, i tiri e i nemici.</p>
           <p>Quanto è difficile?</p>
           <div id="difficolta-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà"></div>
           <button type="submit" id="crea">Crea la campagna</button>
@@ -90,23 +97,27 @@
       </div>
 
       <div id="pannello-continua" class="sotto-pannello" hidden>
+        <p>Quale campagna riprendete?</p>
         <div id="elenco-campagne" class="elenco-campagne"></div>
+        <button type="button" class="secondario torna-inizio">Indietro</button>
       </div>
 
       <div id="pannello-demo" class="sotto-pannello" hidden>
         <p id="demo-testo"></p>
         <p>Chi fa il master?</p>
         <div id="master-demo" class="scelta-master" role="radiogroup" aria-label="Chi fa il master nella demo"></div>
+        <p class="avviso-master" hidden>Con il master umano è consigliabile che il master abbia almeno un tablet o un portatile: il suo schermo mostra molte informazioni insieme, la storia, i tiri e i nemici.</p>
         <p>Quanto è difficile?</p>
         <div id="difficolta-demo" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà della demo"></div>
         <div class="pulsanti-demo">
           <button type="button" id="demo-via"></button>
           <button type="button" id="demo-da-capo" class="secondario" hidden>Ricomincia da capo con queste scelte</button>
+          <button type="button" class="secondario torna-inizio">Indietro</button>
         </div>
       </div>
     </section>
 
-    <section class="pannello">
+    <section id="pannello-telefono" class="pannello">
       <h2>Sul telefono</h2>
       <p>Scrivi il codice che vedi sulla TV.</p>
       <form id="entra" class="riga">
@@ -132,19 +143,30 @@
       return { ok: risposta.ok, dati: await risposta.json().catch(() => ({})) };
     }
 
-    // I pulsanti grandi aprono uno dei pannelli, e chiudono gli altri.
+    // Una schermata alla volta. L'inizio ha solo Nuova campagna, Continua e
+    // la demo; ognuna apre la sua schermata, che sostituisce l'inizio. Anche
+    // il riquadro del telefono si vede solo all'inizio, per non affollare.
     const pannelli = {
       "apri-nuova": "pannello-nuova", "apri-continua": "pannello-continua", "apri-demo": "pannello-demo",
     };
+    function mostraSchermata(idPannello) {
+      const inizio = idPannello === null;
+      document.getElementById("schermata-inizio").hidden = !inizio;
+      document.getElementById("pannello-telefono").hidden = !inizio;
+      for (const [idPulsante, altroPannello] of Object.entries(pannelli)) {
+        const aperto = altroPannello === idPannello;
+        document.getElementById(altroPannello).hidden = !aperto;
+        document.getElementById(idPulsante).setAttribute("aria-expanded", aperto);
+      }
+      window.scrollTo(0, 0);
+    }
     for (const [idPulsante, idPannello] of Object.entries(pannelli)) {
       document.getElementById(idPulsante).addEventListener("click", () => {
-        for (const [altroPulsante, altroPannello] of Object.entries(pannelli)) {
-          const aperto = altroPulsante === idPulsante;
-          document.getElementById(altroPannello).hidden = !aperto;
-          document.getElementById(altroPulsante).setAttribute("aria-expanded", aperto);
-        }
+        if (idPannello === "pannello-nuova") vaiAlPassoNuova(0);
+        mostraSchermata(idPannello);
       });
     }
+    document.querySelectorAll(".torna-inizio").forEach((b) => b.addEventListener("click", () => mostraSchermata(null)));
 
     // Un'icona a forma di puntina, disegnata in SVG: niente immagini esterne.
     const PUNTINA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
@@ -178,14 +200,15 @@
     // Le scelte della partita: chi fa il master e quanto e' difficile. Ogni
     // opzione e' un pulsante; le scelte valgono sia per la demo sia per una
     // campagna nuova. Senza chiave API si gioca solo con un master umano.
-    const scelte = { master: "pieno", difficolta: "media", ambientazione: null, personaggi: "nuovi" };
+    const scelte = { master: "pieno", difficolta: "media", gruppo: null, ambientazione: null, personaggi: "nuovi" };
     const TITOLI = {
       master: { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" },
       difficolta: { facile: "Facile", media: "Media", difficile: "Difficile", molto_difficile: "Molto difficile" },
       ambientazione: {},  // arrivano dal server con il catalogo
       personaggi: { nuovi: "Li create voi", pronti: "Già pronti" },
+      gruppo: { pronte: "Ambientazioni pronte", vostra: "Un'avventura vostra" },
     };
-    const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [] };
+    const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [], gruppo: [] };
 
     function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
       gruppi[tipo].push(contenitore);
@@ -200,11 +223,13 @@
         b.querySelector("span").textContent = descrizione;
         b.disabled = spenta(chiave);
         b.addEventListener("click", () => {
+          // Cambiando gruppo, il luogo scelto prima non vale piu'.
+          if (tipo === "gruppo" && scelte.gruppo !== chiave) scelte.ambientazione = null;
           scelte[tipo] = chiave;
           segnaScelte();
           mostraDettagli();
-          // Scelto il luogo, si passa da soli alla domanda dopo: un tocco in meno.
-          if (tipo === "ambientazione") setTimeout(() => vaiAlPassoNuova(passoNuova + 1), 250);
+          // Scelto il gruppo o il luogo, si passa da soli alla domanda dopo: un tocco in meno.
+          if (tipo === "ambientazione" || tipo === "gruppo") setTimeout(() => vaiAlPassoNuova(passoNuova + 1), 250);
         });
         return b;
       }));
@@ -229,6 +254,8 @@
           c.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.chiave === scelte[tipo]));
         }
       }
+      // Con il master umano, il consiglio sul tablet o il portatile.
+      document.querySelectorAll(".avviso-master").forEach((p) => { p.hidden = scelte.master !== "umano"; });
     }
 
     // La demo ha il suo pannello: se e' in corso si riprende, se e' finita si rigioca.
@@ -259,7 +286,13 @@
         await (await fetch("/api/campagne")).json();
       // Il catalogo delle ambientazioni: titolo, descrizione e per chi e' adatta.
       gruppi.ambientazione = [];
-      scelte.ambientazione = scelte.ambientazione || (ambientazioni[0] && ambientazioni[0].id);
+      gruppi.gruppo = [];
+      disegnaScelta(document.getElementById("gruppo-nuova"), "gruppo", {
+        pronte: "Storie già scritte, con luoghi e personaggi: si parte subito.",
+        vostra: master_disponibile
+          ? "Su misura, importata da un file, oppure la campagna che state già giocando."
+          : "Serve il master Claude, cioè la chiave API.",
+      }, (chiave) => chiave === "vostra" && !master_disponibile);
       TITOLI.ambientazione = Object.fromEntries(ambientazioni.map((a) => [a.id, a.nome]));
       TITOLI.ambientazione.su_misura = "Su misura";
       TITOLI.ambientazione.importata = "Importata";
@@ -271,9 +304,7 @@
         Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])));
       disegnaScelta(document.getElementById("ambientazioni-altre"), "ambientazione", scritte,
         () => !master_disponibile);
-      scritteDalMaster = Object.keys(ambientazioni_scritte);
-      // Il catalogo e' arrivato: il primo luogo e' gia' scelto, quindi Avanti si accende.
-      aggiornaAvantiNuova();
+      vaiAlPassoNuova(passoNuova);
       if (!master_disponibile) scelte.master = "umano";
       const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
       gruppi.master = [];
@@ -310,13 +341,13 @@
     // Nuova campagna, un passo alla volta. Il passo "dettagli" c'e' solo per le
     // avventure che scrive il master (spunti, file, campagna in corso).
     const campoNome = document.getElementById("nome-campagna");
-    const NUMERI_PASSO = ["uno", "due", "tre", "quattro"];
+    const NUMERI_PASSO = ["uno", "due", "tre", "quattro", "cinque"];
     let passoNuova = 0;
-    let scritteDalMaster = [];
 
     function passiNuova() {
-      const tutti = ["luogo", "dettagli", "nome", "master"];
-      return scritteDalMaster.includes(scelte.ambientazione) ? tutti : tutti.filter((p) => p !== "dettagli");
+      // Le impostazioni della partita (master e difficolta') sono sempre l'ultimo passo.
+      const tutti = ["gruppo", "luogo", "dettagli", "nome", "master"];
+      return scelte.gruppo === "vostra" ? tutti : tutti.filter((p) => p !== "dettagli");
     }
 
     function vaiAlPassoNuova(numero) {
@@ -327,7 +358,11 @@
       });
       document.getElementById("passo-nuova").textContent =
         `Passo ${NUMERI_PASSO[passoNuova]} di ${NUMERI_PASSO[passi.length - 1]}`;
-      document.getElementById("nuova-indietro").hidden = passoNuova === 0;
+      // Nel passo del luogo si vede solo il gruppo scelto prima.
+      const vostra = scelte.gruppo === "vostra";
+      document.getElementById("ambientazioni").hidden = vostra;
+      document.getElementById("ambientazioni-altre").hidden = !vostra;
+      document.getElementById("domanda-luogo").textContent = vostra ? "Che avventura vostra?" : "Dove si gioca?";
       // All'ultimo passo c'e' "Crea la campagna" al posto di Avanti.
       document.getElementById("nuova-avanti").hidden = passoNuova === passi.length - 1;
       aggiornaAvantiNuova();
@@ -336,12 +371,16 @@
 
     function aggiornaAvantiNuova() {
       const passo = passiNuova()[passoNuova];
-      document.getElementById("nuova-avanti").disabled =
+      document.getElementById("nuova-avanti").disabled = (passo === "gruppo" && !scelte.gruppo) ||
         (passo === "luogo" && !scelte.ambientazione) || (passo === "nome" && campoNome.value.trim() === "");
     }
 
     document.getElementById("nuova-avanti").addEventListener("click", () => vaiAlPassoNuova(passoNuova + 1));
-    document.getElementById("nuova-indietro").addEventListener("click", () => vaiAlPassoNuova(passoNuova - 1));
+    // Dal primo passo, Indietro torna alla schermata iniziale.
+    document.getElementById("nuova-indietro").addEventListener("click", () => {
+      if (passoNuova === 0) mostraSchermata(null);
+      else vaiAlPassoNuova(passoNuova - 1);
+    });
     campoNome.addEventListener("input", () => {
       aggiornaAvantiNuova();
       document.getElementById("errore-campagna").textContent = "";
