@@ -17,6 +17,9 @@ computer che fa da server. Nel repository ci sono solo gli esempi:
     esempi/demo               l'avventura dimostrativa di mezz'ora, che riparte
                               sempre pulita quando il server si riaccende
 
+Una campagna puo' anche nascere da un campagna.md scritto dal master: su misura
+dagli spunti dei giocatori, o importando un'avventura (vedi app/su_misura.py).
+
 Ogni ambientazione ha un ambientazione.json (nome e descrizione per la pagina
 iniziale), campagna.md, riassunti.md e, se vuole, personaggi.json. Se non ha
 personaggi suoi, usa i cinque personaggi pronti della demo.
@@ -133,14 +136,8 @@ def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA, personaggi_p
     if ambientazione != da_nome_a_id(ambientazione) or not (origine / "ambientazione.json").exists():
         raise ValueError("Ambientazione sconosciuta")
     nome = nome.strip()
-    id_campagna = da_nome_a_id(nome)
-    if not id_campagna:
-        raise ValueError("Scegli un nome per la campagna")
-    if id_campagna == ID_DEMO:
-        raise ValueError("Questo nome e' riservato alla demo: scegline un altro")
+    id_campagna = controlla_nome_nuovo(nome)
     destinazione = cartella(id_campagna)
-    if destinazione.exists():
-        raise FileExistsError("Esiste gia' una campagna con questo nome")
     # La scheda del catalogo non serve alla campagna: tutto il resto si copia.
     shutil.copytree(origine, destinazione, ignore=shutil.ignore_patterns("ambientazione.json"))
     if not personaggi_pronti:
@@ -152,6 +149,47 @@ def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA, personaggi_p
     elif not (destinazione / "personaggi.json").exists():
         shutil.copy(CARTELLA_DEMO / "personaggi.json", destinazione / "personaggi.json")
     scrivi_salvataggio(id_campagna, {"nome": nome, "sessione": 1})
+    return id_campagna
+
+
+def personaggi_demo() -> dict:
+    return json.loads((CARTELLA_DEMO / "personaggi.json").read_text(encoding="utf-8"))
+
+
+def controlla_nome_nuovo(nome: str) -> str:
+    """L'id della cartella di una campagna nuova, o un errore se il nome non va."""
+    id_campagna = da_nome_a_id(nome.strip())
+    if not id_campagna:
+        raise ValueError("Scegli un nome per la campagna")
+    if id_campagna == ID_DEMO:
+        raise ValueError("Questo nome e' riservato alla demo: scegline un altro")
+    if cartella(id_campagna).exists():
+        raise FileExistsError("Esiste gia' una campagna con questo nome")
+    return id_campagna
+
+
+def crea_scritta(nome: str, campagna_md: str, personaggi_pronti: bool = False,
+                 fonte: tuple[str, bytes] | None = None) -> str:
+    """Crea una campagna da un campagna.md scritto dal master (su misura o importata).
+
+    fonte, se c'e', e' il file originale dell'avventura importata (nome e contenuto):
+    lo teniamo nella cartella, per rileggerlo se serve.
+    """
+    id_campagna = controlla_nome_nuovo(nome)
+    destinazione = cartella(id_campagna)
+    destinazione.mkdir(parents=True)
+    testo = campagna_md.strip() + "\n"
+    if not personaggi_pronti:
+        testo += NOTA_PERSONAGGI_NUOVI
+    (destinazione / "campagna.md").write_text(testo, encoding="utf-8")
+    (destinazione / "riassunti.md").write_text("", encoding="utf-8")
+    personaggi = personaggi_demo() if personaggi_pronti else {}
+    (destinazione / "personaggi.json").write_text(json.dumps(personaggi, ensure_ascii=False, indent=2) + "\n",
+                                                  encoding="utf-8")
+    if fonte is not None:
+        nome_fonte, dati = fonte
+        (destinazione / nome_fonte).write_bytes(dati)
+    scrivi_salvataggio(id_campagna, {"nome": nome.strip(), "sessione": 1})
     return id_campagna
 
 

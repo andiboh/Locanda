@@ -24,6 +24,9 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   (bestia, non morto, costrutto e cosi' via) e una barra dei punti ferita che scende.
 - La scheda sul telefono mostra i bonus da aggiungere al dado: caratteristiche, abilita',
   tiri salvezza, attacchi, e poi magie e capacita'. Il master legge le stesse schede.
+- Oltre alle ambientazioni pronte, una campagna puo' essere **su misura** (si danno
+  pochi spunti e il master scrive l'avventura) o **importata** (si carica il PDF o il
+  testo di un'avventura trovata, e il master la adatta alla Locanda). Serve Claude.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
 - La TV puo' anche **leggere ad alta voce** il racconto del master, e il testo scorre
   insieme alla voce. Tre modi, scelti sulla TV e ricordati da ogni campagna: senza voce,

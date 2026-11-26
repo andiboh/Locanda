@@ -30,6 +30,20 @@
         <form id="nuova">
           <p>Dove si gioca?</p>
           <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazione"></div>
+          <!-- Su misura: gli spunti per il master -->
+          <div id="dettagli-su_misura" class="dettagli-avventura" hidden>
+            <label for="spunti">Che avventura volete? Luoghi, atmosfera, cosa vi piace fare. Il resto lo inventa il master.</label>
+            <textarea id="spunti" maxlength="4000" placeholder="Per esempio: un villaggio di pescatori, una nave fantasma nella nebbia, più enigmi che combattimenti, un po' di umorismo"></textarea>
+          </div>
+          <!-- Importata: un PDF o un testo da adattare -->
+          <div id="dettagli-importata" class="dettagli-avventura" hidden>
+            <label for="file-avventura">Caricate il file dell'avventura (PDF, oppure testo)</label>
+            <input type="file" id="file-avventura" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown">
+            <label for="testo-avventura">Oppure incollate qui il testo</label>
+            <textarea id="testo-avventura" placeholder="Il testo dell'avventura"></textarea>
+            <label for="note-avventura">Note per il master, se volete</label>
+            <input id="note-avventura" maxlength="2000" autocomplete="off" placeholder="Per esempio: tenete solo la prima parte, siamo in due">
+          </div>
           <p>Come si chiama la vostra campagna?</p>
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
           <p>I personaggi?</p>
@@ -39,6 +53,7 @@
           <p>Quanto è difficile?</p>
           <div id="difficolta-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà"></div>
           <button type="submit" id="crea" disabled>Crea la campagna</button>
+          <p id="attesa-campagna" class="pensa" hidden>Il master sta scrivendo la vostra avventura: ci vuole un minuto o due...</p>
         </form>
         <p id="errore-campagna" class="errore"></p>
       </div>
@@ -83,7 +98,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(dati),
       });
-      return { ok: risposta.ok, dati: await risposta.json() };
+      return { ok: risposta.ok, dati: await risposta.json().catch(() => ({})) };
     }
 
     // I pulsanti grandi aprono uno dei pannelli, e chiudono gli altri.
@@ -153,10 +168,17 @@
         b.querySelector("strong").textContent = TITOLI[tipo][chiave] || chiave;
         b.querySelector("span").textContent = descrizione;
         b.disabled = spenta(chiave);
-        b.addEventListener("click", () => { scelte[tipo] = chiave; segnaScelte(); });
+        b.addEventListener("click", () => { scelte[tipo] = chiave; segnaScelte(); mostraDettagli(); });
         return b;
       }));
       segnaScelte();
+    }
+
+    // Per le avventure scritte dal master servono gli spunti o il file.
+    function mostraDettagli() {
+      for (const tipo of ["su_misura", "importata"]) {
+        document.getElementById(`dettagli-${tipo}`).hidden = scelte.ambientazione !== tipo;
+      }
     }
 
     // La stessa scelta si vede accesa in tutti i pannelli.
@@ -192,14 +214,20 @@
     }
 
     async function mostraCampagne() {
-      const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni } =
+      const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni, ambientazioni_scritte } =
         await (await fetch("/api/campagne")).json();
       // Il catalogo delle ambientazioni: titolo, descrizione e per chi e' adatta.
       gruppi.ambientazione = [];
       scelte.ambientazione = scelte.ambientazione || (ambientazioni[0] && ambientazioni[0].id);
       TITOLI.ambientazione = Object.fromEntries(ambientazioni.map((a) => [a.id, a.nome]));
+      TITOLI.ambientazione.su_misura = "Su misura";
+      TITOLI.ambientazione.importata = "Importata";
+      // In fondo al catalogo, le due avventure che scrive il master: servono Claude.
+      const scritte = Object.fromEntries(Object.entries(ambientazioni_scritte).map(([k, v]) =>
+        [k, master_disponibile ? v : "Serve il master Claude, cioè la chiave API."]));
       disegnaScelta(document.getElementById("ambientazioni"), "ambientazione",
-        Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])));
+        { ...Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])), ...scritte },
+        (chiave) => chiave in ambientazioni_scritte && !master_disponibile);
       if (!master_disponibile) scelte.master = "umano";
       const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
       gruppi.master = [];
@@ -244,13 +272,56 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta, ambientazione: scelte.ambientazione, personaggi: scelte.personaggi });
+      const richiesta = { nome, master: scelte.master, difficolta: scelte.difficolta,
+                          ambientazione: scelte.ambientazione, personaggi: scelte.personaggi };
+      const errore = document.getElementById("errore-campagna");
+      try {
+        if (scelte.ambientazione === "su_misura") {
+          richiesta.spunti = document.getElementById("spunti").value;
+        } else if (scelte.ambientazione === "importata") {
+          Object.assign(richiesta, await leggiAvventura());
+        }
+      } catch (e) {
+        errore.textContent = e.message;
+        return;
+      }
+      // Scrivere un'avventura richiede un minuto o due: lo diciamo, e niente doppi clic.
+      const lunga = scelte.ambientazione === "su_misura" || scelte.ambientazione === "importata";
+      const pulsante = document.getElementById("crea");
+      pulsante.disabled = true;
+      document.getElementById("attesa-campagna").hidden = !lunga;
+      const { ok, dati } = await invia("/api/campagne", richiesta);
+      document.getElementById("attesa-campagna").hidden = true;
+      pulsante.disabled = false;
       if (!ok) {
-        document.getElementById("errore-campagna").textContent = dati.detail;
+        errore.textContent = dati.detail || "Qualcosa non ha funzionato. Riprovate.";
         return;
       }
       vaiAllaTv(dati);
     });
+
+    // Il file dell'avventura: un PDF va al server in base64 (testo che rappresenta
+    // dati binari); un file di testo si legge e si aggiunge al testo incollato.
+    async function leggiAvventura() {
+      const file = document.getElementById("file-avventura").files[0];
+      let testo = document.getElementById("testo-avventura").value;
+      let pdf = "";
+      if (file) {
+        if (file.size > 24 * 1024 * 1024) throw new Error("Il file è troppo grande: al massimo ventiquattro megabyte.");
+        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          pdf = await new Promise((fatto, errore) => {
+            const lettore = new FileReader();
+            lettore.onload = () => fatto(lettore.result.split(",")[1]);
+            lettore.onerror = () => errore(new Error("Non riesco a leggere il file."));
+            lettore.readAsDataURL(file);
+          });
+        } else {
+          testo = `${await file.text()}\n\n${testo}`;
+        }
+      }
+      if (!pdf && !testo.trim()) throw new Error("Caricate un file o incollate il testo dell'avventura.");
+      return { testo, pdf, note: document.getElementById("note-avventura").value };
+    }
 
     document.getElementById("entra").addEventListener("submit", async (evento) => {
       evento.preventDefault();

@@ -1411,3 +1411,65 @@ potrebbe cancellare il personaggio di un altro giocatore.
 Anche le chiavi dei personaggi si scelgono con cura: "Brìna" diventa `brina`, e se
 esiste gia' diventa `brina-2`. Due giocatori possono dare lo stesso nome senza che
 una scheda cancelli l'altra.
+
+## Passo venti: avventure su misura e avventure importate
+
+Oltre al catalogo, in "Nuova campagna" ci sono due ambientazioni che scrive il master:
+
+- **Su misura**: si scrivono due righe di spunti ("un faro sulla scogliera, una nave
+  fantasma, pochi combattimenti") e il master inventa una campagna intera.
+- **Importata**: si carica il PDF di un'avventura trovata, o se ne incolla il testo, e
+  il master la riscrive nel formato della Locanda: tradotta in italiano se serve,
+  adattata al primo livello e alle regole 2024, divisa in scene con prove e nemici.
+
+In entrambi i casi il risultato e' un `campagna.md` come quelli del catalogo, e da li'
+tutto funziona come sempre. Il codice sta in `app/su_misura.py`.
+
+### Insegnare un formato con un esempio
+
+Come fa il master a sapere com'e' fatto un buon `campagna.md`? Glielo mostriamo: nelle
+istruzioni c'e' una campagna vera del catalogo, le Miniere di Ferrobruno, come
+esempio del formato. E' una tecnica che si chiama **few-shot**: invece di descrivere
+a parole ogni dettaglio (le sezioni, il tono, come si scrivono le classi difficolta'),
+si da' un esempio ben fatto. Il modello capisce molto di piu' da un esempio che da un
+elenco di regole. L'esempio non e' copiato nel codice: si legge dal file, cosi' se
+miglioriamo l'ambientazione migliora anche l'esempio.
+
+### Un PDF dentro la richiesta
+
+Claude legge i PDF direttamente: il file si mette nel messaggio come blocco di tipo
+`document`, codificato in **base64** (un modo di scrivere dati binari con sole lettere
+e numeri, perche' una richiesta JSON puo' contenere solo testo). Il modello vede sia
+il testo sia le immagini delle pagine: anche le tabelle dei mostri e le mappe.
+
+Il percorso del file:
+
+1. Nel browser, `FileReader.readAsDataURL` legge il PDF e lo trasforma in base64.
+2. La pagina lo manda al server nel JSON della richiesta.
+3. Il server lo mette in un blocco `document` per Claude, e salva l'originale nella
+   cartella della campagna (`originale.pdf`), per poterlo riprendere in mano.
+
+Ci sono limiti: l'API accetta richieste fino a trentadue megabyte. Restiamo sotto i
+ventiquattro, e lo controlliamo sia nel browser (cosi' l'errore arriva subito) sia nel
+server (perche' **il server non si fida mai del browser**: chiunque puo' mandare una
+richiesta senza passare dalla nostra pagina).
+
+### Risposte lunghe: lo streaming
+
+Scrivere un'avventura intera richiede qualche minuto e molti token. Per le risposte
+lunghe la libreria di Anthropic chiede di usare lo **streaming**: la risposta arriva
+a pezzi mentre viene scritta, e la connessione resta viva. Senza, una richiesta di
+molti minuti rischierebbe di scadere a meta'. Noi non mostriamo i pezzi: aspettiamo il
+messaggio completo con `get_final_message()`. Lo streaming qui serve solo a tenere
+viva la connessione.
+
+### Non pagare per niente
+
+Due controlli prima di chiamare il master, perche' ogni chiamata costa:
+
+- il nome della campagna deve essere libero: se esiste gia', l'errore arriva subito,
+  prima di spendere per un'avventura che non si potrebbe salvare;
+- gli spunti, o il file, devono esserci.
+
+Il costo della scrittura finisce nel conto della prima serata, insieme al resto: a fine
+serata la TV dice quanto e' costata, tutto compreso.
