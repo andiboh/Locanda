@@ -631,7 +631,7 @@ def test_il_master_rifinisce_la_scheda(con_master, client):
         "magie": [{"nome": "Sonno", "descrizione": "Addormenta."}],
         "capacita": [{"nome": "Trance", "descrizione": "Medita."}],
     }
-    finto = con_master([risposta("tool_use", strumento("s1", "scrivi_scheda", dal_master))])
+    finto = con_master([risposta("end_turn", blocco_testo(json.dumps(dal_master)))])
     r = client.post(f"/api/stanze/{codice}/personaggi",
                     json={"nome": "Brina", "specie": "elfo", "classe": "mago", "origine": "sapiente"}).json()
     scheda = r["scheda"]
@@ -641,8 +641,8 @@ def test_il_master_rifinisce_la_scheda(con_master, client):
     # Punti ferita fuori misura: resta il valore della base.
     assert scheda["pf_max"] == base["pf_max"] == scheda["pf"]
     richiesta = finto.richieste[0]
-    assert richiesta["tool_choice"] == {"type": "tool", "name": "scrivi_scheda"}
-    assert "thinking" not in richiesta
+    assert richiesta["output_config"]["format"]["type"] == "json_schema"
+    assert "tool_choice" not in richiesta
     assert server.locanda.trova(codice).costi["chiamate"] == 1
 
 

@@ -412,17 +412,13 @@ def _elenco(proprieta: dict) -> dict:
                                        "required": list(proprieta), "additionalProperties": False}}
 
 
-# Lo schema della scheda che il master scrive. Con strict=True l'API garantisce
-# che la risposta lo rispetti. Gli oggetti con chiavi libere (abilita' e tiri
-# salvezza) qui sono elenchi di coppie nome e bonus: gli schemi stretti vogliono
-# sapere in anticipo i nomi di tutte le chiavi.
+# Lo schema della scheda che il master scrive. Con gli "output strutturati"
+# l'API garantisce che la risposta sia un JSON che lo rispetta. Gli oggetti con
+# chiavi libere (abilita' e tiri salvezza) qui sono elenchi di coppie nome e
+# bonus: lo schema vuole sapere in anticipo i nomi di tutte le chiavi.
 NOME_DESCRIZIONE = {"nome": {"type": "string"}, "descrizione": {"type": "string"}}
 NOME_BONUS = {"nome": {"type": "string"}, "bonus": {"type": "integer"}}
-STRUMENTO_SCHEDA = {
-    "name": "scrivi_scheda",
-    "description": "Scrive la scheda finale del personaggio di primo livello.",
-    "strict": True,
-    "input_schema": {
+SCHEMA_SCHEDA = {
         "type": "object",
         "properties": {
             "descrizione": {"type": "string"},
@@ -444,13 +440,12 @@ STRUMENTO_SCHEDA = {
         "required": ["descrizione", "storia", "pf_max", "ca", "iniziativa", "caratteristiche", "oro",
                      "inventario", "tiri_salvezza", "abilita", "attacchi", "magie", "capacita"],
         "additionalProperties": False,
-    },
 }
 
 ISTRUZIONI_SCHEDA = """Sei il master di una partita di Dungeons and Dragons quinta edizione, regole \
 2024, in italiano. Un giocatore ha appena creato il suo personaggio di primo livello dal telefono. \
-Ricevi le sue scelte e una scheda di base gia' calcolata con le regole. Rifiniscila e scrivila con \
-lo strumento scrivi_scheda.
+Ricevi le sue scelte e una scheda di base gia' calcolata con le regole. Rifiniscila e rispondi \
+con la scheda finale, nel formato JSON richiesto.
 
 - Tieni i numeri della base (punteggi, punti ferita, classe armatura, bonus) a meno di un errore \
 evidente di regole. Se correggi qualcosa, ricalcola tutto quello che ne dipende.

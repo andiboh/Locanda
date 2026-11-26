@@ -1374,18 +1374,27 @@ errore. Poi la funzione `unisci` controlla quello che torna: un valore fuori mis
 della base. E se Claude non risponde, il personaggio nasce lo stesso, con la base.
 E' un principio generale: **il modello propone, il codice controlla**.
 
-### Uno strumento obbligatorio
+### Una risposta in JSON garantito
 
-Per avere la scheda sempre nello stesso formato usiamo uno strumento, `scrivi_scheda`,
-con uno schema JSON stretto (`strict`), e lo rendiamo obbligatorio con
-`tool_choice`: Claude non puo' rispondere a parole, deve compilare lo strumento.
-Due dettagli imparati facendo:
+Per avere la scheda sempre nello stesso formato usiamo gli **output strutturati**:
+nella richiesta si passa uno schema JSON (`output_config.format`), e l'API garantisce
+che il testo della risposta sia un JSON valido secondo quello schema. Niente "quasi
+JSON" da aggiustare a mano.
 
-- Gli schemi stretti vogliono conoscere in anticipo i nomi di tutte le chiavi. Le
-  abilita' sono un oggetto con chiavi libere ("Arcano": cinque), quindi nello schema
-  diventano un elenco di coppie nome e bonus, e il codice le riconverte.
-- Con uno strumento obbligatorio non si puo' usare il ragionamento esteso
-  (*thinking*). Qui non serve: e' un compito breve e guidato.
+All'inizio avevamo usato un'altra strada: uno strumento `scrivi_scheda` reso
+obbligatorio con `tool_choice`. Rileggendo la documentazione abbiamo scoperto che
+Opus 5.5, il modello del master pieno, rifiuta gli strumenti obbligatori con un
+errore. Il nostro codice avrebbe ripiegato in silenzio sulla scheda di base, e non ce
+ne saremmo accorti: i test usano un client finto che accetta tutto. Lezione: **un
+test con un finto prova la nostra logica, non che l'API vera accetti la richiesta**.
+Per le cose dell'API bisogna leggere la documentazione aggiornata.
+
+Gli output strutturati hanno anche un vantaggio: si usano insieme al ragionamento
+(*thinking*), quindi il master puo' pensare prima di scrivere la scheda.
+
+Un dettaglio: lo schema vuole conoscere in anticipo i nomi di tutte le chiavi. Le
+abilita' sono un oggetto con chiavi libere ("Arcano": cinque), quindi nello schema
+diventano un elenco di coppie nome e bonus, e il codice le riconverte.
 
 E' una chiamata a parte, fuori dalla storia della partita: non sporca la
 conversazione del master e non rompe la cache del prompt della serata. Il costo si
