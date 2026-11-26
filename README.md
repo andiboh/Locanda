@@ -76,14 +76,24 @@ app/
   rete.py        l'indirizzo del portatile nella rete di casa, per il codice QR
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
-  campagna-esempio/  modello copiato per ogni campagna nuova:
-                     campagna.md, personaggi.json, riassunti.md
+  ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in
+                     Nuova campagna (ambientazione.json, campagna.md, riassunti.md e,
+                     se ha personaggi suoi, personaggi.json)
   demo/              l'avventura dimostrativa con cinque personaggi pronti
 campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/
   studio.md      documento di studio: decisioni, concetti, errori
 tests/           test automatici
 ```
+
+## Le ambientazioni
+
+In Nuova campagna si sceglie dove si gioca: il Guado delle Lucciole (mistero
+tranquillo), le Miniere di Ferrobruno (sotterranei), la Citta' delle Maschere
+(indagine) o il Bosco dei Sussurri (fiaba leggera). Ognuna ha la prima avventura
+pronta e qualche gancio per le successive. Per aggiungerne una basta una cartella
+nuova in `esempi/ambientazioni/` con gli stessi file: se non ha `personaggi.json`,
+usa i cinque personaggi pronti della demo.
 
 ## Le campagne
 

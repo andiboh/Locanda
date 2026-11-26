@@ -27,8 +27,10 @@
       </button>
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
-        <p>Come si chiama la vostra campagna? Partirà dall'ambientazione di esempio, il Guado delle Lucciole.</p>
         <form id="nuova">
+          <p>Dove si gioca?</p>
+          <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazione"></div>
+          <p>Come si chiama la vostra campagna?</p>
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
@@ -93,9 +95,6 @@
           document.getElementById(altroPannello).hidden = !aperto;
           document.getElementById(altroPulsante).setAttribute("aria-expanded", aperto);
         }
-        if (idPulsante === "apri-nuova") {
-          document.getElementById("nome-campagna").focus();
-        }
       });
     }
 
@@ -131,12 +130,13 @@
     // Le scelte della partita: chi fa il master e quanto e' difficile. Ogni
     // opzione e' un pulsante; le scelte valgono sia per la demo sia per una
     // campagna nuova. Senza chiave API si gioca solo con un master umano.
-    const scelte = { master: "pieno", difficolta: "media" };
+    const scelte = { master: "pieno", difficolta: "media", ambientazione: null };
     const TITOLI = {
       master: { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" },
       difficolta: { facile: "Facile", media: "Media", difficile: "Difficile", molto_difficile: "Molto difficile" },
+      ambientazione: {},  // arrivano dal server con il catalogo
     };
-    const gruppi = { master: [], difficolta: [] };
+    const gruppi = { master: [], difficolta: [], ambientazione: [] };
 
     function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
       gruppi[tipo].push(contenitore);
@@ -189,8 +189,14 @@
     }
 
     async function mostraCampagne() {
-      const { demo, campagne, modalita_master, master_disponibile, difficolta } =
+      const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni } =
         await (await fetch("/api/campagne")).json();
+      // Il catalogo delle ambientazioni: titolo, descrizione e per chi e' adatta.
+      gruppi.ambientazione = [];
+      scelte.ambientazione = scelte.ambientazione || (ambientazioni[0] && ambientazioni[0].id);
+      TITOLI.ambientazione = Object.fromEntries(ambientazioni.map((a) => [a.id, a.nome]));
+      disegnaScelta(document.getElementById("ambientazioni"), "ambientazione",
+        Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])));
       if (!master_disponibile) scelte.master = "umano";
       const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
       gruppi.master = [];
@@ -230,7 +236,7 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta });
+      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta, ambientazione: scelte.ambientazione });
       if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;
