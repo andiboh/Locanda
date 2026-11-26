@@ -9,8 +9,13 @@ Una campagna e' una cartella dentro campagne/ con quattro file:
                        conversazione con il master, costi
 
 La cartella campagne/ e' esclusa da Git: le campagne vere restano solo sul
-computer che fa da server. Nel repository c'e' solo esempi/campagna-esempio,
-che viene copiata ogni volta che si crea una campagna nuova.
+computer che fa da server. Nel repository ci sono solo due esempi:
+
+    esempi/campagna-esempio   copiata ogni volta che si crea una campagna nuova
+    esempi/demo               l'avventura dimostrativa di mezz'ora, che riparte
+                              sempre pulita quando il server si riaccende
+
+Le campagne fissate in cima all'elenco sono scritte in campagne/fissate.json.
 """
 
 import json
@@ -23,6 +28,9 @@ from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
 CARTELLA_ESEMPIO = RADICE / "esempi" / "campagna-esempio"
+CARTELLA_DEMO = RADICE / "esempi" / "demo"
+ID_DEMO = "demo"
+NOME_DEMO = "Demo: La Campana di Valfonda"
 
 
 def cartella_campagne() -> Path:
@@ -43,22 +51,46 @@ def cartella(id_campagna: str) -> Path:
 
 
 def elenca() -> list[dict]:
-    """Le campagne esistenti, dalla piu' recente."""
+    """Le campagne esistenti: prima le fissate, poi le altre, dalla piu' recente.
+
+    La demo non compare: ha un posto tutto suo in cima alla pagina iniziale.
+    """
     base = cartella_campagne()
     if not base.exists():
         return []
+    fissate = leggi_fissate()
     campagne = []
     for c in base.iterdir():
-        if not (c / "campagna.md").exists():
+        if c.name == ID_DEMO or not (c / "campagna.md").exists():
             continue
         salvataggio = leggi_salvataggio(c.name)
         campagne.append({
             "id": c.name,
             "nome": salvataggio.get("nome", c.name),
             "sessione": salvataggio.get("sessione", 1),
+            "fissata": c.name in fissate,
             "modificata": (c / "salvataggio.json").stat().st_mtime if (c / "salvataggio.json").exists() else 0,
         })
-    return sorted(campagne, key=lambda c: c["modificata"], reverse=True)
+    # Ordiniamo per due criteri: prima le fissate (True viene dopo False, da qui il reverse),
+    # poi a parita' la piu' recente.
+    return sorted(campagne, key=lambda c: (c["fissata"], c["modificata"]), reverse=True)
+
+
+def leggi_fissate() -> set[str]:
+    percorso = cartella_campagne() / "fissate.json"
+    return set(json.loads(percorso.read_text(encoding="utf-8"))) if percorso.exists() else set()
+
+
+def fissa(id_campagna: str, fissata: bool) -> None:
+    """Fissa o sgancia una campagna dalla cima dell'elenco."""
+    if not cartella(id_campagna).exists():
+        raise FileNotFoundError("Campagna non trovata")
+    fissate = leggi_fissate()
+    if fissata:
+        fissate.add(id_campagna)
+    else:
+        fissate.discard(id_campagna)
+    (cartella_campagne() / "fissate.json").write_text(json.dumps(sorted(fissate)), encoding="utf-8")
 
 
 def crea(nome: str) -> str:
@@ -67,12 +99,23 @@ def crea(nome: str) -> str:
     id_campagna = da_nome_a_id(nome)
     if not id_campagna:
         raise ValueError("Scegli un nome per la campagna")
+    if id_campagna == ID_DEMO:
+        raise ValueError("Questo nome e' riservato alla demo: scegline un altro")
     destinazione = cartella(id_campagna)
     if destinazione.exists():
         raise FileExistsError("Esiste gia' una campagna con questo nome")
     shutil.copytree(CARTELLA_ESEMPIO, destinazione)
     scrivi_salvataggio(id_campagna, {"nome": nome, "sessione": 1})
     return id_campagna
+
+
+def prepara_demo() -> None:
+    """Rimette la demo come nuova: cancella la partita precedente e ricopia l'esempio."""
+    destinazione = cartella(ID_DEMO)
+    if destinazione.exists():
+        shutil.rmtree(destinazione)
+    shutil.copytree(CARTELLA_DEMO, destinazione)
+    scrivi_salvataggio(ID_DEMO, {"nome": NOME_DEMO, "sessione": 1})
 
 
 def leggi_testo(id_campagna: str, file: str) -> str:

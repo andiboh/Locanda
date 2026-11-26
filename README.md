@@ -5,10 +5,13 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 
 ## Come funziona
 
-- Sulla TV si sceglie una **campagna**: si continua una gia' iniziata o se ne crea una
-  nuova partendo dalla campagna di esempio. La campagna si apre in una **stanza**, che
+- Sulla TV si sceglie tra **Nuova campagna** e **Continua una campagna**. In cima
+  all'elenco c'e' sempre la **demo**, "La Campana di Valfonda": una partita di mezz'ora,
+  da uno a cinque giocatori con personaggi gia' pronti, per vedere come funziona la
+  Locanda. Le altre campagne si possono fissare in cima con la puntina. La campagna si apre in una **stanza**, che
   mostra un codice di quattro lettere.
-- Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio.
+- Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio. Il
+  master racconta solo per i personaggi scelti, e calibra i nemici sul loro numero.
 - Dal telefono si scrive l'azione o si tira il dado; tutto compare sulla TV in tempo reale.
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
@@ -57,6 +60,7 @@ app/
 esempi/
   campagna-esempio/  modello copiato per ogni campagna nuova:
                      campagna.md, personaggi.json, riassunti.md
+  demo/              l'avventura dimostrativa con cinque personaggi pronti
 campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/
   studio.md      documento di studio: decisioni, concetti, errori
@@ -74,3 +78,5 @@ Ogni campagna e' una cartella dentro `campagne/`:
 - `salvataggio.json`: lo stato della partita, scritto in automatico.
 
 La cartella `campagne/` non va su GitHub: resta solo sul computer che fa da server.
+Contiene anche `fissate.json`, l'elenco delle campagne fissate in cima, e la cartella
+`demo/`, che viene ricopiata da `esempi/demo` ogni volta che la demo riparte.

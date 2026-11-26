@@ -26,12 +26,15 @@ def ricevi_fino_a(ws, condizione, massimo=20):
     raise AssertionError("Messaggio atteso non arrivato")
 
 
+def elenco(client) -> list:
+    return client.get("/api/campagne").json()["campagne"]
+
+
 def test_nuova_campagna_parte_dall_esempio(client):
-    assert client.get("/api/campagne").json() == []
+    assert elenco(client) == []
     codice = client.post("/api/campagne", json={"nome": "Il Guado"}).json()["codice"]
 
-    elenco = client.get("/api/campagne").json()
-    assert [(c["id"], c["nome"], c["sessione"]) for c in elenco] == [("il-guado", "Il Guado", 1)]
+    assert [(c["id"], c["nome"], c["sessione"]) for c in elenco(client)] == [("il-guado", "Il Guado", 1)]
     assert client.get(f"/api/stanze/{codice}").json()["campagna"] == "Il Guado"
     # I file dell'esempio sono stati copiati nella cartella della campagna.
     assert (campagne.cartella("il-guado") / "campagna.md").exists()
@@ -42,6 +45,7 @@ def test_nomi_doppi_o_vuoti_rifiutati(client):
     assert client.post("/api/campagne", json={"nome": "Prova"}).status_code == 200
     assert client.post("/api/campagne", json={"nome": "prova!"}).status_code == 409
     assert client.post("/api/campagne", json={"nome": "   "}).status_code == 400
+    assert client.post("/api/campagne", json={"nome": "Demo"}).status_code == 400
     assert client.post("/api/stanze", json={"campagna": "../segreti"}).status_code == 404
     assert client.post("/api/stanze", json={"campagna": "non-esiste"}).status_code == 404
 
@@ -144,3 +148,47 @@ def test_la_storia_si_salva_in_json(client, monkeypatch):
     salvato = json.loads((campagne.cartella("prova") / "salvataggio.json").read_text(encoding="utf-8"))
     risposta_salvata = salvato["storia"][1]["content"]
     assert risposta_salvata[0] == {"type": "thinking", "thinking": "", "signature": "firma"}
+
+
+def test_fissare_una_campagna(client):
+    client.post("/api/campagne", json={"nome": "Prima"})
+    client.post("/api/campagne", json={"nome": "Seconda"})
+    assert [c["id"] for c in elenco(client)] == ["seconda", "prima"]
+
+    assert client.post("/api/campagne/prima/fissa", json={"fissata": True}).status_code == 200
+    assert [(c["id"], c["fissata"]) for c in elenco(client)] == [("prima", True), ("seconda", False)]
+
+    client.post("/api/campagne/prima/fissa", json={"fissata": False})
+    assert [c["id"] for c in elenco(client)] == ["seconda", "prima"]
+    assert client.post("/api/campagne/../fissa", json={"fissata": True}).status_code == 404
+    assert client.post("/api/campagne/nessuna/fissa", json={"fissata": True}).status_code == 404
+
+
+def test_la_demo(client):
+    risposta = client.get("/api/campagne").json()
+    assert risposta["demo"]["in_corso"] is False
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    assert client.get("/api/campagne").json()["demo"]["in_corso"] is True
+    # La demo non compare tra le campagne normali.
+    assert elenco(client) == []
+
+    dati = client.get(f"/api/stanze/{codice}").json()
+    assert len(dati["personaggi"]) == 5
+
+    with client.websocket_connect(f"/ws/{codice}?personaggio=pim") as telefono:
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Apro la botola"})
+        ricevi_fino_a(telefono, lambda m: m["tipo"] == "voce")
+        # Riaprire la demo restituisce la stessa partita...
+        assert client.post("/api/demo", json={}).json()["codice"] == codice
+        assert server.locanda.trova(codice).diario
+        # ...mentre "da capo" la azzera, con lo stesso codice e Pim ancora al tavolo.
+        assert client.post("/api/demo", json={"da_capo": True}).json()["codice"] == codice
+        stato = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato")["stato"]
+        assert stato["diario"] == []
+        assert stato["al_tavolo"] == ["pim"]
+
+    # Dopo un riavvio del server la demo riparte pulita.
+    server.locanda.stanze.clear()
+    nuovo = client.post("/api/demo", json={}).json()["codice"]
+    assert server.locanda.trova(nuovo).diario == []

@@ -152,9 +152,32 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .home header { text-align: center; }
 .home .riga { display: flex; gap: 0.6em; }
 .home .codice-stanza { text-transform: uppercase; letter-spacing: 0.2em; }
-.elenco-campagne { display: grid; gap: 0.6em; margin-bottom: 1em; }
-.elenco-campagne button { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; text-align: left; }
-.elenco-campagne span { font-size: 0.8em; opacity: 0.8; }
+.home .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; }
+.home .scelte button { padding: 1em; font-size: 1.2em; }
+.home .scelte button[aria-expanded="false"] {
+  background: transparent;
+  color: var(--accento);
+  border: 2px solid var(--accento);
+}
+@media (max-width: 420px) { .home .scelte { grid-template-columns: 1fr; } }
+.sotto-pannello { margin-top: 1.2em; }
+.sotto-pannello > p:first-child { margin-top: 0; }
+.elenco-campagne { display: grid; gap: 0.6em; }
+.riga-campagna { display: flex; gap: 0.5em; }
+.riga-campagna .apri {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2em 1em;
+  text-align: left;
+}
+.riga-campagna .apri span { font-size: 0.8em; opacity: 0.8; }
+.riga-campagna.demo .apri { border-style: dashed; }
+button.piccolo { padding: 0.5em 0.8em; font-size: 0.95em; display: inline-flex; align-items: center; }
+button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo); color: var(--testo-tenue); }
 .errore { color: var(--rosso); min-height: 1.5em; margin: 0.5em 0 0; }
 
 /* Vista TV -------------------------------------------------------------- */
@@ -205,7 +228,9 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
   gap: 1em;
 }
 .telefono .scelta, .telefono #gioco { display: grid; gap: 0.8em; }
-.telefono .scelta button { font-size: 1.4em; padding: 1em; }
+.telefono .scelta button { font-size: 1.4em; padding: 0.8em 1em; text-align: left; display: grid; gap: 0.2em; }
+.telefono .scelta button span { font-size: 0.65em; opacity: 0.85; }
+.telefono .scelta button em { font-size: 0.6em; font-style: normal; }
 
 .pf .barra {
   height: 18px;

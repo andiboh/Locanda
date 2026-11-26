@@ -9,6 +9,8 @@ Indirizzi:
     /telefono/CODICE       la vista per il telefono di un giocatore
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
+    /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
+    /api/demo              apre la demo, o la ricomincia da capo
     /api/stanze/CODICE/costi   token usati e costo stimato del master
 
 Il master si accende da solo se nel file .env c'e' ANTHROPIC_API_KEY.
@@ -71,9 +73,50 @@ class AperturaStanza(BaseModel):
     campagna: str
 
 
+class Fissaggio(BaseModel):
+    fissata: bool
+
+
+class AperturaDemo(BaseModel):
+    da_capo: bool = False
+
+
+def stanza_aperta(id_campagna: str) -> Stanza | None:
+    return next((s for s in locanda.stanze.values() if s.campagna == id_campagna), None)
+
+
 @app.get("/api/campagne")
 def elenco_campagne():
-    return campagne.elenca()
+    return {
+        "demo": {"nome": campagne.NOME_DEMO, "in_corso": stanza_aperta(campagne.ID_DEMO) is not None},
+        "campagne": campagne.elenca(),
+    }
+
+
+@app.post("/api/campagne/{id_campagna}/fissa")
+def fissa_campagna(id_campagna: str, richiesta: Fissaggio):
+    try:
+        campagne.fissa(id_campagna, richiesta.fissata)
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(status_code=404, detail="Campagna non trovata")
+    return {"fissata": richiesta.fissata}
+
+
+@app.post("/api/demo")
+async def apri_demo(richiesta: AperturaDemo):
+    """Apre la demo. Se non e' gia' aperta, o se si chiede da capo, riparte pulita."""
+    stanza = stanza_aperta(campagne.ID_DEMO)
+    if stanza is None:
+        campagne.prepara_demo()
+        return {"codice": locanda.apri(campagne.ID_DEMO).codice}
+    if richiesta.da_capo:
+        # Aspettiamo che il master finisca il turno in corso, poi azzeriamo tutto.
+        async with stanza.turno_master:
+            campagne.prepara_demo()
+            stanza.ricarica()
+            stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"codice": stanza.codice}
 
 
 @app.post("/api/campagne")
@@ -105,7 +148,12 @@ def leggi_stanza(codice: str):
     return {
         "codice": stanza.codice,
         "campagna": stanza.nome_campagna,
-        "personaggi": {chiave: p["nome"] for chiave, p in stanza.personaggi.items()},
+        # Per la scelta dal telefono: nome, descrizione e se qualcuno lo sta gia' usando.
+        "personaggi": {
+            chiave: {"nome": p["nome"], "descrizione": p["descrizione"],
+                     "occupato": chiave in stanza.telefoni.values()}
+            for chiave, p in stanza.personaggi.items()
+        },
         "master": master is not None,
     }
 
@@ -131,6 +179,12 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         return
 
     await ws.accept()
+    if personaggio is not None:
+        stanza.telefoni[ws] = personaggio
+        if stanza.siede(personaggio):
+            # Un personaggio nuovo al tavolo: il master lo leggera' nello stato
+            # al prossimo turno, e da li' in poi racconta anche per lui.
+            stanza.salva()
     stanza.connessioni.add(ws)
     await ws.send_json({"tipo": "stato", "stato": stanza.stato()})
 
@@ -160,6 +214,7 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         pass
     finally:
         stanza.connessioni.discard(ws)
+        stanza.telefoni.pop(ws, None)
 
 
 def crea_voce(autore: str, messaggio: dict) -> dict | None:
