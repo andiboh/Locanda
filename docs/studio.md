@@ -1099,3 +1099,30 @@ dello schermo. All'inizio quindi il testo sta fermo (il lettore e' ancora nella
 parte visibile) e poi avanza alla sua velocita'. Invece di una velocita' fissa,
 legata ai pixel, usiamo una velocita' legata al contenuto: una frase breve e una
 lunga scorrono in modo diverso, ma si leggono con lo stesso ritmo.
+
+## Passo tredici: un tema nuovo, il Diario di bordo
+
+Il tema nasce dalle schede di Franco e Luna, preparate come pagina a parte durante
+la creazione dei personaggi: un taccuino di bordo macchiato di sale, carta verde
+mare, inchiostro scuro, un verde marea per gli accenti e un oro di lanterna per le
+cose importanti.
+
+Aggiungere un tema alla Locanda costa poco perche' i temi sono costruiti con le
+**variabili CSS** (passo quattro): ogni tema ridefinisce le stesse variabili
+(`--sfondo`, `--accento` e cosi' via) sotto il selettore `[data-tema="bordo"]`, e
+tutto il resto del foglio di stile le usa senza sapere quale tema e' attivo. Basta
+poi aggiungere il nome all'elenco `TEMI` sul server, e il pulsante compare da solo
+sulla TV.
+
+Questo tema fa due cose in piu' degli altri:
+
+- **Caratteri propri.** Usa Alegreya e Alegreya SC (maiuscoletto per i titoli),
+  scaricati da Google Fonts. Nella regola `font-family` dopo il carattere voluto
+  c'e' un elenco di riserva (Palatino, Georgia): se il portatile e' senza internet,
+  il browser usa il primo che trova. Alegreya ha i numeri "all'antica", di altezze
+  diverse; per punteggi e dadi sono meno leggibili, quindi chiediamo quelli dritti
+  con `font-variant-numeric: lining-nums`.
+- **Forme proprie.** Le regole che valgono solo dentro `[data-tema="bordo"]` possono
+  cambiare anche la forma degli elementi, non solo i colori: i riquadri delle
+  caratteristiche diventano le "pietre di marea" delle schede, con
+  `border-radius` diversi in alto e in basso.
