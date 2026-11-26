@@ -233,3 +233,28 @@ def test_una_sessione_mai_cominciata_non_conta(client):
     assert salvataggio["partecipanti"] == []
     assert campagne.leggi_testo("prova", "riassunti.md").strip() == ""
     assert client.get("/api/campagne").json()["campagne"][0]["sessione"] == 1
+
+
+def test_catalogo_delle_ambientazioni(client):
+    catalogo = client.get("/api/campagne").json()["ambientazioni"]
+    ids = [a["id"] for a in catalogo]
+    # La piu' semplice per prima, poi le altre; ognuna con nome e descrizione.
+    assert ids[0] == "guado-delle-lucciole"
+    assert {"miniere-di-ferrobruno", "citta-delle-maschere", "bosco-dei-sussurri"} <= set(ids)
+    assert all(a["nome"] and a["descrizione"] and a["per_chi"] for a in catalogo)
+
+
+def test_campagna_da_un_altra_ambientazione(client):
+    codice = client.post("/api/campagne", json={"nome": "Sotto la montagna",
+                                                "ambientazione": "miniere-di-ferrobruno"}).json()["codice"]
+    assert "Ferrobruno" in campagne.leggi_testo("sotto-la-montagna", "campagna.md")
+    # Senza personaggi suoi, l'ambientazione usa i cinque personaggi pronti.
+    nomi = [p["nome"] for p in client.get(f"/api/stanze/{codice}").json()["personaggi"].values()]
+    assert nomi == ["Ilda", "Fosco", "Pim", "Serena", "Cedro"]
+    assert not (campagne.cartella("sotto-la-montagna") / "ambientazione.json").exists()
+
+
+def test_ambientazione_sconosciuta(client):
+    for sbagliata in ("non-esiste", "../demo"):
+        risposta = client.post("/api/campagne", json={"nome": "Prova", "ambientazione": sbagliata})
+        assert risposta.status_code == 400

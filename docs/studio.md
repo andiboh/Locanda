@@ -1165,3 +1165,40 @@ cambia tra demo e campagna. Con un agente, una parte del comportamento si
 programma in Python (cosa succede ai dati) e una parte si scrive in italiano (cosa
 deve fare il master dopo). Il risultato che lo strumento restituisce e' il ponte tra
 le due: e' scritto per essere letto dal modello.
+
+## Passo sedici: il catalogo delle ambientazioni
+
+Fino a qui ogni campagna nuova partiva dallo stesso esempio, il Guado delle
+Lucciole. Ora la cartella `esempi/ambientazioni/` e' un catalogo: ogni sottocartella
+e' un'ambientazione, e la pagina iniziale le mostra tutte in Nuova campagna.
+
+### I dati descrivono, il codice legge
+
+Aggiungere un'ambientazione non richiede di toccare il codice: basta una cartella
+con un piccolo `ambientazione.json` (nome, descrizione, per chi e' adatta) e il solito
+`campagna.md`. La funzione `elenca_ambientazioni()` scorre le cartelle e legge le
+schede: il catalogo e' **guidato dai dati**. E' lo stesso principio dei temi (passo
+quattro e tredici): il codice sa *come* mostrare un'ambientazione, i file dicono
+*quali* ci sono.
+
+Quando si crea la campagna, `shutil.copytree` copia la cartella scelta con un
+parametro `ignore` che lascia fuori `ambientazione.json`: serve al catalogo, non alla
+partita. Se l'ambientazione non ha personaggi suoi, si copiano i cinque personaggi
+pronti della demo: una sola copia delle schede, riusata da tutte.
+
+### Non fidarsi del nome che arriva dal browser
+
+Il browser manda l'id dell'ambientazione scelta, per esempio
+`miniere-di-ferrobruno`, e il server lo usa per costruire un percorso su disco. Un
+valore come `../demo` potrebbe far uscire dalla cartella del catalogo: e' il classico
+attacco detto **path traversal**. La difesa: l'id deve essere uguale alla sua versione
+"ripulita" (solo lettere minuscole, numeri e trattini) e deve esistere davvero nel
+catalogo. C'e' un test apposta.
+
+### Scrivere un'ambientazione per un agente
+
+Ogni `campagna.md` ha la stessa struttura: ambientazione, PNG, indicazioni per il
+master, la prima avventura in quattro scene con classi difficolta' e nemici gia'
+calcolati, i ganci per le avventure successive e la scena d'apertura. E' un **prompt**
+a tutti gli effetti, letto dal master a ogni sessione: piu' e' concreto (numeri,
+nomi, scelte possibili), meno il master deve inventare, e piu' la partita e' coerente.

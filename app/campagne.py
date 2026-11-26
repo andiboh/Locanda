@@ -10,11 +10,16 @@ Una campagna e' una cartella dentro campagne/ con questi file:
                        conversazione con il master, costi
 
 La cartella campagne/ e' esclusa da Git: le campagne vere restano solo sul
-computer che fa da server. Nel repository ci sono solo due esempi:
+computer che fa da server. Nel repository ci sono solo gli esempi:
 
-    esempi/campagna-esempio   copiata ogni volta che si crea una campagna nuova
+    esempi/ambientazioni/*    il catalogo delle ambientazioni: una campagna nuova
+                              parte copiando quella scelta
     esempi/demo               l'avventura dimostrativa di mezz'ora, che riparte
                               sempre pulita quando il server si riaccende
+
+Ogni ambientazione ha un ambientazione.json (nome e descrizione per la pagina
+iniziale), campagna.md, riassunti.md e, se vuole, personaggi.json. Se non ha
+personaggi suoi, usa i cinque personaggi pronti della demo.
 
 Le campagne fissate in cima all'elenco sono scritte in campagne/fissate.json.
 """
@@ -28,7 +33,8 @@ from datetime import date
 from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
-CARTELLA_ESEMPIO = RADICE / "esempi" / "campagna-esempio"
+CARTELLA_AMBIENTAZIONI = RADICE / "esempi" / "ambientazioni"
+AMBIENTAZIONE_PREDEFINITA = "guado-delle-lucciole"
 CARTELLA_DEMO = RADICE / "esempi" / "demo"
 ID_DEMO = "demo"
 NOME_DEMO = "Demo: La Campana di Valfonda"
@@ -95,8 +101,23 @@ def fissa(id_campagna: str, fissata: bool) -> None:
     (cartella_campagne() / "fissate.json").write_text(json.dumps(sorted(fissate)), encoding="utf-8")
 
 
-def crea(nome: str) -> str:
-    """Crea una campagna nuova copiando quella di esempio. Restituisce il suo id."""
+def elenca_ambientazioni() -> list[dict]:
+    """Il catalogo per la pagina iniziale: id, nome, descrizione, per chi e' adatta."""
+    elenco = []
+    for c in sorted(CARTELLA_AMBIENTAZIONI.iterdir()):
+        scheda = c / "ambientazione.json"
+        if c.is_dir() and scheda.exists():
+            elenco.append({"id": c.name, **json.loads(scheda.read_text(encoding="utf-8"))})
+    # Quella predefinita per prima: e' la piu' semplice per cominciare.
+    elenco.sort(key=lambda a: a["id"] != AMBIENTAZIONE_PREDEFINITA)
+    return elenco
+
+
+def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA) -> str:
+    """Crea una campagna nuova copiando l'ambientazione scelta. Restituisce il suo id."""
+    origine = CARTELLA_AMBIENTAZIONI / ambientazione
+    if ambientazione != da_nome_a_id(ambientazione) or not (origine / "ambientazione.json").exists():
+        raise ValueError("Ambientazione sconosciuta")
     nome = nome.strip()
     id_campagna = da_nome_a_id(nome)
     if not id_campagna:
@@ -106,7 +127,10 @@ def crea(nome: str) -> str:
     destinazione = cartella(id_campagna)
     if destinazione.exists():
         raise FileExistsError("Esiste gia' una campagna con questo nome")
-    shutil.copytree(CARTELLA_ESEMPIO, destinazione)
+    # La scheda del catalogo non serve alla campagna: tutto il resto si copia.
+    shutil.copytree(origine, destinazione, ignore=shutil.ignore_patterns("ambientazione.json"))
+    if not (destinazione / "personaggi.json").exists():
+        shutil.copy(CARTELLA_DEMO / "personaggi.json", destinazione / "personaggi.json")
     scrivi_salvataggio(id_campagna, {"nome": nome, "sessione": 1})
     return id_campagna
 

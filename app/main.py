@@ -84,6 +84,7 @@ def pagina_telefono(codice: str):
 
 class NuovaCampagna(BaseModel):
     nome: str
+    ambientazione: str = campagne.AMBIENTAZIONE_PREDEFINITA
     master: str = "pieno"
     difficolta: str = "media"
 
@@ -134,6 +135,7 @@ def elenco_campagne():
         "modalita_master": MODALITA,
         "master_disponibile": master is not None,
         "difficolta": DIFFICOLTA,
+        "ambientazioni": campagne.elenca_ambientazioni(),
         "demo": {
             "nome": campagne.NOME_DEMO,
             "in_corso": demo is not None,
@@ -182,7 +184,7 @@ async def apri_demo(richiesta: AperturaDemo):
 @app.post("/api/campagne")
 def nuova_campagna(richiesta: NuovaCampagna):
     try:
-        id_campagna = campagne.crea(richiesta.nome)
+        id_campagna = campagne.crea(richiesta.nome, richiesta.ambientazione)
     except FileExistsError as errore:
         raise HTTPException(status_code=409, detail=str(errore))
     except ValueError as errore:
