@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <div id="sfondo-scena" class="sfondo-scena" aria-hidden="true"></div>
   <main class="home">
     <header>
       <h1>La Locanda dei Viandanti</h1>
@@ -129,7 +130,9 @@
   </main>
 
   <script src="/static/comune.js"></script>
+  <script src="/static/sfondi.js"></script>
   <script>
+    mostraSfondo(document.getElementById("sfondo-scena"), "locanda", "notte", "");
     function vaiAllaTv(dati) {
       window.location.href = `/tv/${dati.codice}`;
     }

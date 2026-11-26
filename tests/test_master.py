@@ -97,7 +97,8 @@ def test_turno_con_strumenti(con_master, client):
                                                  "modificatore": 1, "motivo": "Percezione", "cd": 12})),
         risposta("tool_use",
                  strumento("t2", "modifica_pf", {"personaggio": "tobia", "variazione": -3, "motivo": "trappola"}),
-                 strumento("t3", "cambia_scena", {"titolo": "Il molo dei Fanali"})),
+                 strumento("t3", "cambia_scena", {"titolo": "Il molo dei Fanali",
+                                                    "ambiente": "porto", "momento": "tramonto"})),
         risposta("end_turn", blocco_testo("La lama scatta. Cosa fate?")),
     ])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
@@ -125,6 +126,8 @@ def test_turno_con_strumenti(con_master, client):
 
         stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["scena"] == "Il molo dei Fanali")
         assert stato["stato"]["personaggi"]["tobia"]["pf"] == 8
+        # Lo sfondo della TV segue la scena.
+        assert (stato["stato"]["ambiente"], stato["stato"]["momento"]) == ("porto", "tramonto")
 
         finale = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
         assert finale["voce"]["testo"] == "La lama scatta. Cosa fate?"

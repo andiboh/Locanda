@@ -150,3 +150,37 @@ def test_la_storia_preparata_per_il_master(client, monkeypatch):
     # Il codice controlla quello che arriva: tipo sconosciuto e punti ferita assurdi corretti.
     assert pronta["nemici"][0] == {"nome": "Lupo", "tipo": "mostro", "pf": 500, "ca": 13, "attacco": "morso"}
     assert client.get(url).json()["preparazione"]["scene"][0]["brani"] == ["Piove."]
+
+
+def test_sfondi_scena_controllati():
+    """Un ambiente sconosciuto non cambia lo sfondo; la preparazione ha sempre ambiente e momento."""
+    import asyncio
+
+    from app import master, preparazione
+    from app.stanze import Stanza
+
+    stanza = Stanza(codice="SFON", campagna="x", nome_campagna="x", personaggi={})
+
+    async def nessuno(_):
+        return None
+
+    asyncio.run(master.esegui_strumento(stanza, "cambia_scena",
+                                        {"titolo": "Il bosco", "ambiente": "foresta", "momento": "giorno"}, nessuno))
+    assert (stanza.scena, stanza.ambiente, stanza.momento) == ("Il bosco", "foresta", "giorno")
+    asyncio.run(master.esegui_strumento(stanza, "cambia_scena",
+                                        {"titolo": "Altrove", "ambiente": "luna", "momento": "mezzodi"}, nessuno))
+    assert (stanza.scena, stanza.ambiente, stanza.momento) == ("Altrove", "foresta", "giorno")
+
+    pulita = preparazione.pulisci({"scene": [{"titolo": "Uno", "brani": ["a"], "note": "", "nemici": [],
+                                              "ambiente": "spazio"}], "nemici": []})
+    assert (pulita["scene"][0]["ambiente"], pulita["scene"][0]["momento"]) == ("locanda", "notte")
+
+
+def test_sfondi_uguali_nel_codice_e_nel_disegno():
+    """Gli ambienti che il master puo' scegliere sono tutti disegnati in sfondi.js."""
+    from pathlib import Path
+
+    from app import master
+    disegni = (Path(__file__).parent.parent / "app" / "static" / "sfondi.js").read_text(encoding="utf-8")
+    for ambiente in master.AMBIENTI:
+        assert f"  {ambiente}:" in disegni or f"  {ambiente}(" in disegni, ambiente

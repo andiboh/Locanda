@@ -78,6 +78,11 @@ GUIDA_DIFFICOLTA = {
     "personaggio e' possibile. Resta pero' giusto: ogni pericolo si puo' intuire o evitare.",
 }
 # I tipi di nemico: ognuno ha la sua immagine sulla TV.
+# Gli sfondi della TV: devono essere gli stessi disegnati in static/sfondi.js.
+AMBIENTI = ("locanda", "villaggio", "citta", "porto", "mare", "foresta", "palude", "montagna", "strada",
+            "rovine", "castello", "tempio", "grotta", "sotterraneo")
+MOMENTI = ("giorno", "tramonto", "notte")
+
 TIPI_NEMICO = {"bestia", "non_morto", "umanoide", "mostro", "costrutto", "pianta", "drago", "spirito"}
 
 NOMI_CARATTERISTICHE = {"FOR": "Forza", "DES": "Destrezza", "COS": "Costituzione",
@@ -120,7 +125,9 @@ sconfitti, in fuga o convinti) usa togli_nemici. I punti ferita dei nemici sono 
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
-- Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
+- Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
+piu' vicino tra quelli disegnati e il momento del giorno: la TV cambia l'immagine di sfondo. Usalo \
+anche all'inizio di ogni serata, per la prima scena.
 - Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
 con piu' di una soluzione possibile.
 
@@ -356,12 +363,18 @@ def strumenti(stanza: Stanza) -> list[dict]:
         },
         {
             "name": "cambia_scena",
-            "description": "Cambia la scena mostrata sulla TV quando il gruppo arriva in un luogo nuovo.",
+            "description": "Cambia la scena mostrata sulla TV quando il gruppo arriva in un luogo nuovo: "
+            "il titolo in alto e l'immagine di sfondo.",
             "strict": True,
             "input_schema": {
                 "type": "object",
-                "properties": {"titolo": {"type": "string", "description": "Breve, per esempio: Il molo dei Fanali."}},
-                "required": ["titolo"],
+                "properties": {
+                    "titolo": {"type": "string", "description": "Breve, per esempio: Il molo dei Fanali."},
+                    "ambiente": {"type": "string", "enum": list(AMBIENTI),
+                                 "description": "Lo sfondo disegnato piu' vicino al luogo."},
+                    "momento": {"type": "string", "enum": list(MOMENTI)},
+                },
+                "required": ["titolo", "ambiente", "momento"],
                 "additionalProperties": False,
             },
         },
@@ -448,7 +461,12 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         return json.dumps({"nemici_in_scena": []})
 
     if nome == "cambia_scena":
-        stanza.scena = dati["titolo"]
+        stanza.scena = str(dati["titolo"])[:80]
+        # Se l'ambiente manca o non e' tra quelli disegnati, lo sfondo resta quello di prima.
+        if dati.get("ambiente") in AMBIENTI:
+            stanza.ambiente = dati["ambiente"]
+        if dati.get("momento") in MOMENTI:
+            stanza.momento = dati["momento"]
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
 
