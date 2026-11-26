@@ -319,7 +319,11 @@
         mostraMasterAlLavoro(messaggio.al_lavoro);
       } else if (messaggio.tipo === "sessione_chiusa") {
         // Un saluto di qualche secondo, poi si torna alla pagina iniziale.
-        if (messaggio.conclusa) {
+        if (messaggio.giocata === false) {
+          document.getElementById("fine-titolo").textContent = "Partita salvata.";
+          document.getElementById("fine-testo").textContent =
+            `Stasera non si è ancora giocato: la prossima volta si riparte dalla sessione ${messaggio.sessione}.`;
+        } else if (messaggio.conclusa) {
           document.getElementById("fine-titolo").textContent = "Avventura conclusa.";
           document.getElementById("fine-testo").textContent = "Grazie per aver giocato alla Locanda!";
         }

@@ -214,3 +214,22 @@ def test_storia_interrotta_a_meta_turno():
     assert storia_coerente(turno_finito + a_meta) == turno_finito
     assert storia_coerente(a_meta) == []
     assert storia_coerente([]) == []
+
+
+def test_una_sessione_mai_cominciata_non_conta(client):
+    # Qualcuno ha premuto Inizia, ma il master non ha mai aperto la storia.
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        tv.send_json({"tipo": "giocatori", "numero": 2})
+        telefono.send_json({"tipo": "pronto"})
+        tv.send_json({"tipo": "chiudi_sessione"})
+        fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa")
+        assert (fine["sessione"], fine["giocata"], fine["costo"]) == (1, False, 0)
+    salvataggio = campagne.leggi_salvataggio("prova")
+    assert salvataggio["sessione"] == 1
+    assert salvataggio["partecipanti"] == []
+    assert campagne.leggi_testo("prova", "riassunti.md").strip() == ""
+    assert client.get("/api/campagne").json()["campagne"][0]["sessione"] == 1

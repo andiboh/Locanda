@@ -1126,3 +1126,21 @@ Questo tema fa due cose in piu' degli altri:
   cambiare anche la forma degli elementi, non solo i colori: i riquadri delle
   caratteristiche diventano le "pietre di marea" delle schede, con
   `border-radius` diversi in alto e in basso.
+
+## Passo quattordici: la sessione che non c'e' stata
+
+Provando la campagna vera, Andrea ha aperto la stanza, ha scelto Franco e ha
+chiuso senza giocare. Risultato: la campagna e' passata alla sessione successiva,
+come se si fosse giocato. "Chiudi la sessione" non controllava se la sessione fosse
+davvero cominciata.
+
+Lo stato aveva gia' l'informazione giusta: `iniziata` diventa vero solo quando il
+master apre la storia. Ora, se la sessione non e' iniziata, chiudere vuol dire solo
+salvare: niente riassunto, niente costo, il numero della sessione resta lo stesso,
+e la TV lo dice ("la prossima volta si riparte dalla sessione due").
+
+Da qui una distinzione utile, discussa con Andrea: la **sessione** e' la serata al
+tavolo, l'**avventura** e' un capitolo della storia. Fermarsi a meta' di un dungeon e'
+normale: la serata si chiude, il master scrive il riassunto sapendo dove siete, e la
+volta dopo si riparte da li'. Per una pausa breve invece non serve chiudere niente:
+la partita si salva dopo ogni azione.
