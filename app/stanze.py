@@ -77,6 +77,8 @@ class Stanza:
     fine_in_arrivo: str | None = None
     # Nelle campagne le avventure sono capitoli: qui quelle gia' concluse.
     avventure: list = field(default_factory=list)
+    # I nemici in scena, mostrati sulla TV: nome, tipo, punti ferita.
+    nemici: list = field(default_factory=list)
     # Quanto e' dura la partita: "facile", "media", "difficile", "molto_difficile".
     difficolta: str = "media"
     iniziata: bool = False
@@ -115,6 +117,7 @@ class Stanza:
             iniziata=s.get("iniziata", False),
             conclusa=s.get("conclusa", False),
             avventure=s.get("avventure", []),
+            nemici=s.get("nemici", []),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
@@ -130,7 +133,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
-                      "conclusa", "avventure", "costi"):
+                      "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -207,6 +210,7 @@ class Stanza:
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
             "avventure": self.avventure,
+            "nemici": self.nemici,
             "costi": self.costi,
         })
 
@@ -225,6 +229,7 @@ class Stanza:
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
             "avventure": self.avventure,
+            "nemici": self.nemici,
             "tiro_atteso": self.tiro_atteso,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,

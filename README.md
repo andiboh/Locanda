@@ -18,6 +18,8 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   salvezza, il master si ferma e sul telefono compare una finestra con il dado e la soglia
   da raggiungere: si preme "Tira!", il dado rotola un attimo e appare il risultato,
   insieme sulla TV. I dadi dei nemici li tira il master.
+- Nei combattimenti la TV mostra i nemici in scena, ognuno con un'immagine del suo tipo
+  (bestia, non morto, costrutto e cosi' via) e una barra dei punti ferita che scende.
 - La scheda sul telefono mostra i bonus da aggiungere al dado: caratteristiche, abilita',
   tiri salvezza, attacchi, e poi magie e capacita'. Il master legge le stesse schede.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
