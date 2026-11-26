@@ -9,7 +9,11 @@
     "iniziativa": 0,
     "caratteristiche": {"FOR": 16, "DES": 10, "COS": 16, "INT": 8, "SAG": 12, "CAR": 10},
     "oro": 10,
-    "inventario": ["Ascia da guerra", "Scudo", "Tre giavellotti", "Cotta di maglia", "Corda di canapa"]
+    "inventario": ["Ascia da guerra", "Scudo", "Tre giavellotti", "Cotta di maglia", "Corda di canapa"],
+    "tiri_salvezza": {"Forza": 5, "Costituzione": 5},
+    "abilita": {"Atletica": 5, "Percezione": 3, "Intimidire": 2},
+    "attacchi": [{"nome": "Ascia da guerra", "colpire": 5, "danni": "1d8+3 taglienti"}, {"nome": "Giavellotto, anche lanciato", "colpire": 5, "danni": "1d6+3 perforanti"}],
+    "capacita": [{"nome": "Recuperare energie", "descrizione": "Una volta per partita recupera 1d10+1 punti ferita."}, {"nome": "Scurovisione", "descrizione": "Vede al buio come in penombra."}, {"nome": "Resilienza nanica", "descrizione": "Vantaggio ai tiri salvezza contro il veleno."}]
   },
   "fosco": {
     "nome": "Fosco",
@@ -21,7 +25,12 @@
     "iniziativa": 3,
     "caratteristiche": {"FOR": 8, "DES": 16, "COS": 12, "INT": 16, "SAG": 12, "CAR": 10},
     "oro": 12,
-    "inventario": ["Bastone", "Libro degli incantesimi", "Borsa dei componenti", "Candela"]
+    "inventario": ["Bastone", "Libro degli incantesimi", "Borsa dei componenti", "Candela"],
+    "tiri_salvezza": {"Intelligenza": 5, "Saggezza": 3},
+    "abilita": {"Arcano": 5, "Storia": 5, "Indagare": 5, "Percezione": 3},
+    "attacchi": [{"nome": "Raggio di gelo", "colpire": 5, "danni": "1d8 freddo"}, {"nome": "Bastone", "colpire": 1, "danni": "1d6-1 contundenti"}],
+    "magie": [{"nome": "Dardo incantato", "descrizione": "Primo livello. Tre dardi che non sbagliano mai, ognuno 1d4+1 danni."}, {"nome": "Sonno", "descrizione": "Primo livello. Fa addormentare le creature vicine a un punto scelto."}, {"nome": "Raggio di gelo", "descrizione": "Trucchetto. Colpisce a distanza e rallenta il bersaglio."}, {"nome": "Luce", "descrizione": "Trucchetto. Un oggetto brilla come una torcia."}, {"nome": "Mano magica", "descrizione": "Trucchetto. Una mano spettrale sposta piccoli oggetti a distanza."}, {"nome": "Spazi incantesimo", "descrizione": "Due incantesimi di primo livello per partita. Classe difficoltà degli incantesimi tredici."}],
+    "capacita": [{"nome": "Scurovisione", "descrizione": "Vede al buio come in penombra."}, {"nome": "Retaggio fatato", "descrizione": "Vantaggio contro gli incantesimi che affascinano; non dorme, medita."}]
   },
   "pim": {
     "nome": "Pim",
@@ -33,7 +42,11 @@
     "iniziativa": 3,
     "caratteristiche": {"FOR": 8, "DES": 16, "COS": 12, "INT": 13, "SAG": 12, "CAR": 14},
     "oro": 15,
-    "inventario": ["Spada corta", "Arco corto", "Arnesi da scasso", "Armatura di cuoio"]
+    "inventario": ["Spada corta", "Arco corto", "Arnesi da scasso", "Armatura di cuoio"],
+    "tiri_salvezza": {"Destrezza": 5, "Intelligenza": 3},
+    "abilita": {"Furtività": 5, "Rapidità di mano": 5, "Acrobazia": 5, "Indagare": 3, "Percezione": 3, "Arnesi da scasso": 7},
+    "attacchi": [{"nome": "Spada corta", "colpire": 5, "danni": "1d6+3 perforanti"}, {"nome": "Arco corto", "colpire": 5, "danni": "1d6+3 perforanti"}],
+    "capacita": [{"nome": "Attacco furtivo", "descrizione": "Una volta per turno 1d6 danni in più, se un compagno è vicino al nemico o se attacca con vantaggio."}, {"nome": "Fortunato", "descrizione": "Quando esce uno sul dado da venti, lo ritira."}, {"nome": "Agile come un halfling", "descrizione": "Passa tra le gambe delle creature più grandi."}]
   },
   "serena": {
     "nome": "Serena",
@@ -45,7 +58,12 @@
     "iniziativa": 0,
     "caratteristiche": {"FOR": 14, "DES": 10, "COS": 14, "INT": 10, "SAG": 16, "CAR": 12},
     "oro": 10,
-    "inventario": ["Mazza", "Scudo", "Simbolo sacro", "Pozione di guarigione"]
+    "inventario": ["Mazza", "Scudo", "Simbolo sacro", "Pozione di guarigione"],
+    "tiri_salvezza": {"Saggezza": 5, "Carisma": 3},
+    "abilita": {"Medicina": 5, "Intuizione": 5, "Persuasione": 3, "Religione": 2},
+    "attacchi": [{"nome": "Mazza", "colpire": 4, "danni": "1d6+2 contundenti"}],
+    "magie": [{"nome": "Cura ferite", "descrizione": "Primo livello. Toccando un compagno gli ridà 1d8+3 punti ferita."}, {"nome": "Parola guaritrice", "descrizione": "Primo livello. A distanza, ridà 1d4+3 punti ferita."}, {"nome": "Fiamma sacra", "descrizione": "Trucchetto. Il bersaglio fa un tiro salvezza su Destrezza, classe difficoltà tredici, o subisce 1d8 danni radiosi."}, {"nome": "Spazi incantesimo", "descrizione": "Due incantesimi di primo livello per partita."}],
+    "capacita": [{"nome": "Respingere i non morti", "descrizione": "Una volta per partita, con il simbolo sacro, fa fuggire i non morti vicini."}]
   },
   "cedro": {
     "nome": "Cedro",
@@ -57,6 +75,11 @@
     "iniziativa": 2,
     "caratteristiche": {"FOR": 8, "DES": 14, "COS": 12, "INT": 12, "SAG": 10, "CAR": 16},
     "oro": 8,
-    "inventario": ["Liuto", "Stocco", "Pugnale", "Armatura di cuoio"]
+    "inventario": ["Liuto", "Stocco", "Pugnale", "Armatura di cuoio"],
+    "tiri_salvezza": {"Destrezza": 4, "Carisma": 5},
+    "abilita": {"Persuasione": 5, "Inganno": 5, "Intrattenere": 5, "Storia": 3, "Intuizione": 2},
+    "attacchi": [{"nome": "Stocco", "colpire": 4, "danni": "1d8+2 perforanti"}, {"nome": "Pugnale, anche lanciato", "colpire": 4, "danni": "1d4+2 perforanti"}],
+    "magie": [{"nome": "Beffa crudele", "descrizione": "Trucchetto. Un insulto magico: tiro salvezza su Saggezza, classe difficoltà tredici, o 1d6 danni psichici."}, {"nome": "Amicizia", "descrizione": "Trucchetto. Per un minuto una creatura lo vede con simpatia."}, {"nome": "Parola guaritrice", "descrizione": "Primo livello. A distanza, ridà 1d4+3 punti ferita."}, {"nome": "Spazi incantesimo", "descrizione": "Due incantesimi di primo livello per partita."}],
+    "capacita": [{"nome": "Ispirazione bardica", "descrizione": "Tre volte per partita regala a un compagno un d6 da aggiungere a un tiro."}, {"nome": "Astuzia gnomesca", "descrizione": "Vantaggio ai tiri salvezza su Intelligenza, Saggezza e Carisma."}]
   }
 }

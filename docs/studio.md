@@ -904,5 +904,100 @@ aggiorneremo con le prime serate vere.
 ### Prossimo passo
 
 La prima serata vera con Miryam, misurando il costo con i dadi interattivi, che
-aggiungono una chiamata a ogni tiro.
+aggiungono una chiamata a ogni tiro. Prima pero' e' arrivato il passo dieci, nato
+proprio dalla prova della demo.
+
+## Passo dieci: la scheda, i tiri e la difficolta'
+
+Questo passo nasce da una partita di prova. Giocare e' il miglior test: i test
+automatici controllano che il codice faccia quello che abbiamo deciso, ma solo
+giocando si scopre se abbiamo deciso la cosa giusta. Sono emersi cinque problemi.
+
+### Uno: la pagina che salta (il riflusso)
+
+Sul telefono, dopo "Tira!", la pagina tornava in alto. La causa e' un fenomeno che
+si chiama **riflusso** (in inglese *reflow*): quando un elemento compare o sparisce,
+il browser ricalcola la posizione di tutto quello che viene dopo. Il riquadro del
+tiro stava in cima alla pagina e, quando compariva, la pagina ci scorreva sopra con
+`scrollIntoView`. Dopo il tiro il riquadro spariva, tutto il contenuto saliva, e il
+giocatore si ritrovava davanti il nome del personaggio invece del punto dove stava
+scrivendo.
+
+La soluzione e' togliere il tiro dal flusso della pagina. Ora e' una **finestra
+sovrapposta** (in inglese *overlay* o *modal*): un elemento con `position: fixed`,
+che sta sopra la pagina e non occupa spazio dentro di lei. Quando compare o sparisce,
+sotto non si muove niente. Il test nel browser lo verifica davvero: misura
+`window.scrollY` prima e dopo il tiro, e deve restare uguale.
+
+### Due: il dado che rotola, e chi decide quando
+
+La finestra ha quattro momenti: chiusa, richiesta (il master chiede un tiro), il
+dado che rotola, il risultato. Un insieme di stati con regole precise per passare
+dall'uno all'altro si chiama **macchina a stati**. Scriverla cosi' risolve i casi
+scomodi senza inventarsi eccezioni. Per esempio: se il master chiede subito un altro
+tiro (i danni dopo l'attacco) mentre il giocatore sta ancora guardando il risultato,
+la richiesta nuova aspetta che lui prema OK.
+
+La scelta piu' interessante e' **quando** mandare il tiro al server. Se il telefono
+lo mandasse subito e poi facesse girare il dado per un secondo e mezzo, la TV
+mostrerebbe il risultato prima del telefono, rovinando la sorpresa. Quindi il
+telefono anima il dado e solo alla fine manda il messaggio: TV e telefono mostrano
+il numero insieme. Il numero vero lo tira sempre il server: l'animazione e' solo
+teatro, nessuno puo' truccare il dado dal telefono.
+
+### Tre: la soglia sempre a dodici
+
+Nella demo il master economico chiedeva quasi sempre dodici. Il motivo: nel testo
+dell'avventura l'unico numero scritto era la classe difficolta' dodici della
+trappola, e un modello piccolo tende a riusare l'unico esempio che ha. E' un
+comportamento tipico dei modelli linguistici: **gli esempi pesano piu' delle
+istruzioni**. La correzione ha due parti:
+
+- nelle istruzioni del master una scala esplicita: molto facile cinque, facile
+  dieci, media tredici, difficile quindici, molto difficile diciotto, quasi
+  impossibile venti, con un esempio di confronto;
+- nell'avventura, una classe difficolta' diversa per ogni ostacolo, cosi' gli
+  esempi stessi mostrano la varieta'.
+
+### Quattro: la difficolta' della partita
+
+Una nuova scelta, accanto al master: facile, media, difficile, molto difficile. Non
+cambia il codice delle regole: cambia il testo che diamo al master, che costruisce
+ostacoli e nemici di conseguenza. E' un esempio di come, con un agente, una
+funzione si possa realizzare scrivendo istruzioni invece di codice.
+
+La difficolta' sta nel prompt di sistema, non nei messaggi. Ricordate la cache dei
+prompt (passo cinque): il prompt di sistema deve restare identico per tutta la
+sessione. La difficolta' si puo' cambiare solo prima di cominciare, proprio come il
+master, quindi non rompe la cache.
+
+### Cinque: la scheda completa, per il giocatore e per il master
+
+La scheda ora ha campi facoltativi: `tiri_salvezza`, `abilita`, `attacchi`, `magie`
+e `capacita`. **Facoltativi** e' la parola importante: le schede vecchie non li
+hanno, e la pagina deve funzionare lo stesso. Nel JavaScript si scrive
+`p.attacchi || []`: se il campo manca, si usa una lista vuota e la sezione resta
+nascosta. Lo stesso in Python con `p.get("attacchi", [])`. C'e' un test apposta con
+una scheda che ha solo i campi base.
+
+I riquadri delle caratteristiche mostrano grande il **modificatore**, cioe' il
+numero che si aggiunge al dado, calcolato dal punteggio: punteggio meno dieci,
+diviso due, arrotondato per difetto. Sedici da' piu' tre, otto da' meno uno.
+Attenzione all'arrotondamento dei negativi: in Python `//` e in JavaScript
+`Math.floor` arrotondano entrambi verso il basso, quindi sette da' meno due, come
+vuole il regolamento. Una divisione che tronca verso lo zero darebbe meno uno,
+sbagliato.
+
+Le stesse schede vanno anche al master, nel prompt di sistema, cosi' i bonus che
+chiede sono quelli che il giocatore vede sul telefono. Una sola fonte di verita':
+il file `personaggi.json`. Dal prompt restano fuori i punti ferita attuali, che
+cambiano durante la serata: quelli arrivano con lo stato in ogni messaggio, e il
+prompt di sistema resta stabile per la cache.
+
+### Piccole cose
+
+- "Invia" era largo meta' riquadro perche' stava in una griglia a due colonne
+  pensata per due pulsanti. Con un pulsante solo, una colonna.
+- La demo ha un pulsante tutto suo sulla pagina iniziale: non e' una campagna da
+  continuare, e chi arriva per la prima volta deve trovarla subito.
 

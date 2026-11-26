@@ -24,13 +24,6 @@
 
     <!-- Secondo momento: scheda e azioni -->
     <section id="gioco" hidden>
-      <!-- Il tiro chiesto dal master: in cima, grande, impossibile da non vedere -->
-      <div id="tiro" class="pannello tiro-richiesto" hidden>
-        <p id="tiro-testo"></p>
-        <p id="tiro-soglia" class="soglia"></p>
-        <button type="button" id="tira">Tira!</button>
-      </div>
-
       <!-- Prima di giocare: Inizia -->
       <div id="pronto" class="pannello pronto" hidden>
         <p id="pronto-testo">Questa è la tua scheda. Quando sei pronto, premi Inizia: il master comincia quando ci siete tutti.</p>
@@ -55,11 +48,27 @@
         <div class="pulsanti">
           <button type="submit">Invia</button>
         </div>
-        <p id="nota-dadi" class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.</p>
+        <p id="nota-dadi" class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare una finestra con il dado.</p>
         <!-- Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui -->
         <div id="dadi-liberi" class="dadi-liberi" hidden></div>
         <p id="ultimo-dado" class="ultimo-dado"></p>
       </form>
+
+      <details class="pannello" id="sezione-bonus" hidden>
+        <summary>Attacchi, abilità e tiri salvezza</summary>
+        <h2 class="sottotitolo" id="titolo-attacchi">Attacchi</h2>
+        <ul id="attacchi" class="elenco-bonus"></ul>
+        <h2 class="sottotitolo" id="titolo-abilita">Abilità</h2>
+        <ul id="abilita" class="elenco-bonus"></ul>
+        <h2 class="sottotitolo" id="titolo-salvezza">Tiri salvezza</h2>
+        <ul id="salvezza" class="elenco-bonus"></ul>
+        <p class="tenue piccolo">Il numero è quello che si aggiunge al dado. Per le altre prove vale il bonus della caratteristica, nei riquadri qui sopra.</p>
+      </details>
+
+      <details class="pannello" id="sezione-magie" hidden>
+        <summary>Magie e capacità</summary>
+        <dl id="magie" class="elenco-magie"></dl>
+      </details>
 
       <details class="pannello">
         <summary>Inventario e oro</summary>
@@ -68,6 +77,21 @@
       </details>
     </section>
   </main>
+
+  <!-- Il tiro: una finestra sopra la pagina, cosi' la pagina sotto non si muove.
+       Prima la richiesta del master, poi il dado che rotola, poi il risultato. -->
+  <div id="finestra-dado" class="finestra-dado" role="dialog" aria-modal="true" aria-labelledby="dado-motivo" hidden>
+    <div class="riquadro-dado">
+      <p id="dado-titolo" class="tenue"></p>
+      <p id="dado-motivo" class="motivo"></p>
+      <p id="dado-soglia" class="soglia"></p>
+      <div id="dado-faccia" class="faccia-dado" aria-live="polite"></div>
+      <p id="dado-dettaglio" class="tenue"></p>
+      <p id="dado-esito" class="esito"></p>
+      <button type="button" id="dado-tira">Tira!</button>
+      <button type="button" id="dado-ok">OK</button>
+    </div>
+  </div>
 
   <script src="/static/comune.js"></script>
   <script>
@@ -126,6 +150,7 @@
         } else if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
                    && messaggio.voce.autore === document.getElementById("nome").textContent) {
           document.getElementById("ultimo-dado").textContent = testoDado(messaggio.voce);
+          mostraRisultato(messaggio.voce);
         }
       });
 
@@ -143,7 +168,7 @@
         b.type = "button";
         b.className = "secondario";
         b.textContent = `d${facce}`;
-        b.addEventListener("click", () => canale.invia({ tipo: "dado", facce }));
+        b.addEventListener("click", () => lancia(facce, { tipo: "dado", facce }));
         return b;
       }));
 
@@ -151,10 +176,106 @@
         canale.invia({ tipo: "pronto" });
       });
 
-      document.getElementById("tira").addEventListener("click", () => {
-        if (canale.invia({ tipo: "dado" })) {
-          document.getElementById("tira").disabled = true;
+      // La finestra del dado ha quattro momenti: chiusa, richiesta (il master
+      // chiede un tiro), rotola (animazione, poi il messaggio al server) e
+      // risultato (resta finche' il giocatore preme OK).
+      const DURATA_LANCIO = 1500;
+      let fase = "chiusa";
+      let tiroRichiesto = null;   // l'ultimo tiro chiesto a me dal master
+      let inizioLancio = 0;
+      let animazione = null;
+      const finestra = document.getElementById("finestra-dado");
+      const faccia = document.getElementById("dado-faccia");
+      const pulsanteTira = document.getElementById("dado-tira");
+      const pulsanteOk = document.getElementById("dado-ok");
+
+      function mostraFase(nuova) {
+        fase = nuova;
+        finestra.hidden = fase === "chiusa";
+        finestra.dataset.fase = fase;
+        pulsanteTira.hidden = fase !== "richiesta";
+        pulsanteOk.hidden = fase !== "risultato";
+        if (fase === "richiesta") pulsanteTira.focus();
+        if (fase === "risultato") pulsanteOk.focus();
+      }
+
+      function mostraRichiesta(tiro) {
+        const dadi = `${tiro.numero > 1 ? tiro.numero : "un "}d${tiro.facce}`;
+        const bonus = tiro.modificatore ? `, ${conSegno(tiro.modificatore)} dalla tua scheda` : "";
+        document.getElementById("dado-titolo").textContent = "Il master chiede un tiro";
+        document.getElementById("dado-motivo").textContent = tiro.motivo;
+        document.getElementById("dado-soglia").textContent = tiro.cd ? `Serve almeno ${tiro.cd}` : "";
+        faccia.textContent = `d${tiro.facce}`;
+        faccia.classList.remove("rotola");
+        document.getElementById("dado-dettaglio").textContent = `Tiri ${dadi}${bonus}.`;
+        document.getElementById("dado-esito").textContent = "";
+        mostraFase("richiesta");
+        if (navigator.vibrate) navigator.vibrate(200);
+      }
+
+      // Il dado "rotola" per un attimo, poi chiediamo il tiro al server:
+      // cosi' la TV mostra il risultato insieme al telefono, non prima.
+      function lancia(facce, messaggio) {
+        if (fase === "rotola") return;
+        document.getElementById("dado-titolo").textContent = "Il dado rotola...";
+        if (!tiroRichiesto || messaggio.facce) {
+          document.getElementById("dado-motivo").textContent = `d${facce}`;
+          document.getElementById("dado-soglia").textContent = "";
         }
+        document.getElementById("dado-dettaglio").textContent = "";
+        document.getElementById("dado-esito").textContent = "";
+        mostraFase("rotola");
+        faccia.classList.add("rotola");
+        clearInterval(animazione);
+        animazione = setInterval(() => {
+          faccia.textContent = 1 + Math.floor(Math.random() * facce);
+        }, 80);
+        inizioLancio = Date.now();
+        setTimeout(() => {
+          if (!canale.invia(messaggio)) {
+            fermaAnimazione();
+            document.getElementById("dado-titolo").textContent = "Connessione persa";
+            faccia.textContent = "?";
+            document.getElementById("dado-dettaglio").textContent = "Il tiro non è partito. Riprova tra un attimo.";
+            mostraFase("risultato");
+          }
+        }, DURATA_LANCIO);
+      }
+
+      function fermaAnimazione() {
+        clearInterval(animazione);
+        animazione = null;
+        faccia.classList.remove("rotola");
+      }
+
+      // Arriva il mio tiro: lo mostriamo appena finito il lancio.
+      function mostraRisultato(voce) {
+        const attesa = fase === "rotola" ? Math.max(0, DURATA_LANCIO - (Date.now() - inizioLancio)) : 0;
+        setTimeout(() => {
+          fermaAnimazione();
+          const r = voce.risultato;
+          document.getElementById("dado-titolo").textContent = voce.motivo ? "Risultato" : `Hai tirato un d${r.facce}`;
+          if (voce.motivo) document.getElementById("dado-motivo").textContent = voce.motivo;
+          faccia.textContent = r.totale;
+          const parti = (r.tiri || [r.tiro]).join(" più ");
+          document.getElementById("dado-dettaglio").textContent = r.modificatore || (r.numero || 1) > 1
+            ? `Dado ${parti}${r.modificatore ? `, ${r.modificatore > 0 ? "più" : "meno"} ${Math.abs(r.modificatore)}` : ""}`
+            : "";
+          const esito = document.getElementById("dado-esito");
+          esito.textContent = voce.cd ? (r.totale >= voce.cd ? "Ce l'hai fatta!" : `Non basta: serviva ${voce.cd}`) : "";
+          esito.className = "esito" + (voce.cd ? (r.totale >= voce.cd ? " riuscito" : " fallito") : "");
+          mostraFase("risultato");
+          if (navigator.vibrate) navigator.vibrate(80);
+        }, attesa);
+      }
+
+      pulsanteTira.addEventListener("click", () => {
+        if (tiroRichiesto) lancia(tiroRichiesto.facce, { tipo: "dado" });
+      });
+      pulsanteOk.addEventListener("click", () => {
+        // Se intanto il master ha chiesto un altro tiro (per esempio i danni), eccolo.
+        if (tiroRichiesto) mostraRichiesta(tiroRichiesto);
+        else mostraFase("chiusa");
       });
 
       // Cosa mostrare adesso: il pulsante Inizia, l'attesa degli altri, il
@@ -172,24 +293,35 @@
         document.getElementById("dadi-liberi").hidden = !umano;
         document.getElementById("nota-dadi").textContent = umano
           ? "Stasera il master è uno di voi: tira il dado che ti chiede."
-          : "I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.";
+          : "I dadi li tiri quando te lo chiede il master: compare una finestra con il dado.";
 
+        // Il tiro chiesto a me. Durante il lancio o mentre guardo il risultato
+        // non cambiamo la finestra: la richiesta nuova compare dopo OK.
         const tiro = stato.tiro_atteso;
-        const mio = tiro && tiro.personaggio === chiave;
-        const pannello = document.getElementById("tiro");
-        const eraNascosto = pannello.hidden;
-        pannello.hidden = !mio;
-        if (mio) {
-          document.getElementById("tiro-testo").textContent =
-            `Tira ${tiro.numero > 1 ? tiro.numero : "il "}d${tiro.facce} per ${tiro.motivo}`;
-          document.getElementById("tiro-soglia").textContent = tiro.cd ? `Serve almeno ${tiro.cd}` : "";
-          document.getElementById("tira").disabled = false;
-          if (eraNascosto) {
-            pannello.scrollIntoView({ behavior: "smooth", block: "start" });
-            if (navigator.vibrate) navigator.vibrate(200);
-          }
-        }
+        tiroRichiesto = tiro && tiro.personaggio === chiave ? tiro : null;
+        if (fase === "chiusa" && tiroRichiesto) mostraRichiesta(tiroRichiesto);
+        else if (fase === "richiesta" && !tiroRichiesto) mostraFase("chiusa");
       }
+    }
+
+    const NOMI_CARATTERISTICHE = {
+      FOR: "Forza", DES: "Destrezza", COS: "Costituzione",
+      INT: "Intelligenza", SAG: "Saggezza", CAR: "Carisma",
+    };
+
+    function conSegno(n) {
+      return n >= 0 ? `+${n}` : `${n}`;
+    }
+
+    function riempiElenco(id, idTitolo, righe) {
+      document.getElementById(idTitolo).hidden = righe.length === 0;
+      document.getElementById(id).replaceChildren(...righe.map(([nome, valore]) => {
+        const li = document.createElement("li");
+        li.innerHTML = "<span></span><strong></strong>";
+        li.querySelector("span").textContent = nome;
+        li.querySelector("strong").textContent = valore;
+        return li;
+      }));
     }
 
     function disegnaScheda(p) {
@@ -199,19 +331,46 @@
       document.getElementById("barra-pf").style.width = `${(100 * p.pf) / p.pf_max}%`;
       document.getElementById("oro").textContent = p.oro;
 
+      // I riquadri: il numero grande e' quello che conta al tavolo. Per le
+      // caratteristiche e' il bonus da aggiungere al dado; il punteggio sta sotto.
       const numeri = document.getElementById("numeri");
-      numeri.replaceChildren();
-      const voci = [["CA", p.ca], ["Iniziativa", `+${p.iniziativa}`], ...Object.entries(p.caratteristiche)];
-      for (const [etichetta, valore] of voci) {
+      const voci = [
+        ["Classe armatura", p.ca, ""],
+        ["Iniziativa", conSegno(p.iniziativa || 0), ""],
+        ...Object.entries(p.caratteristiche || {}).map(([sigla, punteggio]) =>
+          [NOMI_CARATTERISTICHE[sigla] || sigla, conSegno(Math.floor((punteggio - 10) / 2)), `punteggio ${punteggio}`]),
+      ];
+      numeri.replaceChildren(...voci.map(([etichetta, valore, nota]) => {
         const box = document.createElement("div");
-        box.innerHTML = `<strong></strong><span></span>`;
+        box.innerHTML = "<strong></strong><span></span><small></small>";
         box.querySelector("strong").textContent = valore;
         box.querySelector("span").textContent = etichetta;
-        numeri.append(box);
-      }
+        box.querySelector("small").textContent = nota;
+        return box;
+      }));
+
+      // Attacchi, abilita' e tiri salvezza: campi facoltativi della scheda.
+      const attacchi = (p.attacchi || []).map((a) =>
+        [a.nome, `${conSegno(a.colpire)} a colpire, danni ${a.danni}`]);
+      const abilita = Object.entries(p.abilita || {}).map(([nome, bonus]) => [nome, conSegno(bonus)]);
+      const salvezza = Object.entries(p.tiri_salvezza || {}).map(([nome, bonus]) => [nome, conSegno(bonus)]);
+      riempiElenco("attacchi", "titolo-attacchi", attacchi);
+      riempiElenco("abilita", "titolo-abilita", abilita);
+      riempiElenco("salvezza", "titolo-salvezza", salvezza);
+      document.getElementById("sezione-bonus").hidden = !(attacchi.length || abilita.length || salvezza.length);
+
+      const magie = [...(p.magie || []), ...(p.capacita || [])];
+      document.getElementById("magie").replaceChildren(...magie.flatMap((m) => {
+        const dt = document.createElement("dt");
+        dt.textContent = m.nome;
+        const dd = document.createElement("dd");
+        dd.textContent = m.descrizione;
+        return [dt, dd];
+      }));
+      document.getElementById("sezione-magie").hidden = magie.length === 0;
 
       const inventario = document.getElementById("inventario");
-      inventario.replaceChildren(...p.inventario.map((oggetto) => {
+      inventario.replaceChildren(...(p.inventario || []).map((oggetto) => {
         const li = document.createElement("li");
         li.textContent = oggetto;
         return li;

@@ -321,3 +321,46 @@ def test_senza_chiave_resta_solo_il_master_umano(client):
     codice = client.post("/api/campagne", json={"nome": "Prova", "master": "pieno"}).json()["codice"]
     assert client.get(f"/api/stanze/{codice}").json()["master"] == "umano"
     assert client.get("/api/campagne").json()["master_disponibile"] is False
+
+
+def test_difficolta_scelta_e_cambiata_dalla_tv(client):
+    codice = client.post("/api/campagne", json={"nome": "Prova", "difficolta": "difficile"}).json()["codice"]
+    assert client.get(f"/api/stanze/{codice}").json()["difficolta"] == "difficile"
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        assert tv.receive_json()["stato"]["difficolta"] == "difficile"
+        tv.send_json({"tipo": "scegli_difficolta", "difficolta": "impossibile"})  # ignorato
+        tv.send_json({"tipo": "scegli_difficolta", "difficolta": "facile"})
+        assert tv.receive_json()["stato"]["difficolta"] == "facile"
+    # La scelta resta salvata con la campagna.
+    stanza = server.locanda.trova(codice)
+    assert stanza.difficolta == "facile"
+
+
+def test_demo_con_difficolta(client):
+    codice = client.post("/api/demo", json={"master": "umano", "difficolta": "molto_difficile"}).json()["codice"]
+    assert server.locanda.trova(codice).difficolta == "molto_difficile"
+    client.post("/api/demo", json={"da_capo": True, "difficolta": "facile"})
+    assert server.locanda.trova(codice).difficolta == "facile"
+
+
+def test_il_master_riceve_schede_e_difficolta(client):
+    from app.master import sistema
+
+    codice = client.post("/api/demo", json={"difficolta": "facile"}).json()["codice"]
+    testo = sistema(server.locanda.trova(codice))
+    assert "# Difficolta' della partita\n\nFacile." in testo
+    assert "Fosco: Elfo, mago di primo livello" in testo
+    assert "Destrezza 16 (+3)" in testo
+    assert "Attacco: Spada corta, +5 a colpire, danni 1d6+3 perforanti." in testo
+    assert "Dardo incantato: Primo livello." in testo
+    assert "Arnesi da scasso +7" in testo
+
+
+def test_scheda_con_i_soli_campi_base():
+    # Le schede vecchie (o scritte a mano) non hanno abilita', attacchi o magie.
+    from app.master import scheda_testo
+
+    testo = scheda_testo({"nome": "Franco", "descrizione": "Alto elfo, ranger", "ca": 16,
+                          "iniziativa": 4, "pf_max": 11, "caratteristiche": {"FOR": 12, "CAR": 7}})
+    assert testo == ("Franco: Alto elfo, ranger\nClasse armatura 16, iniziativa +4, punti ferita "
+                     "massimi 11.\nCaratteristiche: Forza 12 (+1), Carisma 7 (-2).")

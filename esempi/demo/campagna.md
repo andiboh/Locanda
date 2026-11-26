@@ -30,10 +30,11 @@ scoprire perche' e farla smettere.
 ## L'avventura, in quattro scene
 
 Scena uno, la cappella. E' quasi mezzanotte. La cappella e' vuota e fredda. Una
-botola sotto l'altare porta alla cripta. Una prova di Percezione o di Indagare
-fa notare impronte piccole nella polvere, che vanno verso la botola. La botola e'
-bloccata da un chiavistello arrugginito: si apre con la forza, con gli arnesi da
-scasso o con un po' di ingegno.
+botola sotto l'altare porta alla cripta. Una prova di Percezione o di Indagare,
+classe difficolta' dieci, fa notare impronte piccole nella polvere, che vanno
+verso la botola. La botola e' bloccata da un chiavistello arrugginito: si apre
+con la forza (Atletica, classe difficolta' undici), con gli arnesi da scasso
+(classe difficolta' otto) o con un po' di ingegno, anche senza tiro.
 
 Scena due, il corridoio dei topi. Una scala scende in un corridoio umido. Uno
 sciame di topi giganti, disturbato dalla luce, attacca. Topo gigante: classe
@@ -46,14 +47,15 @@ scritto: "Prima la notte, poi l'alba, infine chi guida i viandanti". L'ordine
 giusto e' luna, sole, stella. Se sbagliano, dal soffitto cade polvere gelata:
 tiro salvezza su Costituzione, classe difficolta' dodici, uno d4 danni da freddo
 a chi fallisce. Se sono bloccati, un indizio lo trova chi conosce la religione o
-la storia.
+la storia: prova di Religione o di Storia, classe difficolta' quattordici.
 
 Scena quattro, la tomba del campanaro. Nella cripta c'e' la tomba di Erminio, il
 vecchio campanaro, e accanto lo spettro di Erminio stesso, pallido e triste.
 Erminio suona la campana perche' nessuno ha mai fatto suonare le campane al suo
 funerale: e' stato sepolto di fretta durante un inverno di peste. Vuole solo
 essere ricordato. I personaggi possono:
-- parlargli e convincerlo, con una prova di Persuasione o di Religione;
+- parlargli e convincerlo, con una prova di Persuasione o di Religione, classe
+  difficolta' quindici, che scende a dieci se hanno capito la sua storia;
 - promettergli una vera cerimonia, che Aldo sara' felice di fare;
 - combatterlo: spettro debole, classe armatura undici, quindici punti ferita,
   tocco gelido con piu' tre a colpire e danni uno d6 piu' uno. Se viene sconfitto
@@ -66,13 +68,16 @@ volta, a mezzogiorno, sotto il sole.
 
 ## Personaggi pronti
 
+Le schede complete, con bonus, attacchi e incantesimi, sono in fondo alle
+istruzioni. Qui c'e' il loro carattere.
+
 Ilda: nana, guerriera di primo livello. Testarda, leale, parla poco. Combatte con
 ascia e scudo, puo' lanciare giavellotti. Una volta per partita puo' recuperare
 uno d10 piu' uno punti ferita con Recuperare energie.
 
 Fosco: elfo, mago di primo livello. Curioso e un po' presuntuoso, ha letto tutto
 sui fantasmi. Incantesimi: dardo incantato (tre dardi, ognuno uno d4 piu' uno di
-danni, non sbagliano mai), luce, mano magica, sonno.
+danni, non sbagliano mai), raggio di gelo, luce, mano magica, sonno.
 
 Pim: halfling, ladro di primo livello. Allegro, svelto di mano, ha paura del buio
 ma non lo ammette. Spada corta e arco corto; attacco furtivo per uno d6 di danni
