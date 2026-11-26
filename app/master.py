@@ -116,7 +116,6 @@ freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi co
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
 - Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
 con piu' di una soluzione possibile.
-- Quando l'avventura arriva alla sua fine vera, dopo l'epilogo usa concludi_avventura.
 
 Le schede dei personaggi e la difficolta' scelta per la partita sono in fondo a queste istruzioni.
 
@@ -150,7 +149,22 @@ def sistema(stanza: Stanza) -> str:
     testo += f"\n\n# Difficolta' della partita\n\n{guida}"
     schede = "\n\n".join(scheda_testo(p) for p in stanza.personaggi.values())
     testo += f"\n\n# Schede dei personaggi\n\n{schede}"
+    fine = FINE_DEMO if stanza.campagna == campagne.ID_DEMO else FINE_CAPITOLO
+    testo += f"\n\n# Quando un'avventura finisce\n\n{fine}"
     return testo
+
+
+# La demo e' una partita sola: quando l'avventura finisce, finisce tutto. In una
+# campagna invece le avventure sono capitoli di una storia piu' lunga.
+FINE_DEMO = """Questa e' una partita breve e completa. Quando l'avventura arriva alla sua fine \
+vera, scrivi l'epilogo e usa concludi_avventura: la partita finisce li'."""
+FINE_CAPITOLO = """Questa e' una campagna: ogni avventura e' un capitolo di una storia piu' lunga, e \
+gli stessi personaggi continuano da un'avventura all'altra, con quello che hanno guadagnato. \
+Quando un'avventura arriva alla sua fine, scrivi un breve epilogo e usa concludi_avventura con \
+il suo titolo. Poi riporta il gruppo in un luogo sicuro, per esempio una locanda, e proponi \
+uno o due ganci per l'avventura successiva, legati ai misteri ancora aperti, chiedendo ai \
+personaggi cosa vogliono fare. La campagna non la chiudi mai tu: decidono i giocatori quando \
+finisce."""
 
 
 def con_segno(n: int) -> str:
@@ -298,9 +312,15 @@ def strumenti(stanza: Stanza) -> list[dict]:
         {
             "name": "concludi_avventura",
             "description": "Segna che l'avventura e' finita davvero, dopo l'epilogo. La TV lo "
-            "mostra e la chiusura della sessione la registra come conclusa.",
+            "mostra dopo il tuo ultimo testo.",
             "strict": True,
-            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+            "input_schema": {
+                "type": "object",
+                "properties": {"titolo": {"type": "string", "description": "Il titolo dell'avventura, "
+                                          "breve, per esempio: La campana sotto il mare."}},
+                "required": ["titolo"],
+                "additionalProperties": False,
+            },
         },
     ]
 
@@ -348,8 +368,10 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
 
     if nome == "concludi_avventura":
         # Non lo mostriamo subito: la TV lo scrive dopo l'ultimo testo del turno.
-        stanza.fine_in_arrivo = True
-        return json.dumps({"conclusa": True})
+        stanza.fine_in_arrivo = dati.get("titolo") or "Avventura senza titolo"
+        if stanza.campagna == campagne.ID_DEMO:
+            return json.dumps({"partita_finita": True})
+        return json.dumps({"capitolo_concluso": stanza.fine_in_arrivo, "la_campagna_continua": True})
 
     raise ValueError(f"Strumento sconosciuto: {nome}")
 

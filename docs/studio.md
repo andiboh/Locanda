@@ -1144,3 +1144,24 @@ tavolo, l'**avventura** e' un capitolo della storia. Fermarsi a meta' di un dung
 normale: la serata si chiude, il master scrive il riassunto sapendo dove siete, e la
 volta dopo si riparte da li'. Per una pausa breve invece non serve chiudere niente:
 la partita si salva dopo ogni azione.
+
+## Passo quindici: le avventure sono capitoli
+
+Fino a qui "concludi avventura" chiudeva tutto: andava bene per la demo, una partita
+sola, ma non per una campagna, dove gli stessi personaggi vivono una storia dopo
+l'altra. Ora la Locanda distingue i due casi.
+
+- **Nella demo** la fine dell'avventura chiude la partita, come prima.
+- **In una campagna** chiude un capitolo. Lo strumento `concludi_avventura` ha un
+  parametro nuovo, il titolo; la stanza aggiunge l'avventura all'elenco `avventure`
+  nel salvataggio, la TV scrive "Fine del capitolo", e la campagna resta aperta. Al
+  master lo strumento risponde `la_campagna_continua`, e le sue istruzioni gli dicono
+  cosa fare dopo: riportare il gruppo in un luogo sicuro e proporre uno o due ganci
+  per l'avventura successiva. La campagna la chiudono i giocatori, non il master.
+
+Vale la pena notare **dove** sta la differenza: non in due strumenti diversi, ma in
+un solo strumento con due comportamenti, e in un paragrafo del prompt di sistema che
+cambia tra demo e campagna. Con un agente, una parte del comportamento si
+programma in Python (cosa succede ai dati) e una parte si scrive in italiano (cosa
+deve fare il master dopo). Il risultato che lo strumento restituisce e' il ponte tra
+le due: e' scritto per essere letto dal modello.

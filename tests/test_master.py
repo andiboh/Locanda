@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as server
+from app import campagne
 from app.master import Master
 from tests.aiuti import partita_iniziata
 
@@ -198,14 +199,15 @@ def test_chiudere_la_sessione_mentre_si_aspetta_un_dado(con_master, client):
 def test_avventura_conclusa(con_master, client):
     con_master([
         risposta("tool_use", blocco_testo("E la campana tace per sempre."),
-                 strumento("t1", "concludi_avventura", {})),
+                 strumento("t1", "concludi_avventura", {"titolo": "La campana di Valfonda"})),
         risposta("end_turn", blocco_testo("Grazie per aver giocato.")),
         risposta("end_turn", blocco_testo("Riassunto: la campana tace.")),
     ])
-    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
-    partita_iniziata(codice, "brina")
+    # La demo e' una partita sola: quando l'avventura finisce, finisce tutto.
+    codice = client.post("/api/demo", json={"master": "pieno"}).json()["codice"]
+    partita_iniziata(codice, "pim")
     with client.websocket_connect(f"/ws/{codice}") as tv, \
-         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+         client.websocket_connect(f"/ws/{codice}?personaggio=pim") as telefono:
         tv.receive_json()
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Suono la campana"})
@@ -217,8 +219,34 @@ def test_avventura_conclusa(con_master, client):
         tv.send_json({"tipo": "chiudi_sessione"})
         fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
         assert fine["conclusa"] is True
-    elenco = client.get("/api/campagne").json()["campagne"]
-    assert elenco[0]["conclusa"] is True
+    assert client.get("/api/campagne").json()["demo"]["conclusa"] is True
+
+
+def test_in_una_campagna_l_avventura_e_un_capitolo(con_master, client):
+    finto = con_master([
+        risposta("tool_use", blocco_testo("Il mulino torna silenzioso."),
+                 strumento("t1", "concludi_avventura", {"titolo": "Il mulino delle lucciole"})),
+        risposta("end_turn", blocco_testo("Tornati alla locanda, sentite parlare di un ponte crollato.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Spengo la ruota"})
+        visti = []
+        stato = ricevi_fino_a(tv, lambda m: visti.append(m) or (m["tipo"] == "stato" and m["stato"]["avventure"]))
+        assert stato["stato"]["conclusa"] is False
+        testi = [m["voce"]["testo"] for m in visti if m["tipo"] == "voce"]
+        assert testi[-2:] == ["Tornati alla locanda, sentite parlare di un ponte crollato.",
+                              "Fine del capitolo: Il mulino delle lucciole. La storia continua."]
+    salvataggio = campagne.leggi_salvataggio("prova")
+    assert salvataggio["avventure"] == [{"titolo": "Il mulino delle lucciole", "sessione": 1}]
+    assert salvataggio["conclusa"] is False
+    # Il master sa che la campagna continua e che deve proporre il gancio dopo.
+    assert "la_campagna_continua" in finto.richieste[1]["messages"][-1]["content"][0]["content"]
+    assert "proponi" in finto.richieste[0]["system"]
 
 
 def test_errore_del_master_non_rompe_la_storia(con_master, client):

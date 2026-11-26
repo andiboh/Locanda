@@ -30,6 +30,9 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   serata, e la campagna la annota in `costi.md`.
 - La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla
   TV fa scrivere al master il riassunto, da cui riparte la sessione successiva.
+- In una campagna le avventure sono **capitoli**: quando una finisce, il master scrive
+  l'epilogo, riporta il gruppo al sicuro e propone i ganci per la prossima; i personaggi
+  continuano con quello che hanno guadagnato. Solo la demo finisce con l'avventura.
 
 ## Avvio in locale
 

@@ -457,13 +457,22 @@ async def turno_master(stanza: Stanza) -> None:
         if voce is not None:
             stanza.annota(voce)
         # Avventura finita: lo diciamo solo adesso, dopo l'ultimo testo del master.
-        fine = stanza.fine_in_arrivo
-        if fine:
-            stanza.conclusa, stanza.fine_in_arrivo = True, False
+        # La demo finisce li'; in una campagna si chiude solo un capitolo.
+        titolo, stanza.fine_in_arrivo = stanza.fine_in_arrivo, None
+        capitolo = None
+        if titolo and stanza.campagna == campagne.ID_DEMO:
+            stanza.conclusa = True
+        elif titolo:
+            stanza.avventure.append({"titolo": titolo, "sessione": stanza.sessione})
+            capitolo = {"tipo": "sistema", "autore": "Locanda",
+                        "testo": f"Fine del capitolo: {titolo}. La storia continua."}
+            stanza.annota(capitolo)
         stanza.salva()
         if voce is not None:
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
-        if fine:
+        if capitolo is not None:
+            await stanza.trasmetti({"tipo": "voce", "voce": capitolo})
+        if titolo:
             await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
@@ -509,7 +518,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
         # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
-        stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, False
+        stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, None
         if testo:
             stanza.annota({"tipo": "master", "autore": "Master", "testo": testo})
         fine = ("L'avventura e' conclusa. Grazie per aver giocato!" if stanza.conclusa

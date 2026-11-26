@@ -72,9 +72,11 @@ class Stanza:
     giocatori_attesi: int | None = None
     # Chi fa il master: "pieno", "economico" o "umano" (vedi app/master.py).
     master: str = "pieno"
-    # Il master ha chiamato concludi_avventura: la fine si mostra solo dopo il
-    # suo ultimo testo, non a meta' turno.
-    fine_in_arrivo: bool = False
+    # Il master ha chiamato concludi_avventura (qui c'e' il titolo): la fine si
+    # mostra solo dopo il suo ultimo testo, non a meta' turno.
+    fine_in_arrivo: str | None = None
+    # Nelle campagne le avventure sono capitoli: qui quelle gia' concluse.
+    avventure: list = field(default_factory=list)
     # Quanto e' dura la partita: "facile", "media", "difficile", "molto_difficile".
     difficolta: str = "media"
     iniziata: bool = False
@@ -112,6 +114,7 @@ class Stanza:
             difficolta=s.get("difficolta", "media"),
             iniziata=s.get("iniziata", False),
             conclusa=s.get("conclusa", False),
+            avventure=s.get("avventure", []),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
@@ -127,7 +130,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
-                      "conclusa", "costi"):
+                      "conclusa", "avventure", "costi"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -203,6 +206,7 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            "avventure": self.avventure,
             "costi": self.costi,
         })
 
@@ -220,6 +224,7 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            "avventure": self.avventure,
             "tiro_atteso": self.tiro_atteso,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
