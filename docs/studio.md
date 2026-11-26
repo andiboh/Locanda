@@ -1773,3 +1773,44 @@ numero uscito; la Locanda aggiunge il bonus e confronta con la soglia, come semp
 Il server non si fida del numero: per un d20 accetta solo da uno a venti, e solo se nelle
 impostazioni ci sono i dadi veri. Altrimenti un telefono potrebbe mandare "venti" a ogni
 tiro. E' la stessa regola di sempre: quello che arriva da fuori si controlla.
+
+## Passo ventotto: il master umano con la storia gia' pronta
+
+Con lo schermo del master, la persona che conduce doveva scrivere ogni racconto: le
+mani sul telefono invece che sul gioco. L'idea di Andrea: un ibrido. La storia arriva
+gia' divisa in pezzi da mandare sulla TV uno alla volta; il master sceglie quale, in
+base a cosa decidono i giocatori, e scrive solo quando improvvisa.
+
+### Separare quello che si legge da quello che si sa
+
+Un testo di campagna mescola due cose: quello che i giocatori possono sentire ("la sala
+profuma di pane") e quello che solo il master deve sapere ("il fuoco fatuo ha divorato
+le lucciole"). Mandare sulla TV un paragrafo intero svelerebbe i segreti. Per questo la
+storia per il master umano ha una forma sua, nel file `master.json`:
+- **scene**, ognuna con i suoi **brani** da leggere (brevi, senza segreti, anche
+  alternativi: cosa succede se la prova riesce o fallisce) e le **note** solo per il
+  master;
+- **nemici** pronti, con classe armatura, punti ferita e attacco, da mettere in campo
+  con un tocco.
+
+E' una **struttura dati** pensata per chi la usa: la stessa storia, organizzata per il
+momento della partita invece che per la lettura.
+
+### Chi la scrive
+
+Il Guado delle Lucciole ha il suo `master.json` scritto a mano. Per le altre campagne lo
+scrive Claude, una volta sola, quando il master preme "Prepara la storia": legge
+`campagna.md` e i riassunti, e risponde con lo schema delle scene. Come sempre il codice
+controlla quello che arriva (`preparazione.pulisci`): un tipo di nemico sconosciuto
+diventa "mostro", cinquemila punti ferita diventano cinquecento.
+
+I brani gia' mandati restano segnati, cosi' il master vede a che punto e'. Questa memoria
+sta nel browser del master (`localStorage`), non sul server: riguarda solo il suo
+schermo.
+
+### Due colonne sul tablet
+
+Sul telefono lo schermo del master ha le linguette: una sezione alla volta. Su un tablet o
+un portatile, dai novecento pixel in su, una **media query** CSS cambia la disposizione:
+la storia a sinistra, sempre visibile e con lo scorrimento suo, e i comandi a destra. Lo
+stesso HTML, due impaginazioni: e' il **design responsivo**.

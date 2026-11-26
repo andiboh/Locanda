@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, campagne, creazione, dadi, rete, su_misura, voce
+from app import accesso, campagne, creazione, dadi, preparazione, rete, su_misura, voce
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -582,7 +582,36 @@ def materiale_master(codice: str, m: str | None = None):
         "riassunti": campagne.leggi_testo(stanza.campagna, "riassunti.md"),
         "tipi_nemico": sorted(TIPI_NEMICO),
         "facce": sorted(dadi.FACCE_VALIDE),
+        # La storia a scene e brani, se c'e' gia'; altrimenti si puo' far preparare.
+        "preparazione": preparazione.leggi(stanza.campagna),
+        "si_puo_preparare": master is not None,
     }
+
+
+@app.post("/api/stanze/{codice}/preparazione")
+async def prepara_storia(codice: str, m: str | None = None):
+    """Claude legge la campagna una volta e la prepara per il master umano.
+
+    Una chiamata sola, con il modello pieno: la preparazione si usa per tutta la
+    serata, quindi conviene che sia fatta bene. Si paga una volta, poi resta nel
+    file master.json della campagna.
+    """
+    stanza = trova_o_404(codice)
+    if not chiave_master_giusta(stanza, m):
+        raise HTTPException(403, "Serve il codice QR del master, quello sulla TV.")
+    if master is None:
+        raise HTTPException(503, "Per preparare la storia serve Claude, cioe' la chiave API.")
+    try:
+        dal_master = await master.risposta_json(stanza, MODELLI["pieno"], preparazione.ISTRUZIONI,
+                                                 preparazione.contenuto(stanza.campagna), preparazione.SCHEMA,
+                                                 max_tokens=24000)
+    except Exception as errore:
+        log.exception("Il master non ha preparato la storia")
+        raise HTTPException(502, "Claude non e' riuscito a preparare la storia. Riprovate tra poco.") from errore
+    pronta = preparazione.pulisci(dal_master)
+    preparazione.salva(stanza.campagna, pronta)
+    stanza.salva()  # il costo della preparazione resta nel conto della serata
+    return pronta
 
 
 # Tempo reale ---------------------------------------------------------------

@@ -17,6 +17,23 @@
 
     <p id="avviso" class="pannello" hidden></p>
 
+    <!-- Su tablet e portatile due colonne: la storia a sinistra, i comandi a destra.
+         Sul telefono una sezione alla volta, con le linguette. -->
+    <div class="colonne-master">
+    <!-- La storia con i suoi segreti: solo per gli occhi del master -->
+    <section id="vista-storia" class="vista-master" hidden>
+      <div id="preparazione"></div>
+      <details id="testo-completo" class="pannello">
+        <summary>Il testo completo della campagna</summary>
+        <div id="storia" class="testo-storia"></div>
+      </details>
+      <details id="blocco-riassunti" class="pannello" hidden>
+        <summary>Le serate passate</summary>
+        <div id="riassunti" class="testo-storia"></div>
+      </details>
+    </section>
+
+    <div class="colonna-comandi">
     <nav class="schede-master" aria-label="Sezioni">
       <button type="button" class="secondario piccolo" data-vista="tavolo" aria-pressed="true">Tavolo</button>
       <button type="button" class="secondario piccolo" data-vista="nemici" aria-pressed="false">Nemici</button>
@@ -79,6 +96,10 @@
 
     <!-- I nemici sulla TV: immagine, nome e barra dei punti ferita -->
     <section id="vista-nemici" class="vista-master" hidden>
+      <div id="blocco-pronti" class="pannello" hidden>
+        <h2 class="sottotitolo">Pronti dalla storia</h2>
+        <div id="nemici-pronti" class="nemici-pronti"></div>
+      </div>
       <div class="pannello">
         <h2 class="sottotitolo">In scena</h2>
         <p id="nessun-nemico" class="tenue">Nessun nemico sulla TV.</p>
@@ -98,11 +119,8 @@
       </div>
     </section>
 
-    <!-- La storia con i suoi segreti: solo per gli occhi del master -->
-    <section id="vista-storia" class="vista-master" hidden>
-      <div id="storia" class="pannello testo-storia"></div>
-      <div id="riassunti" class="pannello testo-storia" hidden></div>
-    </section>
+    </div>
+    </div>
   </main>
 
   <script src="/static/comune.js"></script>
@@ -115,6 +133,8 @@
     let stato = null;
     let canale = null;
     let opzioniTiro = [];
+    let siPuoPreparare = false;
+    let nemiciPronti = [];
     // Come sul telefono: se la chiusura della serata arriva mentre lo schermo e'
     // spento, ce ne accorgiamo dal numero di sessione al ricollegamento.
     let sessioneIniziale = null;
@@ -165,9 +185,11 @@
       $("campagna").textContent = dati.campagna;
       disegnaMarkdown($("storia"), dati.storia || "Questa campagna non ha ancora una storia scritta.");
       if (dati.riassunti) {
-        $("riassunti").hidden = false;
+        $("blocco-riassunti").hidden = false;
         disegnaMarkdown($("riassunti"), dati.riassunti);
       }
+      siPuoPreparare = dati.si_puo_preparare;
+      disegnaPreparazione(dati.preparazione);
       $("tiro-facce").replaceChildren(...dati.facce.map((f) => {
         const o = nuovo("option", "", `d${f}`);
         o.value = f;
@@ -187,6 +209,114 @@
         return b;
       }));
       return true;
+    }
+
+    // La storia a scene: per ogni scena i brani da mandare sulla TV con un tocco,
+    // le note segrete e i nemici della scena. I brani gia' mandati restano segnati
+    // (il telefono lo ricorda per questa stanza, nel suo localStorage).
+    const CHIAVE_MANDATI = `locanda-brani-${codice}`;
+    function mandati() {
+      try { return new Set(JSON.parse(localStorage.getItem(CHIAVE_MANDATI) || "[]")); } catch (e) { return new Set(); }
+    }
+    function segnaMandato(id) {
+      const insieme = mandati();
+      insieme.add(id);
+      try { localStorage.setItem(CHIAVE_MANDATI, JSON.stringify([...insieme])); } catch (e) { /* pazienza */ }
+    }
+
+    function disegnaPreparazione(prep) {
+      const dove = $("preparazione");
+      nemiciPronti = prep ? prep.nemici : [];
+      disegnaNemiciPronti();
+      if (!prep || !prep.scene.length) {
+        const box = nuovo("div", "pannello");
+        box.append(nuovo("h2", "sottotitolo", "La storia a brani"),
+          nuovo("p", "tenue", siPuoPreparare
+            ? "Questa campagna non è ancora divisa in scene e brani da mandare sulla TV. Claude la può preparare una volta sola: costa qualche centesimo e ci vuole un minuto."
+            : "Questa campagna non è ancora divisa in brani. Per prepararla serve Claude: intanto c'è il testo completo qui sotto."));
+        if (siPuoPreparare) {
+          const b = nuovo("button", "", "Prepara la storia");
+          b.type = "button";
+          b.addEventListener("click", () => preparaStoria(b));
+          box.append(b);
+        }
+        dove.replaceChildren(box);
+        $("testo-completo").open = true;
+        return;
+      }
+      const giaMandati = mandati();
+      dove.replaceChildren(...prep.scene.map((scena, i) => {
+        const blocco = nuovo("details", "pannello scena-master");
+        blocco.open = i === 0;
+        blocco.append(nuovo("summary", "", scena.titolo));
+        scena.brani.forEach((testo, j) => {
+          const id = `${i}-${j}`;
+          const brano = nuovo("div", "brano");
+          const b = nuovo("button", "piccolo", "Mostra sulla TV");
+          b.type = "button";
+          const segna = () => { brano.classList.add("mandato"); b.textContent = "Mandato, rimanda"; b.className = "secondario piccolo"; };
+          if (giaMandati.has(id)) segna();
+          b.addEventListener("click", () => {
+            invia({ tipo: "racconta", testo });
+            segnaMandato(id);
+            segna();
+          });
+          brano.append(nuovo("p", "", testo), b);
+          blocco.append(brano);
+        });
+        if (scena.note) {
+          const note = nuovo("p", "note-master");
+          note.append(nuovo("strong", "", "Solo per te: "), scena.note);
+          blocco.append(note);
+        }
+        const daSchierare = scena.nemici.map((n) => nemiciPronti.find((x) => x.nome === n)).filter(Boolean);
+        if (daSchierare.length) {
+          const riga = nuovo("div", "nemici-scena");
+          for (const n of daSchierare) riga.append(pulsanteInCampo(n, 1, `In campo: ${n.nome}`));
+          blocco.append(riga);
+        }
+        return blocco;
+      }));
+    }
+
+    async function preparaStoria(pulsante) {
+      pulsante.disabled = true;
+      pulsante.textContent = "Claude sta preparando la storia...";
+      const risposta = await fetch(`/api/stanze/${codice}/preparazione?m=${encodeURIComponent(chiave)}`, { method: "POST" });
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        pulsante.disabled = false;
+        pulsante.textContent = "Riprova";
+        return errore(dati.detail || "Non è riuscito. Riprova tra poco.");
+      }
+      $("testo-completo").open = false;
+      disegnaPreparazione(dati);
+    }
+
+    function pulsanteInCampo(n, quanti, testo) {
+      const b = nuovo("button", "secondario piccolo", testo);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        const numero = typeof quanti === "function" ? quanti() : quanti;
+        strumento("aggiungi_nemici", { nemici: Array.from({ length: numero }, () => ({ nome: n.nome, tipo: n.tipo, pf: n.pf })) });
+      });
+      return b;
+    }
+
+    // I nemici della storia, con le statistiche che vede solo il master.
+    function disegnaNemiciPronti() {
+      $("blocco-pronti").hidden = nemiciPronti.length === 0;
+      $("nemici-pronti").replaceChildren(...nemiciPronti.map((n, i) => {
+        const riga = nuovo("div", "nemico-pronto");
+        const testa = nuovo("p");
+        testa.append(nuovo("strong", "", n.nome), ` classe armatura ${n.ca}, punti ferita ${n.pf}`);
+        const quanti = nuovo("input");
+        quanti.type = "number"; quanti.min = 1; quanti.max = 10; quanti.value = 1;
+        quanti.setAttribute("aria-label", `Quanti ${n.nome}`);
+        riga.append(testa, nuovo("p", "tenue piccolo", n.attacco),
+                    pulsanteInCampo(n, () => Math.max(1, Math.min(10, parseInt(quanti.value, 10) || 1)), "In campo"), quanti);
+        return riga;
+      }));
     }
 
     function mostraAvviso(testo) {

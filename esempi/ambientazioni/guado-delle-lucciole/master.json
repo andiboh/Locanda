@@ -1,0 +1,64 @@
+{
+  "scene": [
+    {
+      "titolo": "Scena uno, la Locanda del Mulino",
+      "brani": [
+        "È sera al Guado delle Lucciole. La sala comune della Locanda del Mulino profuma di pane e di fumo di legna. Fuori, il fiume Lento scorre nel buio, e nel buio non brilla niente: nessuna lucciola, nemmeno una.",
+        "Dietro il bancone, il locandiere Teobaldo asciuga un boccale senza guardarlo. «Trent'anni che faccio questo mestiere» dice a nessuno in particolare. «Trent'anni di estati con le lucciole sul guado. E quest'anno niente. Come se qualcuno le avesse spente.»",
+        "La porta si spalanca e il vento porta dentro una vecchia avvolta in uno scialle bagnato. È Ada, la barcaiola. Ha gli occhi rossi. «L'ho vista di nuovo» dice, e la sala tace. «La luce fredda, nel canneto. Chiamava il mio Nico per nome. Due notti che non torna a casa.»",
+        "Ada vi stringe le mani con le dita fredde come l'acqua del fiume. «Voi avete l'aria di gente che non ha paura del buio. Vi prego. Il canneto comincia dietro il mulino. Riportatemi il mio ragazzo.»"
+      ],
+      "note": "Teobaldo offre una cena e una stanza gratis a chi aiuta Ada. Se i giocatori fanno domande: la luce è comparsa la notte in cui le lucciole non sono tornate; si muove contro vento; nessuno che l'ha seguita è tornato a raccontarlo. Ada sa che Nico voleva vedere da vicino la luce. Prova di Intuizione, classe difficoltà dieci: Teobaldo ha paura, ma non nasconde niente. È il momento giusto per far incontrare i personaggi, se non si conoscono.",
+      "nemici": []
+    },
+    {
+      "titolo": "Scena due, il canneto di notte",
+      "brani": [
+        "Il canneto si chiude alle vostre spalle come una porta. L'acqua vi arriva alle ginocchia, nera e tiepida, e ogni passo affonda nel fango. Le canne sono più alte di voi e frusciano anche dove non c'è vento.",
+        "Nel fango, tra le radici, ci sono impronte piccole, di scarponi da ragazzo. Vanno dritte verso il cuore della palude, senza esitare, come se chi le ha lasciate seguisse qualcosa che solo lui poteva vedere.",
+        "Vi siete persi. Le canne sono tutte uguali, e il mulino alle vostre spalle è sparito. Da qualche parte, lontano, l'acqua fa un rumore lento, come di qualcosa di grosso che si muove.",
+        "Un gracidare profondo, poi un altro, poi un altro ancora. Dall'acqua emergono quattro rane grandi come cani, con occhi gialli e bocche larghe abbastanza da inghiottire un braccio. Vi sbarrano il passo."
+      ],
+      "note": "Prova di Sopravvivenza o di Percezione, classe difficoltà undici, per trovare le impronte di Nico (secondo brano). Se la prova fallisce, terzo brano: si perde tempo, e le rane attaccano di sorpresa. Le rane giganti difendono il passaggio: si possono evitare con una prova di Furtività di gruppo, classe difficoltà dodici, o spaventare con il fuoco. Fuggono quando ne restano due.",
+      "nemici": ["Rana gigante"]
+    },
+    {
+      "titolo": "Scena tre, la luce",
+      "brani": [
+        "Davanti a voi, sospesa sopra una pozza scura, c'è la luce. È bianca e fredda, non scalda e non illumina niente attorno a sé. Si muove piano, contro il vento, e sembra aspettarvi.",
+        "Una voce sottile vi chiama per nome. È gentile, quasi affettuosa, e promette che oltre la pozza c'è tutto quello che state cercando. Basta fare un passo. Solo un passo.",
+        "La luce si accende di colpo, accecante, e una scarica vi attraversa come un fulmine. Ora vedete cos'è davvero: un fuoco fatuo, uno spirito di palude, e dentro la sua luce brillano, deboli, migliaia di piccole scintille verdi. Sono le lucciole del Guado.",
+        "Il fuoco fatuo si spegne con un sibilo, come una candela nell'acqua. Per un istante il canneto è buio. Poi, una alla volta, piccole luci verdi si alzano dalle canne: prima dieci, poi cento, poi un cielo intero."
+      ],
+      "note": "Il fuoco fatuo attira i viandanti verso le pozze profonde. Chi sente la voce fa un tiro salvezza su Saggezza, classe difficoltà dodici: se fallisce, cammina verso la pozza per un turno. È difficile da colpire e si rende invisibile se è ferito. Ha divorato la luce delle lucciole per diventare più forte. Si può anche attirare lontano con una luce più forte, un incantesimo di luce o un simbolo sacro: in quel caso usa il quarto brano senza combattere.",
+      "nemici": ["Fuoco fatuo"]
+    },
+    {
+      "titolo": "Scena quattro, il vecchio ponte",
+      "brani": [
+        "Il canneto si apre sul fiume. Davanti a voi c'è il vecchio ponte di pietra, crollato a metà molti anni fa. Su uno dei piloni, in mezzo alla corrente, una figura magra stringe le ginocchia al petto. È un ragazzo, e trema.",
+        "«Siete veri?» grida Nico con la voce rotta. «La luce mi ha portato qui e poi se n'è andata. L'acqua è salita. Non so nuotare!» La corrente tra la riva e il pilone è veloce e scura.",
+        "Nico vi si aggrappa al collo e non vuole più lasciarvi. Sulla riva, dietro di voi, il canneto brilla di lucciole, e da lontano, verso il mulino, arriva una voce di donna che chiama un nome.",
+        "Mentre l'acqua si abbassa, sotto il ponte crollato vedete qualcosa che prima non c'era: una porta di pietra, incassata nel pilone, con un simbolo inciso che nessuno di voi conosce."
+      ],
+      "note": "Si raggiunge il pilone con una corda e una prova di Atletica, classe difficoltà dodici, o con una barca presa al mulino. Chi fallisce la prova finisce in acqua e deve nuotare: Atletica, classe difficoltà dieci, per tornare a riva. Il quarto brano apre il primo gancio per le avventure successive: la porta sotto il ponte. Ada ricompensa i personaggi con venti monete d'oro e un passaggio in barca quando vogliono.",
+      "nemici": []
+    }
+  ],
+  "nemici": [
+    {
+      "nome": "Rana gigante",
+      "tipo": "bestia",
+      "pf": 8,
+      "ca": 11,
+      "attacco": "morso, più tre a colpire, 1d6+1 perforanti; se colpisce, può trattenere una creatura piccola"
+    },
+    {
+      "nome": "Fuoco fatuo",
+      "tipo": "spirito",
+      "pf": 9,
+      "ca": 19,
+      "attacco": "scossa, più quattro a colpire, 2d8 da fulmine; può diventare invisibile"
+    }
+  ]
+}

@@ -125,3 +125,28 @@ def test_dadi_veri_il_giocatore_scrive_il_numero(client):
         voce = ricevi_fino_a(telefono, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")["voce"]
         assert voce["risultato"]["tiri"] == [14] and voce["risultato"]["totale"] == 17
     assert stanza.tiro_atteso is None and stanza.dadi == "fisici"
+
+
+def test_la_storia_preparata_per_il_master(client, monkeypatch):
+    import json
+    from app import campagne
+    from app.master import Master
+    codice, stanza = stanza_umana(client)
+    url = f"/api/stanze/{codice}/materiale?m={stanza.chiave_master}"
+    # Il Guado delle Lucciole ha gia' la sua preparazione: scene, brani e nemici.
+    prep = client.get(url).json()["preparazione"]
+    assert prep["scene"][0]["brani"] and {n["nome"] for n in prep["nemici"]} >= {"Rana gigante", "Fuoco fatuo"}
+    # Senza preparazione, Claude la scrive una volta e resta nella campagna.
+    (campagne.cartella(stanza.campagna) / "master.json").unlink()
+    assert client.get(url).json()["preparazione"] is None
+    assert client.post(f"/api/stanze/{codice}/preparazione?m={stanza.chiave_master}").status_code == 503
+    dal_master = {"scene": [{"titolo": "Scena uno", "brani": ["Piove."], "note": "Segreto.", "nemici": ["Lupo"]}],
+                  "nemici": [{"nome": "Lupo", "tipo": "drago_finto", "pf": 9999, "ca": 13, "attacco": "morso"}]}
+
+    from tests.test_master import FintoClient, blocco_testo, risposta
+    monkeypatch.setattr(server, "master", Master(FintoClient([risposta("end_turn", blocco_testo(json.dumps(dal_master)))])))
+    assert client.post(f"/api/stanze/{codice}/preparazione?m=sbagliata").status_code == 403
+    pronta = client.post(f"/api/stanze/{codice}/preparazione?m={stanza.chiave_master}").json()
+    # Il codice controlla quello che arriva: tipo sconosciuto e punti ferita assurdi corretti.
+    assert pronta["nemici"][0] == {"nome": "Lupo", "tipo": "mostro", "pf": 500, "ca": 13, "attacco": "morso"}
+    assert client.get(url).json()["preparazione"]["scene"][0]["brani"] == ["Piove."]
