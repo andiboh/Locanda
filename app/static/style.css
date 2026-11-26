@@ -73,6 +73,41 @@
   color-scheme: dark;
 }
 
+/* Diario di bordo: nato dalle schede di Porto Lanterna, un taccuino di bordo
+   macchiato di sale. Carta verde mare, inchiostro scuro, verde marea e oro di
+   lanterna. I caratteri Alegreya arrivano da Google Fonts; senza internet si
+   torna a Palatino o Georgia. */
+[data-tema="bordo"] {
+  --sfondo: #e9efee;
+  --pannello: #f7faf9;
+  --bordo: #c6d4d3;
+  --testo: #1b2a2d;
+  --testo-tenue: #56696c;
+  --accento: #2c7268;
+  --su-accento: #f7faf9;
+  --rosso: #a8452e;
+  --verde: #2f7a4a;
+  --lanterna: #b07a1c;
+  --carattere: "Alegreya", "Palatino Linotype", Georgia, serif;
+  --carattere-titoli: "Alegreya SC", "Palatino Linotype", Georgia, serif;
+  color-scheme: light;
+}
+/* Alegreya ha numeri "all'antica" di altezze diverse: per punteggi e dadi meglio quelli dritti. */
+[data-tema="bordo"] body { font-variant-numeric: lining-nums; }
+[data-tema="bordo"] h1, [data-tema="bordo"] h2, [data-tema="bordo"] h3 {
+  font-family: var(--carattere-titoli);
+  letter-spacing: 0.02em;
+}
+/* I riquadri delle caratteristiche diventano "pietre di marea", come nelle schede. */
+[data-tema="bordo"] .numeri div {
+  background: var(--pannello);
+  border: 1px solid var(--bordo);
+  border-radius: 40% 40% 8px 8px / 30% 30% 8px 8px;
+}
+[data-tema="bordo"] .numeri div:nth-child(-n+2) { border-color: var(--lanterna); }
+[data-tema="bordo"] .numeri div:nth-child(-n+2) strong { color: var(--lanterna); }
+[data-tema="bordo"] .riquadro-dado .soglia { color: var(--lanterna); }
+
 :root { --raggio: 14px; }
 
 * { box-sizing: border-box; }

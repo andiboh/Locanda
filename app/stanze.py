@@ -23,6 +23,7 @@ TEMI = {
     "luna": "Notte di luna",
     "bosco": "Bosco fatato",
     "marea": "Marea",
+    "bordo": "Diario di bordo",
 }
 
 
