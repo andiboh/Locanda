@@ -661,3 +661,10 @@ def test_a_sessione_iniziata_non_si_creano_personaggi(client):
     r = client.post(f"/api/stanze/{codice}/personaggi",
                     json={"nome": "Orso", "specie": "nano", "classe": "guerriero", "origine": "soldato"})
     assert r.status_code == 409
+
+
+def test_campagna_con_personaggi_nuovi_avvisa_il_master(client):
+    client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"})
+    assert "creato i loro personaggi da zero" in campagne.leggi_testo("nuova", "campagna.md")
+    client.post("/api/campagne", json={"nome": "Pronta"})
+    assert "creato i loro personaggi" not in campagne.leggi_testo("pronta", "campagna.md")
