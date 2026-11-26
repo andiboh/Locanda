@@ -213,6 +213,145 @@ stesso: senza, il telefono non lo raggiungerebbe.
 
 ### Prossimo passo
 
-Il master: Claude con gli strumenti `tira_dado` e `modifica_pf`, che riceve le azioni
-dei giocatori e risponde con la narrazione sulla TV. Servira' la chiave API di
-Anthropic, da inserire come variabile d'ambiente e mai nel codice o in chat.
+Il master, nel passo due.
+
+---
+
+## Passo due: il master, un agente con strumenti
+
+**Obiettivo.** Quando un giocatore scrive un'azione, Claude la legge, tira i dadi
+che servono, aggiorna punti ferita e scena, e racconta cosa succede sulla TV.
+Tutto costruito e testato **senza chiave API**: le risposte di Claude nei test
+sono simulate.
+
+### Concetto: cos'e' un'API e cos'e' una chiave API
+
+Un'**API** e' una porta d'ingresso pensata per i programmi invece che per le
+persone. Il nostro server manda a Anthropic una richiesta HTTP con dentro la
+conversazione, e riceve indietro la risposta di Claude in JSON.
+
+La **chiave API** e' la password che dice ad Anthropic "questa richiesta la paga
+Andrea". Per questo non va mai scritta nel codice, ne' su GitHub, ne' in chat:
+chi la trova puo' usarla a tue spese. Va in un file `.env` sul portatile, che il
+`.gitignore` esclude da Git, e il server la legge all'avvio con `python-dotenv`.
+Il file `.env.example` nel repository mostra il formato senza la chiave vera.
+
+### Concetto: il ciclo agentico
+
+Un modello linguistico da solo produce solo testo. Diventa un **agente** quando
+gli diamo degli **strumenti** e un ciclo che li esegue. E' il cuore di quello che
+studierai nel master in agentic AI, e qui lo vedi in piccolo, in `app/master.py`:
+
+```text
+azione del giocatore
+   -> mandiamo a Claude: istruzioni + storia + strumenti disponibili
+   <- Claude risponde con stop_reason "tool_use": "voglio tira_dado(luna, d20, +4)"
+   -> eseguiamo noi tira_dado in Python e gli mandiamo il risultato
+   <- Claude risponde con stop_reason "end_turn": la narrazione finale
+narrazione sulla TV
+```
+
+Punti chiave:
+
+- **Claude non esegue niente da solo.** Chiede di usare uno strumento; lo esegue
+  il nostro codice. Questo ci da' il controllo: i dadi sono veri dadi casuali, i
+  punti ferita non scendono sotto zero, eccetera.
+- **Ogni strumento e' descritto con uno schema JSON** (nome, descrizione,
+  parametri). La descrizione e' importante quanto il codice: e' cio' che Claude
+  legge per decidere quando usarlo. Con `strict: True` l'API garantisce che i
+  parametri rispettino lo schema, per esempio che `facce` sia uno tra 4, 6, 8,
+  10, 12, 20 e 100.
+- **Ogni richiesta di strumento ha un id**, e il risultato deve riportare lo
+  stesso id (`tool_use_id`). Se Claude chiede due strumenti insieme, i due
+  risultati vanno rimandati **in un unico messaggio**.
+- **Se uno strumento fallisce** non blocchiamo tutto: restituiamo l'errore a
+  Claude con `is_error: True`, e Claude puo' correggersi.
+- **Un tetto ai giri** (`MAX_GIRI_STRUMENTI = 10`) evita che un agente confuso
+  giri all'infinito spendendo soldi.
+
+Abbiamo scritto il ciclo a mano invece di usare il "tool runner" dell'SDK, che lo
+fa in automatico, per due motivi: si vede ogni passaggio, il che e' utile per
+studiare, e ad ogni strumento eseguito dobbiamo aggiornare subito la TV.
+
+### Concetto: la storia della conversazione
+
+L'API non ricorda nulla tra una chiamata e l'altra: ogni volta le mandiamo
+**tutta** la conversazione (`stanza.storia`). Due regole che abbiamo seguito:
+
+1. **Si aggiunge solo in fondo.** I messaggi gia' inviati non si modificano mai.
+   Con i modelli recenti il ragionamento interno di Claude e' legato alla storia
+   esatta, e la cache funziona solo se l'inizio della storia resta identico.
+2. **Se un turno si rompe a meta'** (per esempio cade la rete dopo che Claude ha
+   chiesto un dado), togliamo l'intero turno incompleto: una richiesta di
+   strumento senza risposta renderebbe la storia non valida. Le azioni dei
+   giocatori tornano in coda e vengono riproposte al turno dopo.
+
+Lo stato che cambia (punti ferita, scena) non va nel prompt di sistema ma in
+fondo a ogni messaggio del giocatore, sotto `[Stato attuale]`. Cosi' il prompt di
+sistema resta sempre uguale.
+
+### Concetto: la cache dei prompt e i costi
+
+Ogni chiamata si paga a **token** (pezzetti di parola): quelli in ingresso
+(istruzioni, campagna, storia) e quelli in uscita (la risposta). Siccome
+rimandiamo ogni volta tutta la storia, l'ingresso cresce a ogni turno.
+
+La **cache dei prompt** risolve gran parte del problema: con
+`cache_control={"type": "ephemeral"}` Anthropic ricorda per qualche minuto
+l'inizio della conversazione, e i token gia' visti costano un ventesimo. Funziona
+solo se quell'inizio e' identico byte per byte: per questo prompt di sistema e
+strumenti non cambiano mai durante la partita.
+
+Per misurare i costi reali, ogni risposta riporta i token usati
+(`response.usage`); `registra_costi` li somma per stanza e stima i dollari.
+Si leggono su `/api/stanze/CODICE/costi`. Alla prima sessione vera guarderemo
+quei numeri per capire se restiamo nei pochi euro a sessione decisi nel briefing.
+
+### Le altre impostazioni della chiamata
+
+- `model="claude-opus-5-5"`: il modello. Si puo' cambiare dal `.env` con
+  `LOCANDA_MODELLO`, per esempio per provare un modello piu' economico.
+- `thinking={"type": "adaptive"}`: Claude decide da solo quanto ragionare prima
+  di rispondere.
+- `output_config={"effort": "medium"}`: quanto impegno mettere. Piu' alto vuol
+  dire risposte piu' curate ma piu' lente e care. Si cambia con `LOCANDA_EFFORT`.
+- `fallbacks="default"`: se il modello rifiuta una richiesta per motivi di
+  sicurezza, l'API riprova da sola con un modello di riserva. In un gioco con
+  combattimenti e' una rete di sicurezza utile.
+
+### Concetto: compiti in sottofondo con asyncio
+
+Claude puo' metterci diversi secondi. Se il server aspettasse dentro il canale
+del giocatore, quel telefono resterebbe bloccato. Per questo il turno del master
+parte con `asyncio.create_task`, cioe' "fallo in sottofondo". Un
+`asyncio.Lock` per stanza garantisce che il master faccia un turno alla volta:
+se Franco e Luna agiscono mentre sta pensando, il turno successivo racconta
+entrambe le azioni insieme. Intanto la TV mostra "Il master sta pensando...".
+
+### I test con un finto Claude
+
+`tests/test_master.py` sostituisce il client di Anthropic con `FintoClient`, che
+restituisce risposte preparate. E' una tecnica comune, chiamata **mock**: si
+verifica la nostra logica (il ciclo, gli id, l'aggiornamento della TV, il
+ripristino dopo un errore) senza rete e senza spendere. `tests/conftest.py`
+spegne il master vero in tutti i test, anche se nel `.env` c'e' una chiave.
+
+### Errori incontrati e come li abbiamo risolti
+
+4. **Un test restava appeso per sempre.** Aspettava il messaggio "il master ha
+   finito" *dopo* la narrazione, ma il server lo manda *prima*. Il test
+   aspettava un messaggio che non sarebbe piu' arrivato. Lezione: nei sistemi a
+   messaggi l'ordine conta, e un'attesa senza limite di tempo nasconde l'errore;
+   la funzione `ricevi_fino_a` ora si arrende dopo venti messaggi.
+5. **Pytest scambiava una funzione per un test.** Una funzione di aiuto si
+   chiamava `testo(...)`, e pytest raccoglie come test tutto cio' che inizia con
+   "test". Rinominata in `blocco_testo`.
+Una precauzione presa nei test del master, anche se non era la causa del test
+appeso: il `TestClient` e' usato come `with TestClient(...)`. Cosi' tutte le
+connessioni WebSocket del test condividono un solo ciclo di eventi, che e' anche
+quello in cui gira il turno del master in sottofondo, come succede nel server vero.
+
+### Prossimo passo
+
+Creare la chiave API insieme, provare una scena vera sul portatile e guardare i
+costi. Poi voce e immagini.

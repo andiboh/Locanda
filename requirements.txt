@@ -1,2 +1,4 @@
 fastapi[standard]==0.165.0
 uvicorn==0.54.0
+anthropic==2.14.0
+python-dotenv==1.2.4

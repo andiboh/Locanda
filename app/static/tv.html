@@ -19,6 +19,7 @@
         <p class="tenue">Entrate con il telefono usando il codice in alto.</p>
       </div>
     </section>
+    <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
   </main>
 
   <script src="/static/comune.js"></script>
@@ -34,6 +35,8 @@
       p.className = `voce ${voce.tipo}`;
       if (voce.tipo === "dado") {
         p.textContent = testoDado(voce);
+      } else if (voce.tipo === "master") {
+        p.textContent = voce.testo;
       } else {
         const autore = document.createElement("span");
         autore.className = "autore";
@@ -45,12 +48,24 @@
       while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
     }
 
+    function mostraMasterAlLavoro(attivo) {
+      document.getElementById("pensa").hidden = !attivo;
+    }
+
     apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "stato") {
+        // Lo stato completo arriva al collegamento e quando cambia la scena:
+        // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
-        messaggio.stato.diario.slice(-VOCI_VISIBILI).forEach(mostraVoce);
+        if (messaggio.stato.diario.length > 0) {
+          diario.replaceChildren();
+          messaggio.stato.diario.slice(-VOCI_VISIBILI).forEach(mostraVoce);
+        }
+        mostraMasterAlLavoro(messaggio.stato.master_al_lavoro);
       } else if (messaggio.tipo === "voce") {
         mostraVoce(messaggio.voce);
+      } else if (messaggio.tipo === "master") {
+        mostraMasterAlLavoro(messaggio.al_lavoro);
       }
     });
   </script>
