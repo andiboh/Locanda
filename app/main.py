@@ -8,16 +8,28 @@ Indirizzi:
     /tv/CODICE             la vista per la TV
     /telefono/CODICE       la vista per il telefono di un giocatore
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
+    /api/stanze/CODICE/costi   token usati e costo stimato del master
+
+Il master si accende da solo se nel file .env c'e' ANTHROPIC_API_KEY.
 """
 
+import asyncio
+import logging
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Legge il file .env prima di tutto il resto, cosi' la chiave API e le
+# impostazioni del master sono gia' disponibili quando servono.
+load_dotenv()
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import dadi
-from app.stanze import Locanda
+from app.master import crea_master
+from app.stanze import Locanda, Stanza
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -25,6 +37,9 @@ LUNGHEZZA_MAX_AZIONE = 500
 app = FastAPI(title="La Locanda dei Viandanti")
 app.mount("/static", StaticFiles(directory=CARTELLA_STATIC), name="static")
 locanda = Locanda()
+master = crea_master()
+turni_in_corso: set[asyncio.Task] = set()
+log = logging.getLogger("locanda")
 
 
 # Pagine HTML ---------------------------------------------------------------
@@ -60,7 +75,16 @@ def leggi_stanza(codice: str):
     return {
         "codice": stanza.codice,
         "personaggi": {chiave: p["nome"] for chiave, p in stanza.personaggi.items()},
+        "master": master is not None,
     }
+
+
+@app.get("/api/stanze/{codice}/costi")
+def costi_stanza(codice: str):
+    stanza = locanda.trova(codice)
+    if stanza is None:
+        raise HTTPException(status_code=404, detail="Stanza non trovata")
+    return stanza.costi
 
 
 # Tempo reale ---------------------------------------------------------------
@@ -89,6 +113,9 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
                 continue
             stanza.annota(voce)
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
+            stanza.novita.append(descrivi(voce))
+            if voce["tipo"] == "azione" and master is not None:
+                avvia_turno_master(stanza)
     except WebSocketDisconnect:
         pass
     finally:
@@ -113,3 +140,53 @@ def crea_voce(autore: str, messaggio: dict) -> dict | None:
         return {"tipo": "dado", "autore": autore, "risultato": risultato}
 
     return None
+
+
+def descrivi(voce: dict) -> str:
+    """Come raccontiamo al master quello che e' successo al tavolo."""
+    if voce["tipo"] == "dado":
+        r = voce["risultato"]
+        return f"{voce['autore']} ha tirato un d{r['facce']} dal telefono: {r['totale']}."
+    return f"{voce['autore']}: {voce['testo']}"
+
+
+# Il master ---------------------------------------------------------------
+
+def avvia_turno_master(stanza: Stanza) -> None:
+    """Fa partire il turno del master in sottofondo.
+
+    Cosi' il canale del giocatore resta libero mentre Claude pensa.
+    Teniamo un riferimento al task, altrimenti Python potrebbe cancellarlo.
+    """
+    task = asyncio.create_task(turno_master(stanza))
+    turni_in_corso.add(task)
+    task.add_done_callback(turni_in_corso.discard)
+
+
+async def turno_master(stanza: Stanza) -> None:
+    # Un turno alla volta per stanza. Se nel frattempo arrivano altre azioni,
+    # il turno successivo le racconta tutte insieme.
+    async with stanza.turno_master:
+        if not stanza.novita:
+            return
+        novita, stanza.novita = stanza.novita, []
+        await imposta_al_lavoro(stanza, True)
+        try:
+            testo = await master.turno(stanza, novita, stanza.trasmetti)
+            voce = {"tipo": "master", "autore": "Master", "testo": testo}
+        except Exception:
+            log.exception("Il master non ha risposto")
+            stanza.novita = novita + stanza.novita  # le riproviamo al prossimo turno
+            voce = {
+                "tipo": "sistema", "autore": "Locanda",
+                "testo": "Il master non risponde. Controllate la connessione e riprovate.",
+            }
+        finally:
+            await imposta_al_lavoro(stanza, False)
+        stanza.annota(voce)
+        await stanza.trasmetti({"tipo": "voce", "voce": voce})
+
+
+async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:
+    stanza.master_al_lavoro = attivo
+    await stanza.trasmetti({"tipo": "master", "al_lavoro": attivo})

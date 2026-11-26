@@ -1,0 +1,255 @@
+"""Il master: un agente Claude con strumenti.
+
+Come funziona un turno del master (il "ciclo agentico"):
+
+1. Un giocatore scrive un'azione. La aggiungiamo alla storia della stanza come
+   messaggio "user", insieme allo stato attuale dei personaggi.
+2. Mandiamo tutta la storia a Claude, con la lista degli strumenti disponibili.
+3. Claude risponde. Se vuole usare uno strumento (per esempio tirare un dado),
+   la risposta si ferma con stop_reason "tool_use" e contiene la richiesta.
+4. Eseguiamo noi lo strumento in Python, gli restituiamo il risultato e torniamo
+   al punto 2.
+5. Quando Claude non chiede piu' strumenti, la risposta contiene la narrazione
+   finale, che mandiamo alla TV.
+
+Senza chiave API il master resta spento e la Locanda funziona come prima:
+le azioni compaiono sulla TV, ma nessuno risponde.
+"""
+
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Awaitable, Callable
+
+from app import dadi
+from app.stanze import Stanza
+
+log = logging.getLogger("locanda.master")
+
+MODELLO = os.environ.get("LOCANDA_MODELLO", "claude-opus-5-5")
+EFFORT = os.environ.get("LOCANDA_EFFORT", "medium")
+MAX_GIRI_STRUMENTI = 10
+FILE_CAMPAGNA = Path(__file__).resolve().parent.parent / "data" / "campagna.md"
+
+# Prezzi in dollari per milione di token (Claude Opus 5.5, novembre 2026).
+# Servono solo a stimare quanto costa una sessione.
+PREZZI = {"input": 4.00, "scrittura_cache": 5.00, "lettura_cache": 0.20, "output": 20.00}
+
+ISTRUZIONI = """Sei il master di una partita di Dungeons and Dragons quinta edizione, regole 2024, \
+giocata attorno a un tavolo di casa. La tua narrazione compare su una TV e viene letta ad alta voce \
+da una sintesi vocale. I giocatori agiscono dal telefono.
+
+Come narri:
+- Scrivi in italiano pulito, a paragrafi brevi, da due a quattro per risposta.
+- Scrivi i numeri in lettere, per esempio "quattordici" e non "14". Niente simboli, emoji, elenchi, \
+titoli o grassetti: la sintesi vocale li legge male.
+- Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
+- Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
+- Dai spazio a entrambi i giocatori: ognuno deve avere momenti propri.
+
+Regole e strumenti:
+- Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
+- Per ogni prova, tiro per colpire, danno o tiro salvezza usa lo strumento tira_dado, anche per i \
+personaggi dei giocatori. Non inventare mai un risultato. Nella narrazione riporta il tiro, il \
+modificatore e il totale a parole.
+- Quando qualcuno subisce danni o viene curato usa modifica_pf.
+- Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
+- Incontri bilanciati per due personaggi di primo livello: pochi nemici, rischio reale ma non \
+punitivo, sempre piu' di una soluzione possibile.
+
+Ogni messaggio dei giocatori arriva con lo stato attuale dei personaggi: fidati di quello.
+"""
+
+
+def crea_master() -> "Master | None":
+    """Crea il master solo se c'e' una chiave API, altrimenti resta spento."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        log.info("Nessuna ANTHROPIC_API_KEY: il master resta spento.")
+        return None
+    import anthropic  # importato qui per non richiederlo quando il master e' spento
+
+    return Master(anthropic.AsyncAnthropic())
+
+
+def sistema() -> str:
+    """Il prompt di sistema: istruzioni fisse piu' la campagna.
+
+    Resta identico per tutta la partita, cosi' la cache dei prompt funziona.
+    Le cose che cambiano (punti ferita, scena) vanno nei messaggi, non qui.
+    """
+    campagna = FILE_CAMPAGNA.read_text(encoding="utf-8")
+    return f"{ISTRUZIONI}\n\n{campagna}"
+
+
+def strumenti(stanza: Stanza) -> list[dict]:
+    """Le descrizioni degli strumenti che Claude puo' chiamare.
+
+    Ogni strumento ha un nome, una spiegazione e uno schema JSON dei parametri.
+    Con strict=True l'API garantisce che i parametri rispettino lo schema.
+    """
+    chi = sorted(stanza.personaggi)
+    return [
+        {
+            "name": "tira_dado",
+            "description": "Tira un dado e restituisce il risultato. Usalo per ogni prova, "
+            "attacco, danno o tiro salvezza, sia dei personaggi sia dei nemici.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "chi": {
+                        "type": "string",
+                        "enum": [*chi, "master"],
+                        "description": "Chi tira: un personaggio, oppure master per nemici e PNG.",
+                    },
+                    "facce": {"type": "integer", "enum": sorted(dadi.FACCE_VALIDE)},
+                    "modificatore": {"type": "integer"},
+                    "motivo": {
+                        "type": "string",
+                        "description": "Breve, per esempio: prova di Percezione.",
+                    },
+                },
+                "required": ["chi", "facce", "modificatore", "motivo"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "modifica_pf",
+            "description": "Cambia i punti ferita di un personaggio: numero negativo per i danni, "
+            "positivo per le cure. Restituisce i punti ferita aggiornati.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "personaggio": {"type": "string", "enum": chi},
+                    "variazione": {"type": "integer"},
+                    "motivo": {"type": "string"},
+                },
+                "required": ["personaggio", "variazione", "motivo"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "cambia_scena",
+            "description": "Cambia la scena mostrata sulla TV quando il gruppo arriva in un luogo nuovo.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {"titolo": {"type": "string", "description": "Breve, per esempio: Il molo dei Fanali."}},
+                "required": ["titolo"],
+                "additionalProperties": False,
+            },
+        },
+    ]
+
+
+# Una funzione che manda un evento a tutti gli schermi della stanza.
+Notifica = Callable[[dict], Awaitable[None]]
+
+
+async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Notifica) -> str:
+    """Esegue lo strumento chiesto da Claude e restituisce il risultato come testo."""
+    if nome == "tira_dado":
+        risultato = dadi.tira(dati["facce"], dati["modificatore"])
+        chi = dati["chi"]
+        autore = stanza.personaggi[chi]["nome"] if chi in stanza.personaggi else "Master"
+        voce = {"tipo": "dado", "autore": autore, "motivo": dati["motivo"], "risultato": risultato}
+        stanza.annota(voce)
+        await notifica({"tipo": "voce", "voce": voce})
+        return json.dumps(risultato)
+
+    if nome == "modifica_pf":
+        p = stanza.personaggi[dati["personaggio"]]
+        p["pf"] = max(0, min(p["pf_max"], p["pf"] + dati["variazione"]))
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"personaggio": p["nome"], "pf": p["pf"], "pf_max": p["pf_max"]})
+
+    if nome == "cambia_scena":
+        stanza.scena = dati["titolo"]
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"scena": stanza.scena})
+
+    raise ValueError(f"Strumento sconosciuto: {nome}")
+
+
+def stato_per_il_master(stanza: Stanza) -> str:
+    righe = [f"Scena: {stanza.scena}."]
+    for p in stanza.personaggi.values():
+        righe.append(f"{p['nome']}: {p['pf']} punti ferita su {p['pf_max']}.")
+    return "\n".join(righe)
+
+
+class Master:
+    def __init__(self, client) -> None:
+        self.client = client
+
+    async def turno(self, stanza: Stanza, novita: list[str], notifica: Notifica) -> str:
+        """Un turno completo del master: dalle azioni dei giocatori alla narrazione."""
+        testo_utente = "\n".join(novita) + "\n\n[Stato attuale]\n" + stato_per_il_master(stanza)
+        inizio = len(stanza.storia)
+        # La storia cresce solo aggiungendo in fondo: mai modificare i messaggi gia' inviati.
+        stanza.storia.append({"role": "user", "content": testo_utente})
+        try:
+            return await self._giri(stanza, notifica)
+        except Exception:
+            # Se qualcosa va storto a meta' turno, togliamo il turno incompleto:
+            # una richiesta di strumento senza risposta renderebbe la storia non valida.
+            del stanza.storia[inizio:]
+            raise
+
+    async def _giri(self, stanza: Stanza, notifica: Notifica) -> str:
+        for _ in range(MAX_GIRI_STRUMENTI):
+            risposta = await self.client.beta.messages.create(
+                model=MODELLO,
+                max_tokens=16000,
+                system=sistema(),
+                tools=strumenti(stanza),
+                messages=stanza.storia,
+                thinking={"type": "adaptive"},
+                output_config={"effort": EFFORT},
+                cache_control={"type": "ephemeral"},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+            registra_costi(stanza, risposta.usage)
+            stanza.storia.append({"role": "assistant", "content": risposta.content})
+
+            if risposta.stop_reason == "tool_use":
+                risultati = []
+                for blocco in risposta.content:
+                    if blocco.type != "tool_use":
+                        continue
+                    try:
+                        esito = await esegui_strumento(stanza, blocco.name, blocco.input, notifica)
+                        risultati.append({"type": "tool_result", "tool_use_id": blocco.id, "content": esito})
+                    except Exception as errore:  # lo diciamo a Claude, che puo' correggersi
+                        risultati.append({
+                            "type": "tool_result", "tool_use_id": blocco.id,
+                            "content": f"Errore: {errore}", "is_error": True,
+                        })
+                # Tutti i risultati in un unico messaggio, come chiede l'API.
+                stanza.storia.append({"role": "user", "content": risultati})
+                continue
+
+            if risposta.stop_reason == "pause_turn":
+                continue
+
+            if risposta.stop_reason == "refusal":
+                return "Il master si ferma un attimo e preferisce non proseguire su questa strada. Provate qualcos'altro."
+
+            return "\n\n".join(b.text for b in risposta.content if b.type == "text").strip()
+
+        return "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore."
+
+
+def registra_costi(stanza: Stanza, usage) -> None:
+    """Somma i token usati e stima il costo, per sapere quanto costa una sessione."""
+    c = stanza.costi
+    c["input"] += usage.input_tokens or 0
+    c["scrittura_cache"] += getattr(usage, "cache_creation_input_tokens", 0) or 0
+    c["lettura_cache"] += getattr(usage, "cache_read_input_tokens", 0) or 0
+    c["output"] += usage.output_tokens or 0
+    c["chiamate"] += 1
+    c["dollari"] = round(sum(c[k] * PREZZI[k] for k in PREZZI) / 1_000_000, 4)
+    log.info("Costi stanza %s: %s", stanza.codice, c)

@@ -8,6 +8,8 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 - Sulla TV si apre una **stanza**, che mostra un codice di quattro lettere.
 - Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio.
 - Dal telefono si scrive l'azione o si tira il dado; tutto compare sulla TV in tempo reale.
+- Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
+  la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
 
 ## Avvio in locale
 
@@ -20,9 +22,13 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
+Per accendere il master, copia `.env.example` come `.env` e inserisci la tua chiave API
+di Anthropic. Il file `.env` resta solo sul tuo computer: non va mai su GitHub.
+
 Poi:
 
 - sul portatile o sulla TV apri `http://localhost:8000` e premi "Apri una stanza";
+- quanto ha speso il master in una stanza si vede su `http://localhost:8000/api/stanze/CODICE/costi`;
 - sul telefono, collegato allo stesso Wi-Fi, apri `http://INDIRIZZO-DEL-PORTATILE:8000`
   e scrivi il codice. L'indirizzo del portatile si trova con `ipconfig` su Windows
   o `ipconfig getifaddr en0` su Mac.
@@ -40,10 +46,12 @@ pytest
 app/
   main.py        server FastAPI: pagine, API e canale WebSocket
   stanze.py      stanze, stato del gioco e invio dei messaggi agli schermi
-  dadi.py        tiro dei dadi (diventera' uno strumento del master)
+  dadi.py        tiro dei dadi, usato anche come strumento del master
+  master.py      il master: agente Claude con strumenti e ciclo agentico
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 data/
   personaggi.json  schede dei personaggi
+  campagna.md      ambientazione e riassunti, letti dal master
 docs/
   studio.md      documento di studio: decisioni, concetti, errori
 tests/           test automatici

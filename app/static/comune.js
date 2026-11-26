@@ -48,5 +48,8 @@ function apriCanale(codice, parametri, gestisciMessaggio) {
 // Testo leggibile per un tiro di dado.
 function testoDado(voce) {
   const r = voce.risultato;
-  return `${voce.autore} tira un d${r.facce} e ottiene ${r.totale}.`;
+  const motivo = voce.motivo ? ` (${voce.motivo})` : "";
+  const mod = r.modificatore ? ` ${r.modificatore > 0 ? "+" : "-"} ${Math.abs(r.modificatore)}` : "";
+  const conto = mod ? `: ${r.tiro}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
+  return `${voce.autore} tira un d${r.facce}${motivo}${conto}.`;
 }

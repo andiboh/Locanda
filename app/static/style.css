@@ -96,7 +96,8 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .tv {
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
   padding: 2vw 3vw;
   gap: 2vw;
   font-size: 2.4vw;
@@ -118,6 +119,10 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .tv .voce { margin: 0; }
 .tv .voce .autore { color: var(--oro); }
 .tv .voce.dado { color: var(--testo-tenue); font-style: italic; }
+.tv .voce.master { white-space: pre-line; font-size: 1.1em; }
+.tv .voce.azione, .tv .voce.sistema { color: var(--testo-tenue); }
+.tv .pensa { margin: 0; color: var(--oro); font-style: italic; animation: respiro 2s ease-in-out infinite; }
+@keyframes respiro { 50% { opacity: 0.4; } }
 .tv .benvenuto { text-align: center; align-self: center; }
 
 /* Vista telefono -------------------------------------------------------- */

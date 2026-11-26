@@ -6,6 +6,7 @@ Per ora lo stato vive solo in memoria: se il server si spegne, si perde.
 Il salvataggio su file arrivera' in un passo successivo.
 """
 
+import asyncio
 import json
 import random
 from dataclasses import dataclass, field
@@ -29,6 +30,15 @@ class Stanza:
     diario: list = field(default_factory=list)
     scena: str = "La Locanda dei Viandanti"
     connessioni: set = field(default_factory=set)
+    # Per il master: la conversazione con Claude, le novita' non ancora
+    # raccontate, il turno in corso e i costi accumulati.
+    storia: list = field(default_factory=list)
+    novita: list = field(default_factory=list)
+    master_al_lavoro: bool = False
+    turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
+    costi: dict = field(default_factory=lambda: {
+        "input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
+    })
 
     def stato(self) -> dict:
         """Quello che ogni schermo deve sapere per disegnarsi da zero."""
@@ -37,6 +47,7 @@ class Stanza:
             "scena": self.scena,
             "personaggi": self.personaggi,
             "diario": self.diario,
+            "master_al_lavoro": self.master_al_lavoro,
         }
 
     def annota(self, voce: dict) -> None:
