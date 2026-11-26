@@ -58,16 +58,13 @@ function testoDado(voce) {
   return `${voce.autore} tira ${dadi}${motivo}${conto}${soglia}.`;
 }
 
-// Temi grafici. Il tema della stanza arriva dal server; lo ricordiamo anche
-// nel browser, cosi' la pagina iniziale si apre con l'ultimo tema usato.
+// Temi grafici. Il tema appartiene alla stanza e arriva solo dal server: il
+// browser non ricorda niente. Fuori da una stanza (pagina iniziale, fine
+// sessione) resta il tema di base, la Locanda.
 function applicaTema(nome) {
   if (!nome) return;
   document.documentElement.dataset.tema = nome;
-  try { localStorage.setItem("locanda-tema", nome); } catch (e) { /* non importa */ }
 }
 
-function applicaTemaSalvato() {
-  try { applicaTema(localStorage.getItem("locanda-tema")); } catch (e) { /* non importa */ }
-}
-
-applicaTemaSalvato();
+// Pulizia: le versioni precedenti salvavano l'ultimo tema nel browser.
+try { localStorage.removeItem("locanda-tema"); } catch (e) { /* non importa */ }

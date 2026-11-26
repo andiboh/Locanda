@@ -72,11 +72,6 @@
       window.location.href = `/tv/${dati.codice}`;
     }
 
-    // Il tema in uso sulla pagina iniziale: una partita nuova parte con questo.
-    function temaInUso() {
-      return document.documentElement.dataset.tema || null;
-    }
-
     async function invia(indirizzo, dati) {
       const risposta = await fetch(indirizzo, {
         method: "POST",
@@ -185,11 +180,11 @@
           : `${demo.nome}: un'avventura breve per scoprire come si gioca alla Locanda.`;
         via.textContent = demo.conclusa ? "Gioca di nuovo" : "Inizia la demo";
         via.onclick = async () => vaiAllaTv((await invia("/api/demo",
-          { master: scelte.master, difficolta: scelte.difficolta, tema: temaInUso(), da_capo: demo.conclusa })).dati);
+          { master: scelte.master, difficolta: scelte.difficolta, da_capo: demo.conclusa })).dati);
         daCapo.hidden = true;
       }
       daCapo.onclick = async () => vaiAllaTv((await invia("/api/demo",
-        { master: scelte.master, difficolta: scelte.difficolta, tema: temaInUso(), da_capo: true })).dati);
+        { master: scelte.master, difficolta: scelte.difficolta, da_capo: true })).dati);
     }
 
     async function mostraCampagne() {
@@ -234,7 +229,7 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta, tema: temaInUso() });
+      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta });
       if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;

@@ -113,7 +113,13 @@
         return;
       }
       const dati = await risposta.json();
-      applicaTema(dati.tema);  // il tema della stanza, non quello dell'ultima volta
+      applicaTema(dati.tema);
+      // Anche mentre si sceglie il personaggio ascoltiamo la stanza, solo per il
+      // tema: se la TV lo cambia, cambia subito anche qui.
+      apriCanale(codice, {}, (messaggio) => {
+        if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
+        else if (messaggio.tipo === "stato") applicaTema(messaggio.stato.tema);
+      });
       const scelta = document.getElementById("scelta");
       for (const [chiave, p] of Object.entries(dati.personaggi)) {
         // Nome grande, descrizione sotto. Chi e' gia' preso da un altro

@@ -43,6 +43,20 @@ LUNGHEZZA_MAX_AZIONE = 500
 
 app = FastAPI(title="La Locanda dei Viandanti")
 app.mount("/static", StaticFiles(directory=CARTELLA_STATIC), name="static")
+
+
+@app.middleware("http")
+async def senza_copie_vecchie(richiesta, chiama):
+    """Il browser deve sempre chiedere al server se una pagina e' cambiata.
+
+    Senza questa intestazione alcuni browser del telefono riusano per giorni la
+    copia salvata di una pagina, e dopo un aggiornamento mostrano il codice vecchio.
+    Con "no-cache" la copia si puo' tenere, ma va ricontrollata ogni volta: se il
+    file non e' cambiato il server risponde in un attimo con "304, non modificato".
+    """
+    risposta = await chiama(richiesta)
+    risposta.headers.setdefault("Cache-Control", "no-cache")
+    return risposta
 locanda = Locanda()
 master = crea_master()
 turni_in_corso: set[asyncio.Task] = set()
@@ -72,7 +86,6 @@ class NuovaCampagna(BaseModel):
     nome: str
     master: str = "pieno"
     difficolta: str = "media"
-    tema: str | None = None
 
 
 class AperturaStanza(BaseModel):
@@ -87,7 +100,6 @@ class AperturaDemo(BaseModel):
     da_capo: bool = False
     master: str | None = None
     difficolta: str | None = None
-    tema: str | None = None
 
 
 def master_di(stanza: Stanza):
@@ -108,12 +120,6 @@ def scegli_master(stanza: Stanza, scelta: str | None) -> None:
 def scegli_difficolta(stanza: Stanza, scelta: str | None) -> None:
     if scelta in DIFFICOLTA:
         stanza.difficolta = scelta
-
-
-def scegli_tema(stanza: Stanza, tema: str | None) -> None:
-    """Una partita nuova parte con il tema in uso sulla pagina iniziale."""
-    if tema in TEMI:
-        stanza.tema = tema
 
 
 def stanza_aperta(id_campagna: str) -> Stanza | None:
@@ -155,7 +161,6 @@ async def apri_demo(richiesta: AperturaDemo):
         stanza = locanda.apri(campagne.ID_DEMO)
         scegli_master(stanza, richiesta.master)
         scegli_difficolta(stanza, richiesta.difficolta)
-        scegli_tema(stanza, richiesta.tema)
         stanza.salva()
         return {"codice": stanza.codice}
     if richiesta.da_capo:
@@ -166,11 +171,9 @@ async def apri_demo(richiesta: AperturaDemo):
             campagne.prepara_demo()
             scelta = richiesta.master or stanza.master
             difficolta = richiesta.difficolta or stanza.difficolta
-            tema = richiesta.tema or stanza.tema
             stanza.ricarica()
             scegli_master(stanza, scelta)
             scegli_difficolta(stanza, difficolta)
-            scegli_tema(stanza, tema)
             stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"codice": stanza.codice}
@@ -187,7 +190,6 @@ def nuova_campagna(richiesta: NuovaCampagna):
     stanza = locanda.apri(id_campagna)
     scegli_master(stanza, richiesta.master)
     scegli_difficolta(stanza, richiesta.difficolta)
-    scegli_tema(stanza, richiesta.tema)
     stanza.salva()
     return {"codice": stanza.codice}
 

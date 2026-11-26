@@ -417,13 +417,26 @@ def test_la_tv_tira_tutti_i_dadi_che_mancano(con_master, client):
         assert len(dado["voce"]["risultato"]["tiri"]) == 2
 
 
-def test_la_partita_nuova_parte_con_il_tema_della_pagina_iniziale(client):
-    codice = client.post("/api/demo", json={"tema": "luna"}).json()["codice"]
-    assert client.get(f"/api/stanze/{codice}").json()["tema"] == "luna"
-    # Da capo la demo ricopia i file, ma tiene il tema scelto.
-    client.post("/api/demo", json={"da_capo": True, "tema": "bosco"})
-    assert client.get(f"/api/stanze/{codice}").json()["tema"] == "bosco"
-    nuova = client.post("/api/campagne", json={"nome": "Prova", "tema": "marea"}).json()["codice"]
-    assert client.get(f"/api/stanze/{nuova}").json()["tema"] == "marea"
-    altra = client.post("/api/campagne", json={"nome": "Altra", "tema": "inventato"}).json()["codice"]
-    assert client.get(f"/api/stanze/{altra}").json()["tema"] == "locanda"
+def test_ogni_campagna_tiene_il_suo_tema(client):
+    # Le partite nuove partono sempre dal tema di base.
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    assert client.get(f"/api/stanze/{codice}").json()["tema"] == "locanda"
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        tv.receive_json()
+        tv.send_json({"tipo": "tema", "tema": "pergamena"})
+        assert tv.receive_json() == {"tipo": "tema", "tema": "pergamena"}
+    # Riaprendola, la campagna ritrova il suo tema.
+    server.locanda.stanze.clear()
+    id_campagna = client.get("/api/campagne").json()["campagne"][0]["id"]
+    riaperta = client.post("/api/stanze", json={"campagna": id_campagna}).json()["codice"]
+    assert client.get(f"/api/stanze/{riaperta}").json()["tema"] == "pergamena"
+    # La demo ricominciata torna al tema di base.
+    demo = client.post("/api/demo", json={}).json()["codice"]
+    server.locanda.trova(demo).tema = "luna"
+    client.post("/api/demo", json={"da_capo": True})
+    assert client.get(f"/api/stanze/{demo}").json()["tema"] == "locanda"
+
+
+def test_le_pagine_vanno_sempre_ricontrollate(client):
+    assert client.get("/static/telefono.html").headers["cache-control"] == "no-cache"
+    assert client.get("/").headers["cache-control"] == "no-cache"

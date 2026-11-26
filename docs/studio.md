@@ -1051,3 +1051,51 @@ Il test controlla proprio l'ordine dei messaggi: prima i testi, poi la fine.
 E' un caso tipico degli agenti: **le azioni dell'agente non arrivano sempre
 nell'ordine in cui le vorremmo mostrare**. Conviene separare il momento in cui
 l'agente decide qualcosa dal momento in cui l'interfaccia lo fa vedere.
+
+## Passo dodici: il tema appartiene alla stanza, e il testo si legge con calma
+
+### Una sola fonte di verita', davvero
+
+Nel passo undici avevamo tenuto due posti per il tema: la stanza sul server e la
+memoria del browser, e avevamo provato a farli andare d'accordo. Giocando e' emerso
+che non bastava: la pagina iniziale e la scelta del personaggio mostravano ancora
+l'ultimo tema usato, anche in una partita con un altro tema. La correzione giusta
+non e' sincronizzare meglio le due copie, ma **eliminarne una**. Ora il browser non
+ricorda piu' niente: il tema e' solo della stanza. Fuori da una stanza (pagina
+iniziale, fine della serata) c'e' sempre il tema di base. Ogni campagna salva il
+suo tema e lo ritrova quando si riapre; una partita nuova, demo compresa, parte dal
+tema di base.
+
+La schermata in cui il telefono sceglie il personaggio ora apre anche lei il
+canale WebSocket con la stanza, solo per ascoltare il tema: se la TV lo cambia
+mentre qualcuno sta ancora scegliendo, cambia subito anche li'.
+
+E' una lezione generale: quando un dato ha due copie, prima di scrivere codice per
+tenerle allineate conviene chiedersi se la seconda copia serve davvero.
+
+### La cache del browser
+
+Un sospetto emerso dai test: alcuni telefoni mostravano comportamenti del codice
+vecchio. I browser tengono una copia delle pagine (la **cache**) e, se il server
+non dice niente, possono riusarla a lungo senza chiedere se e' cambiata. Ora ogni
+risposta del server porta l'intestazione `Cache-Control: no-cache`. Il nome inganna:
+non vuol dire "non salvare", ma "prima di riusare la copia, chiedi al server". Se il
+file non e' cambiato il server risponde `304 Not Modified`, senza rimandarlo: costa
+pochissimo. L'intestazione la aggiunge un **middleware**, una funzione che FastAPI
+esegue attorno a ogni richiesta: e' il posto giusto per le regole che valgono per
+tutte le risposte.
+
+### Scorrere al ritmo di chi legge
+
+L'epilogo della demo e' un testo lungo, piu' alto dello schermo della TV. Prima,
+dopo cinque secondi, scorreva a velocita' fissa: un pixel ogni quaranta
+millisecondi, cioe' due righe al secondo. Troppo veloce per leggere.
+
+Ora lo scorrimento segue un **lettore immaginario** che legge circa due parole e
+mezza al secondo, piu' o meno la velocita' di chi legge a voce alta. Dal numero di
+parole si calcola quanto dura la lettura; a ogni istante si sa a che punto del testo
+e' arrivato il lettore, e la pagina scorre in modo che quel punto resti a un terzo
+dello schermo. All'inizio quindi il testo sta fermo (il lettore e' ancora nella
+parte visibile) e poi avanza alla sua velocita'. Invece di una velocita' fissa,
+legata ai pixel, usiamo una velocita' legata al contenuto: una frase breve e una
+lunga scorrono in modo diverso, ma si leggono con lo stesso ritmo.
