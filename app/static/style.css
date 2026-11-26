@@ -481,3 +481,12 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .dettagli-avventura { display: grid; gap: 0.5em; margin-bottom: 1em; }
 .dettagli-avventura textarea { min-height: 6em; }
 .dettagli-avventura label { font-size: 0.9em; }
+
+/* Il racconto sul telefono, per chi gioca a distanza --------------------- */
+
+.racconto { max-height: 55vh; overflow-y: auto; display: grid; gap: 0.6em; margin: 0.6em 0; position: relative; }
+.racconto .voce { margin: 0; line-height: 1.5; }
+.racconto .voce.master { font-size: 1.05em; }
+.racconto .voce:not(.master) { font-size: 0.9em; color: var(--testo-tenue); }
+.leggi-voce { display: flex; gap: 0.5em; align-items: center; font-size: 0.9em; }
+.leggi-voce input { width: auto; }

@@ -1534,3 +1534,36 @@ quindi va bene. Il QR ora usa anche lo stesso schema della pagina: `https` onlin
 E dopo l'accesso la pagina torna dove si voleva andare, ma solo verso un percorso
 dello stesso sito: un indirizzo esterno nel parametro `dopo` viene ignorato. Altrimenti
 qualcuno potrebbe mandare un link che, dopo l'accesso, porta su un sito finto.
+
+## Passo ventidue: il racconto anche sul telefono
+
+Finche' si gioca nello stesso salotto, il racconto sta sulla TV e basta. Ma con la
+Locanda su internet qualcuno puo' giocare da casa sua, e la TV non la vede. Serviva
+che il telefono mostrasse anche lui il racconto.
+
+### Riusare invece di riscrivere
+
+Il telefono riceveva gia' tutto: lo stato della stanza, con le ultime voci del
+diario, e ogni voce nuova appena arriva. Mancava solo il disegnarle. Quindi niente
+server nuovo: un riquadro a scomparsa, **Il racconto**, con le ultime dieci voci.
+E' chiuso all'inizio, perche' chi e' davanti alla TV non ne ha bisogno e il telefono
+deve restare comodo per scrivere l'azione.
+
+Per la voce, il telefono usa lo **stesso narratore** della TV (`narratore.js`). Un
+modulo scritto bene si porta in un'altra pagina quasi gratis. Quasi: il narratore
+dava per scontato che nella pagina ci fosse l'avviso "tocca per attivare la voce",
+che esiste solo sulla TV. Sul telefono avrebbe dato errore. La correzione e' un
+controllo: se l'elemento non c'e', si va avanti. E' la lezione tipica del riuso:
+un modulo nato per una pagina si porta dietro le sue ipotesi su quella pagina.
+
+### Ricordare le scelte di ciascuno
+
+Aprire il riquadro e spuntare "leggi ad alta voce" sono scelte di chi tiene in mano
+quel telefono, non della stanza. Per questo si salvano nel **localStorage** del
+browser, e non sul server: un piccolo archivio che ogni sito ha nel browser, e che
+resta anche ricaricando la pagina. Sempre dentro un `try`, perche' in una finestra
+anonima puo' mancare, e la pagina deve funzionare lo stesso.
+
+Un dettaglio: ricaricando la pagina il racconto si ridisegna, ma non si rilegge ad
+alta voce. Si legge solo cio' che arriva di nuovo, altrimenti ogni ricarica farebbe
+ripartire il master dall'inizio.

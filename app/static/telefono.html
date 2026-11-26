@@ -58,6 +58,13 @@
 
       <div class="pannello numeri" id="numeri"></div>
 
+      <!-- Il racconto anche sul telefono: per chi gioca a distanza e non vede la TV -->
+      <details class="pannello racconto-telefono" id="sezione-racconto" hidden>
+        <summary>Il racconto</summary>
+        <div id="racconto" class="racconto" aria-live="polite"></div>
+        <label class="leggi-voce"><input type="checkbox" id="leggi-voce"> Leggi ad alta voce su questo telefono</label>
+      </details>
+
       <form id="azione" class="pannello modulo-azione" hidden>
         <label for="testo">Cosa fai?</label>
         <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
@@ -115,6 +122,7 @@
   </div>
 
   <script src="/static/comune.js"></script>
+  <script src="/static/narratore.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
@@ -362,11 +370,15 @@
           applicaTema(messaggio.stato.tema);
           disegnaScheda(messaggio.stato.personaggi[chiave]);
           disegnaMomento(messaggio.stato);
+          disegnaRacconto(messaggio.stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           document.getElementById("gioco").hidden = true;
           document.getElementById("fine-sessione").hidden = false;
           setTimeout(() => { window.location.href = "/"; }, 5000);
-        } else if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
+        } else if (messaggio.tipo === "voce") {
+          aggiungiAlRacconto(messaggio.voce, true);
+        }
+        if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
                    && messaggio.voce.autore === document.getElementById("nome").textContent) {
           document.getElementById("ultimo-dado").textContent = testoDado(messaggio.voce);
           mostraRisultato(messaggio.voce);
@@ -552,6 +564,81 @@
         }
         else if (fase === "richiesta" && !tiroRichiesto) mostraFase("chiusa");
       }
+    }
+
+    // Il racconto sul telefono: le ultime voci del diario, come sulla TV ma in
+    // piccolo. Si apre e si chiude; il telefono ricorda la scelta (e se leggere
+    // ad alta voce) solo per se', nel suo localStorage.
+    const VOCI_RACCONTO = 10;
+    let firmaRacconto = null;
+    let modoVoceStanza = "gratis";
+    function ricorda(chiaveMemoria, valore) {
+      try {
+        if (valore === undefined) return localStorage.getItem(chiaveMemoria);
+        localStorage.setItem(chiaveMemoria, valore);
+      } catch (e) { return null; }
+    }
+    const sezioneRacconto = document.getElementById("sezione-racconto");
+    sezioneRacconto.open = ricorda("locanda-racconto-aperto") === "si";
+    sezioneRacconto.addEventListener("toggle", () => {
+      ricorda("locanda-racconto-aperto", sezioneRacconto.open ? "si" : "no");
+      if (sezioneRacconto.open) inquadraRacconto();
+    });
+    const leggiVoce = document.getElementById("leggi-voce");
+    leggiVoce.checked = ricorda("locanda-racconto-voce") === "si";
+    leggiVoce.addEventListener("change", () => {
+      ricorda("locanda-racconto-voce", leggiVoce.checked ? "si" : "no");
+      aggiornaNarratore();
+    });
+    function aggiornaNarratore() {
+      // Sul telefono si usa la voce scelta per la stanza; se la TV e' senza
+      // voce, chi vuole sentire sul telefono usa quella gratis.
+      const modo = modoVoceStanza === "nessuna" ? "gratis" : modoVoceStanza;
+      narratore.imposta(leggiVoce.checked ? modo : "nessuna", codice);
+    }
+
+    function disegnaRacconto(stato) {
+      sezioneRacconto.hidden = !stato.iniziata;
+      if (stato.voce !== modoVoceStanza) {
+        modoVoceStanza = stato.voce;
+        aggiornaNarratore();
+      }
+      const ultime = stato.diario.slice(-VOCI_RACCONTO);
+      const firma = JSON.stringify(ultime);
+      if (firma === firmaRacconto) return;
+      firmaRacconto = firma;
+      document.getElementById("racconto").replaceChildren();
+      ultime.forEach((voce) => aggiungiAlRacconto(voce, false));
+    }
+
+    function aggiungiAlRacconto(voce, nuova) {
+      const racconto = document.getElementById("racconto");
+      const p = document.createElement("p");
+      p.className = `voce ${voce.tipo}`;
+      if (voce.tipo === "dado") {
+        p.textContent = testoDado(voce);
+      } else if (voce.tipo === "master") {
+        p.textContent = voce.testo;
+      } else {
+        const autore = document.createElement("strong");
+        autore.textContent = `${voce.autore}: `;
+        p.append(autore, voce.testo);
+      }
+      racconto.append(p);
+      while (racconto.children.length > VOCI_RACCONTO) racconto.firstElementChild.remove();
+      if (nuova) {
+        firmaRacconto = null;  // il prossimo stato ridisegna dal diario vero
+        if (voce.tipo === "master") narratore.leggi(voce.testo);
+      }
+      inquadraRacconto();
+    }
+
+    // Come sulla TV: dell'ultimo racconto del master si vede l'inizio.
+    function inquadraRacconto() {
+      const racconto = document.getElementById("racconto");
+      const ultimo = racconto.lastElementChild;
+      if (!ultimo) return;
+      racconto.scrollTop = ultimo.classList.contains("master") ? ultimo.offsetTop - racconto.offsetTop : racconto.scrollHeight;
     }
 
     const NOMI_CARATTERISTICHE = {
