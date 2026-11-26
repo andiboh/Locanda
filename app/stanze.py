@@ -71,6 +71,9 @@ class Stanza:
     giocatori_attesi: int | None = None
     # Chi fa il master: "pieno", "economico" o "umano" (vedi app/master.py).
     master: str = "pieno"
+    # Il master ha chiamato concludi_avventura: la fine si mostra solo dopo il
+    # suo ultimo testo, non a meta' turno.
+    fine_in_arrivo: bool = False
     # Quanto e' dura la partita: "facile", "media", "difficile", "molto_difficile".
     difficolta: str = "media"
     iniziata: bool = False
@@ -147,12 +150,30 @@ class Stanza:
         self.attesa_tiro = asyncio.get_running_loop().create_future()
         return self.attesa_tiro
 
-    def chiudi_tiro(self) -> dict | None:
-        """Tira i dadi richiesti e sveglia il master. Restituisce la voce del diario."""
+    def chiudi_tiro(self, tutti: bool = False) -> dict | None:
+        """Tira un dado del tiro richiesto; all'ultimo dado sveglia il master.
+
+        Se il master chiede piu' dadi (per esempio tre d4 per il dardo
+        incantato), il giocatore li tira uno alla volta: ogni tocco aggiunge un
+        dado a tiri_fatti. Solo quando ci sono tutti si somma il modificatore e
+        il turno del master riparte. Con tutti=True (la TV che tira al posto di
+        un telefono spento) si tirano insieme quelli che mancano.
+
+        Restituisce la voce del diario a tiro finito, None se mancano dadi.
+        """
         richiesta, attesa = self.tiro_atteso, self.attesa_tiro
         if richiesta is None or attesa is None or attesa.done():
             return None
-        risultato = dadi.tira(richiesta["facce"], richiesta["modificatore"], richiesta["numero"])
+        fatti = richiesta.setdefault("tiri_fatti", [])
+        mancano = richiesta["numero"] - len(fatti)
+        fatti.extend(dadi.tira(richiesta["facce"], numero=mancano if tutti else 1)["tiri"])
+        if len(fatti) < richiesta["numero"]:
+            return None
+        risultato = {
+            "facce": richiesta["facce"], "numero": richiesta["numero"], "tiri": fatti,
+            "tiro": sum(fatti), "modificatore": richiesta["modificatore"],
+            "totale": sum(fatti) + richiesta["modificatore"],
+        }
         voce = {"tipo": "dado", "autore": richiesta["nome"], "motivo": richiesta["motivo"],
                 "risultato": risultato, "cd": richiesta["cd"]}
         self.annota(voce)

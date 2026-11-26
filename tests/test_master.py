@@ -199,7 +199,7 @@ def test_avventura_conclusa(con_master, client):
     con_master([
         risposta("tool_use", blocco_testo("E la campana tace per sempre."),
                  strumento("t1", "concludi_avventura", {})),
-        risposta("end_turn"),
+        risposta("end_turn", blocco_testo("Grazie per aver giocato.")),
         risposta("end_turn", blocco_testo("Riassunto: la campana tace.")),
     ])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
@@ -209,8 +209,11 @@ def test_avventura_conclusa(con_master, client):
         tv.receive_json()
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Suono la campana"})
-        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["conclusa"])
-        ricevi_fino_a(tv, lambda m: m["tipo"] == "master" and m["al_lavoro"] is False)
+        # La fine si annuncia solo dopo l'ultimo testo del master, non a meta' turno.
+        visti = []
+        ricevi_fino_a(tv, lambda m: visti.append(m) or (m["tipo"] == "stato" and m["stato"]["conclusa"]))
+        testi = [m["voce"]["testo"] for m in visti if m["tipo"] == "voce" and m["voce"]["tipo"] == "master"]
+        assert testi == ["E la campana tace per sempre.", "Grazie per aver giocato."]
         tv.send_json({"tipo": "chiudi_sessione"})
         fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
         assert fine["conclusa"] is True
@@ -364,3 +367,63 @@ def test_scheda_con_i_soli_campi_base():
                           "iniziativa": 4, "pf_max": 11, "caratteristiche": {"FOR": 12, "CAR": 7}})
     assert testo == ("Franco: Alto elfo, ranger\nClasse armatura 16, iniziativa +4, punti ferita "
                      "massimi 11.\nCaratteristiche: Forza 12 (+1), Carisma 7 (-2).")
+
+
+def test_piu_dadi_si_tirano_uno_alla_volta(con_master, client):
+    con_master([
+        risposta("tool_use", strumento("t1", "chiedi_tiro", {
+            "personaggio": "brina", "facce": 4, "numero": 3, "modificatore": 3,
+            "motivo": "dardo incantato", "cd": 0})),
+        risposta("end_turn", blocco_testo("I dardi colpiscono.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Lancio il dardo incantato"})
+        ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        # Primo e secondo dado: il tiro resta aperto e mostra i dadi fatti.
+        for fatti in (1, 2):
+            telefono.send_json({"tipo": "dado"})
+            stato = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"]
+                                  and len(m["stato"]["tiro_atteso"].get("tiri_fatti", [])) == fatti)
+        # Terzo dado: si somma il modificatore, una volta sola.
+        telefono.send_json({"tipo": "dado"})
+        dado = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")
+        r = dado["voce"]["risultato"]
+        assert len(r["tiri"]) == 3 and r["tiri"][:2] == stato["stato"]["tiro_atteso"]["tiri_fatti"]
+        assert r["totale"] == sum(r["tiri"]) + 3
+
+
+def test_la_tv_tira_tutti_i_dadi_che_mancano(con_master, client):
+    con_master([
+        risposta("tool_use", strumento("t1", "chiedi_tiro", {
+            "personaggio": "brina", "facce": 6, "numero": 2, "modificatore": 0,
+            "motivo": "danni", "cd": 0})),
+        risposta("end_turn", blocco_testo("Colpito.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Attacco"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        tv.send_json({"tipo": "tira_al_posto"})
+        dado = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")
+        assert len(dado["voce"]["risultato"]["tiri"]) == 2
+
+
+def test_la_partita_nuova_parte_con_il_tema_della_pagina_iniziale(client):
+    codice = client.post("/api/demo", json={"tema": "luna"}).json()["codice"]
+    assert client.get(f"/api/stanze/{codice}").json()["tema"] == "luna"
+    # Da capo la demo ricopia i file, ma tiene il tema scelto.
+    client.post("/api/demo", json={"da_capo": True, "tema": "bosco"})
+    assert client.get(f"/api/stanze/{codice}").json()["tema"] == "bosco"
+    nuova = client.post("/api/campagne", json={"nome": "Prova", "tema": "marea"}).json()["codice"]
+    assert client.get(f"/api/stanze/{nuova}").json()["tema"] == "marea"
+    altra = client.post("/api/campagne", json={"nome": "Altra", "tema": "inventato"}).json()["codice"]
+    assert client.get(f"/api/stanze/{altra}").json()["tema"] == "locanda"

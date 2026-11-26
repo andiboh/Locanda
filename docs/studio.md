@@ -1001,3 +1001,53 @@ prompt di sistema resta stabile per la cache.
 - La demo ha un pulsante tutto suo sulla pagina iniziale: non e' una campagna da
   continuare, e chi arriva per la prima volta deve trovarla subito.
 
+
+## Passo undici: tre correzioni dalla demo difficile
+
+### Il tema e le due fonti di verita'
+
+Il tema grafico vive in due posti: nella stanza sul server (lo vedono tutti gli
+schermi) e nella memoria del browser, `localStorage`, che serve solo ad aprire la
+pagina iniziale con l'ultimo tema usato. Il bug: la demo, quando riparte, ricopia i
+suoi file e quindi riparte con il tema di partenza. La pagina iniziale era in "Notte
+di luna" (memoria del browser), la stanza no (server): la TV, appena entrata nella
+stanza, ha cambiato colore.
+
+Quando lo stesso dato vive in due posti si parla di **due fonti di verita'**, ed e'
+una fonte classica di bug: prima o poi le due copie non coincidono. La regola che
+abbiamo scelto: la fonte vera e' la stanza. La memoria del browser serve solo come
+punto di partenza: quando si crea una partita nuova, o si ricomincia la demo, la
+pagina iniziale manda al server il tema che sta usando, e da li' in poi decide la
+stanza. Anche la schermata del telefono in cui si sceglie il personaggio ora chiede
+il tema alla stanza, invece di usare quello dell'ultima volta.
+
+### Piu' dadi, uno alla volta
+
+Il dardo incantato sono tre dardi da un d4 piu' uno ciascuno: in totale tre d4 piu'
+tre. Il master lo chiedeva correttamente come un solo tiro di tre dadi, ma il
+telefono li tirava tutti con un tocco, e il giocatore non capiva da dove venisse il
+conto.
+
+Ora il server tiene nel tiro richiesto una lista `tiri_fatti`. Ogni tocco aggiunge
+un dado; finche' ne mancano, il tiro resta aperto e lo stato mostra i progressi
+sulla TV e sul telefono ("Dado 2 di 3, finora: 4"). All'ultimo dado si somma il
+modificatore, una volta sola, e solo allora il turno del master riparte. Il
+bottone "Tira al suo posto" della TV tira insieme tutti i dadi che mancano.
+
+E' un piccolo esempio di **stato intermedio**: invece di un'operazione unica
+(richiesta, risultato) ce n'e' una in piu' passaggi, e lo stato deve poter
+raccontare a che punto siamo. Il master non se ne accorge: per lui il tiro e' ancora
+una sola attesa che si chiude con un totale.
+
+### "Avventura conclusa" troppo presto
+
+Il master puo' chiamare lo strumento `concludi_avventura` a meta' della risposta e
+scrivere l'epilogo subito dopo. Prima la TV mostrava "Avventura conclusa" appena
+arrivava la chiamata, quindi prima dell'epilogo: sembrava che la storia si fosse
+interrotta. Ora lo strumento segna solo che la fine e' in arrivo (`fine_in_arrivo`);
+la stanza diventa conclusa quando il turno finisce, dopo l'ultimo testo del master.
+Il test controlla proprio l'ordine dei messaggi: prima i testi, poi la fine.
+
+E' un caso tipico degli agenti: **le azioni dell'agente non arrivano sempre
+nell'ordine in cui le vorremmo mostrare**. Conviene separare il momento in cui
+l'agente decide qualcosa dal momento in cui l'interfaccia lo fa vedere.
