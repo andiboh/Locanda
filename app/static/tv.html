@@ -19,20 +19,37 @@
         <img class="qr qr-piccolo" alt="Codice QR per entrare dal telefono" hidden>
       </div>
     </header>
-    <section id="diario" class="diario">
-      <div id="benvenuto" class="benvenuto">
-        <p>Benvenuti alla Locanda dei Viandanti.</p>
+    <!-- Prima di cominciare: in quanti giocate, il QR per entrare, chi e' pronto -->
+    <section id="attesa" class="attesa">
+      <div class="attesa-colonna">
+        <p class="titolo-attesa">Benvenuti alla Locanda dei Viandanti.</p>
+        <p>In quanti giocate stasera?</p>
+        <div id="numero-giocatori" class="numero-giocatori"></div>
+        <p id="pronti" class="tenue"></p>
+        <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
+      </div>
+      <div class="attesa-colonna">
         <img class="qr qr-grande" alt="Codice QR per entrare dal telefono" hidden>
-        <p class="tenue">Inquadrate il codice con la fotocamera del telefono per entrare.</p>
+        <p class="tenue">Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.</p>
         <p class="tenue piccolo">Oppure aprite <strong id="indirizzo"></strong> e scrivete il codice della stanza.</p>
       </div>
     </section>
-    <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
+
+    <section id="diario" class="diario" hidden></section>
+
+    <div class="sotto-diario">
+      <p id="tiro" class="tiro-atteso" hidden>
+        <span id="tiro-testo"></span>
+        <button id="tira-al-posto" class="secondario piccolo">Tira al suo posto</button>
+      </p>
+      <p id="conclusa" class="conclusa" hidden>Avventura conclusa. Premete "Chiudi la sessione" per salvarla.</p>
+      <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
+    </div>
   </main>
 
   <div id="fine-sessione" class="fine-sessione" hidden>
-    <p>Sessione chiusa e salvata.</p>
-    <p class="tenue">Il master ha scritto il riassunto: la prossima volta si riparte da lì.</p>
+    <p id="fine-titolo">Sessione chiusa e salvata.</p>
+    <p id="fine-testo" class="tenue">Il master ha scritto il riassunto: la prossima volta si riparte da lì.</p>
     <p class="tenue piccolo">Torniamo alla pagina iniziale...</p>
   </div>
 
@@ -48,6 +65,7 @@
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
     const VOCI_VISIBILI = 8;
+    let firmaDiario = null;
     document.getElementById("codice").textContent = codice;
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
@@ -65,7 +83,6 @@
     mostraQr();
 
     function mostraVoce(voce) {
-      document.getElementById("benvenuto")?.remove();
       const p = document.createElement("p");
       p.className = `voce ${voce.tipo}`;
       if (voce.tipo === "dado") {
@@ -77,6 +94,9 @@
         autore.className = "autore";
         autore.textContent = `${voce.autore}: `;
         p.append(autore, voce.testo);
+      }
+      if (voce.tipo === "dado" && voce.cd) {
+        p.textContent += voce.risultato.totale >= voce.cd ? " Riuscito!" : " Non basta.";
       }
       diario.append(p);
       // Sulla TV teniamo solo le ultime voci, grandi e leggibili.
@@ -90,17 +110,22 @@
       const racconti = diario.querySelectorAll(".voce.master");
       const ultimo = racconti[racconti.length - 1];
       clearInterval(scorrimento);
+      clearTimeout(partenzaScorrimento);
       if (ultimo && ultimo === diario.lastElementChild) {
         diario.scrollTop = ultimo.offsetTop;
         // Se il racconto e' piu' lungo dello schermo, dopo qualche secondo
         // scorre piano verso il basso, al ritmo di chi legge.
-        setTimeout(scorriPiano, 5000);
+        partenzaScorrimento = setTimeout(scorriPiano, 5000);
       } else {
+        // Una riga breve (azione, dado): in fondo, senza animazione.
+        diario.style.scrollBehavior = "auto";
         diario.scrollTop = diario.scrollHeight;
+        diario.style.scrollBehavior = "";
       }
     }
 
     let scorrimento = null;
+    let partenzaScorrimento = null;
     function scorriPiano() {
       clearInterval(scorrimento);
       scorrimento = setInterval(() => {
@@ -112,9 +137,48 @@
       }, 40);
     }
 
+    let masterAlLavoro = false;
+    let tiroInAttesa = null;
     function mostraMasterAlLavoro(attivo) {
-      document.getElementById("pensa").hidden = !attivo;
+      masterAlLavoro = attivo;
+      // Mentre il master aspetta un dado non "pensa": aspetta voi.
+      document.getElementById("pensa").hidden = !attivo || tiroInAttesa !== null;
     }
+
+    // Prima di cominciare: i pulsanti da uno a cinque e chi ha gia' premuto Inizia.
+    function disegnaAttesa(stato) {
+      const quanti = Math.min(5, Object.keys(stato.personaggi).length);
+      const pulsanti = document.getElementById("numero-giocatori");
+      pulsanti.replaceChildren(...Array.from({ length: quanti }, (_, i) => {
+        const b = document.createElement("button");
+        b.className = "secondario";
+        b.textContent = i + 1;
+        b.setAttribute("aria-pressed", stato.giocatori_attesi === i + 1);
+        b.addEventListener("click", () => canale.invia({ tipo: "giocatori", numero: i + 1 }));
+        return b;
+      }));
+      const nomi = stato.al_tavolo.map((k) => stato.personaggi[k].nome);
+      const attesi = stato.giocatori_attesi;
+      let testo = nomi.length ? `Pronti: ${nomi.join(", ")}` : "Nessuno ancora pronto.";
+      if (attesi) testo += ` (${nomi.length} su ${attesi})`;
+      document.getElementById("pronti").textContent = testo;
+      document.getElementById("inizia-ora").hidden = nomi.length === 0;
+    }
+    document.getElementById("inizia-ora").addEventListener("click", () => canale.invia({ tipo: "inizia_ora" }));
+
+    function disegnaTiro(stato) {
+      tiroInAttesa = stato.tiro_atteso;
+      const riga = document.getElementById("tiro");
+      riga.hidden = !tiroInAttesa;
+      if (tiroInAttesa) {
+        const t = tiroInAttesa;
+        const soglia = t.cd ? ` Serve almeno ${t.cd}.` : "";
+        document.getElementById("tiro-testo").textContent =
+          `${t.nome}, tira ${t.numero > 1 ? t.numero : "il "}d${t.facce} per ${t.motivo}.${soglia}`;
+      }
+      mostraMasterAlLavoro(masterAlLavoro);
+    }
+    document.getElementById("tira-al-posto").addEventListener("click", () => canale.invia({ tipo: "tira_al_posto" }));
 
     // Scelta del tema: un pulsante per tema, ognuno con i colori del suo tema.
     let temaAttuale = null;
@@ -177,17 +241,36 @@
         document.getElementById("scena").textContent = messaggio.stato.scena;
         document.getElementById("campagna").textContent =
           `${messaggio.stato.campagna}, sessione ${messaggio.stato.sessione}`;
-        if (messaggio.stato.diario.length > 0) {
+        const stato = messaggio.stato;
+        document.getElementById("attesa").hidden = stato.iniziata;
+        const appenaIniziata = diario.hidden && stato.iniziata;
+        diario.hidden = !stato.iniziata;
+        disegnaAttesa(stato);
+        disegnaTiro(stato);
+        document.getElementById("conclusa").hidden = !stato.conclusa;
+        pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
+        // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
+        // (giocatori pronti, tiri) e ridisegnarlo ogni volta farebbe saltare la pagina.
+        const ultime = stato.diario.slice(-VOCI_VISIBILI);
+        const firma = JSON.stringify(ultime);
+        if (firma !== firmaDiario) {
+          firmaDiario = firma;
           diario.replaceChildren();
-          messaggio.stato.diario.slice(-VOCI_VISIBILI).forEach(mostraVoce);
+          ultime.forEach(mostraVoce);
+        } else if (appenaIniziata) {
+          inquadra();
         }
-        mostraMasterAlLavoro(messaggio.stato.master_al_lavoro);
+        mostraMasterAlLavoro(stato.master_al_lavoro);
       } else if (messaggio.tipo === "voce") {
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);
       } else if (messaggio.tipo === "sessione_chiusa") {
         // Un saluto di qualche secondo, poi si torna alla pagina iniziale.
+        if (messaggio.conclusa) {
+          document.getElementById("fine-titolo").textContent = "Avventura conclusa.";
+          document.getElementById("fine-testo").textContent = "Grazie per aver giocato alla Locanda!";
+        }
         document.getElementById("fine-sessione").hidden = false;
         setTimeout(() => { window.location.href = "/"; }, 5000);
       }

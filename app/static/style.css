@@ -202,7 +202,34 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .qr { background: #fff; border-radius: 8px; display: block; }
 .qr-piccolo { width: 6vw; min-width: 64px; height: auto; }
 .qr-grande { width: min(30vh, 22vw); height: auto; margin: 1.5vh auto; }
-.tv .benvenuto .piccolo { font-size: 0.7em; }
+.tv .attesa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4vw;
+  align-items: center;
+  text-align: center;
+}
+.tv .attesa p { margin: 0.4em 0; }
+.tv .attesa .titolo-attesa { font-size: 1.3em; color: var(--accento); }
+.tv .attesa .piccolo { font-size: 0.7em; }
+.numero-giocatori { display: flex; justify-content: center; gap: 0.6em; margin: 0.6em 0 1em; }
+.numero-giocatori button { width: 3em; height: 3em; padding: 0; font-size: 1em; }
+.numero-giocatori button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
+.tv .sotto-diario p { margin: 0; }
+.tiro-atteso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  color: var(--accento);
+  border: 2px solid var(--accento);
+  border-radius: var(--raggio);
+  padding: 0.4em 0.8em;
+  animation: respiro 2s ease-in-out infinite;
+}
+.tiro-atteso button { font-size: 0.6em; animation: none; }
+.conclusa { color: var(--accento); text-align: center; }
+.chiudi-sessione.evidente { opacity: 1; background: var(--accento); color: var(--su-accento); }
 .fine-sessione {
   position: fixed;
   inset: 0;
@@ -216,6 +243,14 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .fine-sessione p { margin: 0.3em 0; }
 .fine-sessione .piccolo { font-size: 0.6em; }
 .fine-telefono { text-align: center; }
+.telefono .tiro-richiesto { border: 2px solid var(--accento); text-align: center; }
+.telefono .tiro-richiesto p { margin: 0 0 0.4em; font-size: 1.2em; }
+.telefono .tiro-richiesto .soglia { color: var(--accento); font-size: 1.4em; font-weight: bold; }
+.telefono .tiro-richiesto button { width: 100%; font-size: 1.6em; padding: 0.7em; }
+.telefono .pronto { text-align: center; }
+.telefono .pronto button { width: 100%; font-size: 1.4em; padding: 0.7em; }
+.telefono .aspetta { text-align: center; margin: 0; }
+.telefono .piccolo { font-size: 0.85em; margin: 0.6em 0 0; }
 .tv .campagna { display: block; font-size: 0.6em; }
 .tv .codice strong { color: var(--accento); letter-spacing: 0.15em; font-size: 1.4em; }
 .tv .diario {

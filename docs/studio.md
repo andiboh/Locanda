@@ -741,3 +741,100 @@ potrebbe credere che la sessione sia appena finita.
 La prova in solitario della demo sul portatile, con il telefono vero che inquadra
 il QR.
 
+## Passo otto: il turno di gioco
+
+La prima prova vera della demo, fatta da Andrea in solitario, ha mostrato che il
+gioco funzionava ma non coinvolgeva: si sceglieva il personaggio e poi non si
+sapeva cosa fare, e i dadi li tirava tutti il master, anche quelli dei giocatori.
+In un gioco di ruolo il tiro del dado e' il momento di massima tensione: toglierlo
+ai giocatori toglie il cuore del gioco. Questo passo cambia il ritmo della partita.
+
+### L'inizio: una sala d'attesa
+
+Prima la storia partiva solo quando qualcuno scriveva un'azione. Ora c'e' una
+**sala d'attesa** (in inglese *lobby*, la parola che si usa nei videogiochi):
+
+1. la TV chiede in quanti giocate, da uno a cinque;
+2. ognuno sceglie il personaggio dal telefono, guarda la scheda e preme "Inizia";
+3. quando il numero di giocatori pronti raggiunge quello scelto, il server segna la
+   sessione come iniziata e chiede al master di aprire la storia, senza aspettare
+   nessuna azione. Se qualcuno manca, la TV offre "Iniziate senza aspettare gli altri".
+
+Il primo messaggio al master e' preparato dal codice ("[Inizio della partita] Al
+tavolo ci sono: Ilda, Pim..."), cosi' il master sa chi presentare. Dalla seconda
+sessione in poi gli chiede invece di ricordare dove eravate rimasti.
+
+### Concetto: un agente che aspetta un essere umano
+
+Il master e' un agente che usa strumenti (lo abbiamo visto al passo due). Finora
+ogni strumento era istantaneo: tirare un dado in Python richiede un microsecondo.
+Il nuovo strumento `chiedi_tiro` e' diverso: il suo risultato lo produce una
+persona, quando ha voglia di premere un pulsante. Questo schema ha un nome nel mondo
+degli agenti: **human in the loop**, l'essere umano dentro il ciclo.
+
+Come si "aspetta" un essere umano in un server che deve restare libero per tutti gli
+altri? Con un **asyncio.Future**: un contenitore vuoto che verra' riempito piu'
+tardi.
+
+- Lo strumento crea il Future e lo salva nella stanza (`apri_tiro`), manda a tutti
+  gli schermi la richiesta di tiro, poi scrive `risultato = await attesa`. Da quel
+  momento il turno del master e' sospeso, ma il server continua a servire gli
+  altri messaggi: e' la magia di `async`.
+- Quando il telefono giusto manda `{"tipo": "dado"}`, il server tira i dadi e mette
+  il risultato nel Future (`chiudi_tiro`). L'`await` si sblocca e il turno del
+  master riprende esattamente da dove si era fermato, consegnando il risultato a
+  Claude come risposta dello strumento.
+
+Due accorgimenti nascono da questa attesa:
+
+- **Non restare bloccati per sempre.** Se si chiude la sessione mentre il master
+  aspetta un dado, il turno terrebbe occupato il "lucchetto" della stanza e la
+  chiusura non partirebbe mai. Per questo `chiudi_sessione` chiama prima
+  `annulla_tiro()`, che riempie il Future con un'eccezione (`TiroAnnullato`): il
+  turno si interrompe pulito. E se il telefono di chi deve tirare si e' spento, la
+  TV ha il pulsante "Tira al suo posto".
+- **Salvare a meta' turno.** Mentre il master aspetta, i giocatori possono scrivere
+  azioni, e ogni azione salva la partita. Il salvataggio puo' quindi contenere una
+  richiesta di strumento senza risposta, che l'API rifiuterebbe. Se il server si
+  spegne proprio in quel momento, alla riaccensione `storia_coerente()` taglia la
+  storia all'ultima risposta completa del master.
+
+### Il testo prima del tiro
+
+Quando Claude chiede uno strumento, la sua risposta puo' contenere anche del testo
+prima della richiesta: "Dal soffitto si stacca una polvere bianca e gelata...".
+Prima mostravamo solo il testo finale del turno. Ora quel testo va subito sulla TV,
+cosi' il giocatore sa perche' sta tirando e quanto deve sperare. La soglia (la
+**classe difficolta'**, o la classe armatura del nemico per un attacco) arriva come
+parametro `cd` dello strumento e compare sul telefono: "Serve almeno dodici".
+
+### Regole nel prompt, conti nel codice
+
+Abbiamo chiesto al master, nelle istruzioni, di non fare conti nella narrazione:
+"Sedici: la freccia colpisce", non "tiri quindici piu' uno uguale sedici". Il conto
+completo lo mostra gia' la riga del dado sulla TV, scritta dal codice. E' una
+divisione di compiti utile con gli agenti: il codice si occupa di quello che deve
+essere esatto (somme, soglie, punti ferita), il modello di quello che deve essere
+bello da ascoltare.
+
+### La fine dell'avventura
+
+Il master ha un nuovo strumento, `concludi_avventura`, da usare dopo l'epilogo.
+Imposta `conclusa` nella stanza: la TV mostra "Avventura conclusa", il pulsante per
+chiudere la sessione si illumina, e alla chiusura il saluto finale e l'elenco delle
+campagne lo dicono chiaramente. Senza questo segnale il codice non avrebbe modo di
+sapere che la storia e' finita: lo sa solo il master, e lo strumento e' il modo in
+cui un agente comunica una decisione al programma che lo ospita.
+
+### Lo scorrimento della TV
+
+Ogni messaggio di stato faceva ridisegnare da zero il diario della TV, e con la sala
+d'attesa e i tiri gli stati arrivano spesso: la pagina saltava. Ora la TV ricorda
+una "firma" delle ultime voci (il loro testo in JSON) e ridisegna solo se e'
+cambiata. Le righe brevi, come azioni e dadi, scorrono in fondo senza animazione.
+
+### Prossimo passo
+
+La scelta del master all'inizio della partita (umano e gratis, economico, pieno) e
+il costo registrato a ogni chiusura di sessione.
+

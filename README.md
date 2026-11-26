@@ -10,9 +10,14 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   da uno a cinque giocatori con personaggi gia' pronti, per vedere come funziona la
   Locanda. Le altre campagne si possono fissare in cima con la puntina. La campagna si apre in una **stanza**, che
   mostra un codice di quattro lettere.
-- Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio. Il
-  master racconta solo per i personaggi scelti, e calibra i nemici sul loro numero.
-- Dal telefono si scrive l'azione o si tira il dado; tutto compare sulla TV in tempo reale.
+- Ogni giocatore entra dal telefono con quel codice, o inquadrando il QR, e sceglie il
+  suo personaggio. La TV chiede in quanti giocate; quando tutti hanno premuto **Inizia**
+  sul telefono, il master apre la storia. Racconta solo per i personaggi al tavolo e
+  calibra i nemici sul loro numero.
+- I dadi li tirano i giocatori: quando serve una prova, un attacco, un danno o un tiro
+  salvezza, il master si ferma e sul telefono compare il pulsante "Tira!", con la soglia
+  da raggiungere. I dadi dei nemici li tira il master.
+- Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
 - La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla

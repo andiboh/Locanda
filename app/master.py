@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from app import campagne, dadi
-from app.stanze import Stanza
+from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
 
@@ -49,13 +49,21 @@ titoli o grassetti: la sintesi vocale li legge male.
 
 Regole e strumenti:
 - Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
-- Per ogni prova, tiro per colpire, danno o tiro salvezza usa lo strumento tira_dado, anche per i \
-personaggi dei giocatori. Non inventare mai un risultato. Nella narrazione riporta il tiro, il \
-modificatore e il totale a parole.
+- I dadi dei personaggi li tirano i giocatori, dal telefono: e' il cuore del gioco. Per ogni prova, \
+attacco, danno o tiro salvezza di un personaggio usa chiedi_tiro e aspetta il risultato. Prima di \
+chiedere il tiro racconta la situazione e fermati sul momento di tensione: quel testo compare subito \
+sulla TV, cosi' il giocatore sa perche' tira. In cd metti la soglia da raggiungere: la classe \
+difficolta' per prove e tiri salvezza, la classe armatura del bersaglio per gli attacchi, zero per \
+i danni. Un tiro alla volta: prima l'attacco, poi, se colpisce, i danni.
+- Per nemici e PNG tira tu con tira_dado.
+- Non inventare mai un risultato.
+- Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
+freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
 - Incontri bilanciati per il numero di personaggi al tavolo: pochi nemici, rischio reale ma non \
 punitivo, sempre piu' di una soluzione possibile.
+- Quando l'avventura arriva alla sua fine vera, dopo l'epilogo usa concludi_avventura.
 
 Ogni messaggio dei giocatori arriva con lo stato attuale: la scena, chi e' al tavolo e i punti \
 ferita. Fidati di quello. Racconta solo per i personaggi al tavolo: gli altri non partecipano.
@@ -86,6 +94,16 @@ def sistema(stanza: Stanza) -> str:
     return testo
 
 
+def apertura(stanza: Stanza) -> str:
+    """Il primo messaggio della sessione, quando tutti hanno premuto Inizia."""
+    nomi = ", ".join(stanza.personaggi[k]["nome"] for k in stanza.partecipanti) or "nessuno"
+    if stanza.sessione == 1:
+        return (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
+                "personaggio e apri la prima scena.")
+    return (f"[Inizio della sessione {stanza.sessione}] Al tavolo ci sono: {nomi}. Ricorda in "
+            "poche frasi dove eravate rimasti, poi riapri la scena.")
+
+
 RICHIESTA_RIASSUNTO = """La sessione di stasera e' finita. Scrivi il riassunto da cui ripartire la \
 prossima volta: cosa e' successo, i PNG incontrati, gli indizi ancora aperti, dove si trovano i \
 personaggi e il loro stato (punti ferita, oggetti trovati, oro). Prosa semplice in italiano, frasi \
@@ -112,26 +130,47 @@ def strumenti(stanza: Stanza) -> list[dict]:
     chi = sorted(stanza.personaggi)
     return [
         {
-            "name": "tira_dado",
-            "description": "Tira un dado e restituisce il risultato. Usalo per ogni prova, "
-            "attacco, danno o tiro salvezza, sia dei personaggi sia dei nemici.",
+            "name": "chiedi_tiro",
+            "description": "Chiede a un giocatore di tirare i dadi dal suo telefono e aspetta il "
+            "risultato. Usalo per ogni prova, attacco, danno o tiro salvezza dei personaggi.",
             "strict": True,
             "input_schema": {
                 "type": "object",
                 "properties": {
-                    "chi": {
-                        "type": "string",
-                        "enum": [*chi, "master"],
-                        "description": "Chi tira: un personaggio, oppure master per nemici e PNG.",
-                    },
+                    "personaggio": {"type": "string", "enum": chi},
                     "facce": {"type": "integer", "enum": sorted(dadi.FACCE_VALIDE)},
+                    "numero": {"type": "integer", "description": "Quanti dadi, di solito uno."},
                     "modificatore": {"type": "integer"},
                     "motivo": {
                         "type": "string",
-                        "description": "Breve, per esempio: prova di Percezione.",
+                        "description": "Breve, per esempio: tiro salvezza su Costituzione.",
+                    },
+                    "cd": {
+                        "type": "integer",
+                        "description": "La soglia da raggiungere (classe difficolta' o classe "
+                        "armatura). Zero se non c'e', per esempio per i danni.",
                     },
                 },
-                "required": ["chi", "facce", "modificatore", "motivo"],
+                "required": ["personaggio", "facce", "numero", "modificatore", "motivo", "cd"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "tira_dado",
+            "description": "Tira i dadi per nemici e PNG e restituisce il risultato.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "facce": {"type": "integer", "enum": sorted(dadi.FACCE_VALIDE)},
+                    "numero": {"type": "integer", "description": "Quanti dadi, di solito uno."},
+                    "modificatore": {"type": "integer"},
+                    "motivo": {
+                        "type": "string",
+                        "description": "Breve, per esempio: attacco del topo gigante.",
+                    },
+                },
+                "required": ["facce", "numero", "modificatore", "motivo"],
                 "additionalProperties": False,
             },
         },
@@ -162,6 +201,13 @@ def strumenti(stanza: Stanza) -> list[dict]:
                 "additionalProperties": False,
             },
         },
+        {
+            "name": "concludi_avventura",
+            "description": "Segna che l'avventura e' finita davvero, dopo l'epilogo. La TV lo "
+            "mostra e la chiusura della sessione la registra come conclusa.",
+            "strict": True,
+            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        },
     ]
 
 
@@ -171,14 +217,29 @@ Notifica = Callable[[dict], Awaitable[None]]
 
 async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Notifica) -> str:
     """Esegue lo strumento chiesto da Claude e restituisce il risultato come testo."""
+    if nome == "chiedi_tiro":
+        p = stanza.personaggi[dati["personaggio"]]
+        richiesta = {
+            "personaggio": dati["personaggio"], "nome": p["nome"], "facce": dati["facce"],
+            "numero": dati["numero"], "modificatore": dati["modificatore"],
+            "motivo": dati["motivo"], "cd": dati["cd"] or None,
+        }
+        dadi.tira(richiesta["facce"], numero=richiesta["numero"])  # controlla subito che il tiro sia valido
+        attesa = stanza.apri_tiro(richiesta)
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        # Qui il turno si ferma finche' il giocatore non tira dal telefono.
+        risultato = await attesa
+        esito = {"totale": risultato["totale"], "dadi": risultato["tiri"]}
+        if richiesta["cd"]:
+            esito["riuscito"] = risultato["totale"] >= richiesta["cd"]
+        return json.dumps(esito)
+
     if nome == "tira_dado":
-        risultato = dadi.tira(dati["facce"], dati["modificatore"])
-        chi = dati["chi"]
-        autore = stanza.personaggi[chi]["nome"] if chi in stanza.personaggi else "Master"
-        voce = {"tipo": "dado", "autore": autore, "motivo": dati["motivo"], "risultato": risultato}
+        risultato = dadi.tira(dati["facce"], dati["modificatore"], dati["numero"])
+        voce = {"tipo": "dado", "autore": "Master", "motivo": dati["motivo"], "risultato": risultato}
         stanza.annota(voce)
         await notifica({"tipo": "voce", "voce": voce})
-        return json.dumps(risultato)
+        return json.dumps({"totale": risultato["totale"], "dadi": risultato["tiri"]})
 
     if nome == "modifica_pf":
         p = stanza.personaggi[dati["personaggio"]]
@@ -190,6 +251,11 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         stanza.scena = dati["titolo"]
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
+
+    if nome == "concludi_avventura":
+        stanza.conclusa = True
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"conclusa": True})
 
     raise ValueError(f"Strumento sconosciuto: {nome}")
 
@@ -245,6 +311,13 @@ class Master:
             stanza.storia.append({"role": "assistant", "content": contenuto})
 
             if stop_reason == "tool_use":
+                # Il testo scritto prima degli strumenti va subito sulla TV: e' il
+                # momento di tensione prima di un tiro ("si stacca una polvere gelata...").
+                testo = testo_di(contenuto)
+                if testo:
+                    voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                    stanza.annota(voce)
+                    await notifica({"tipo": "voce", "voce": voce})
                 risultati = []
                 for blocco in contenuto:
                     if blocco["type"] != "tool_use":
@@ -252,6 +325,8 @@ class Master:
                     try:
                         esito = await esegui_strumento(stanza, blocco["name"], blocco["input"], notifica)
                         risultati.append({"type": "tool_result", "tool_use_id": blocco["id"], "content": esito})
+                    except TiroAnnullato:
+                        raise  # la sessione si chiude: il turno si interrompe
                     except Exception as errore:  # lo diciamo a Claude, che puo' correggersi
                         risultati.append({
                             "type": "tool_result", "tool_use_id": blocco["id"],

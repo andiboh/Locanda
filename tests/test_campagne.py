@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 import app.main as server
 from app import campagne
 from app.master import Master, sistema
-from app.stanze import Locanda
+from app.stanze import Locanda, storia_coerente
+from tests.aiuti import partita_iniziata
 
 
 @pytest.fixture
@@ -102,6 +103,7 @@ def test_chiudere_la_sessione(client, monkeypatch):
     ])
     monkeypatch.setattr(server, "master", Master(finto))
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
 
     with client.websocket_connect(f"/ws/{codice}") as tv, \
          client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
@@ -115,7 +117,7 @@ def test_chiudere_la_sessione(client, monkeypatch):
         assert stato["sessione"] == 2
         assert stato["diario"][0]["testo"].startswith("Brina e' entrata nel mulino")
         # Subito dopo, TV e telefoni ricevono l'avviso per tornare alla pagina iniziale.
-        assert tv.receive_json() == {"tipo": "sessione_chiusa", "sessione": 2}
+        assert tv.receive_json() == {"tipo": "sessione_chiusa", "sessione": 2, "conclusa": False}
         ricevi_fino_a(telefono, lambda m: m["tipo"] == "sessione_chiusa")
 
     # La richiesta di riassunto non puo' usare strumenti e non entra nella storia.
@@ -143,6 +145,7 @@ def test_la_storia_si_salva_in_json(client, monkeypatch):
     )])
     monkeypatch.setattr(server, "master", Master(finto))
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "tobia")
     with client.websocket_connect(f"/ws/{codice}?personaggio=tobia") as telefono:
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Saluto"})
@@ -180,18 +183,28 @@ def test_la_demo(client):
 
     with client.websocket_connect(f"/ws/{codice}?personaggio=pim") as telefono:
         telefono.receive_json()
+        telefono.send_json({"tipo": "pronto"})
         telefono.send_json({"tipo": "azione", "testo": "Apro la botola"})
         ricevi_fino_a(telefono, lambda m: m["tipo"] == "voce")
         # Riaprire la demo restituisce la stessa partita...
         assert client.post("/api/demo", json={}).json()["codice"] == codice
         assert server.locanda.trova(codice).diario
-        # ...mentre "da capo" la azzera, con lo stesso codice e Pim ancora al tavolo.
+        # ...mentre "da capo" la azzera, con lo stesso codice: si riparte da Inizia.
         assert client.post("/api/demo", json={"da_capo": True}).json()["codice"] == codice
-        stato = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato")["stato"]
-        assert stato["diario"] == []
-        assert stato["al_tavolo"] == ["pim"]
+        stato = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and not m["stato"]["diario"])["stato"]
+        assert stato["al_tavolo"] == [] and stato["iniziata"] is False
 
     # Dopo un riavvio del server la demo riparte pulita.
     server.locanda.stanze.clear()
     nuovo = client.post("/api/demo", json={}).json()["codice"]
     assert server.locanda.trova(nuovo).diario == []
+
+
+def test_storia_interrotta_a_meta_turno():
+    turno_finito = [{"role": "user", "content": "Entro"},
+                    {"role": "assistant", "content": [{"type": "text", "text": "Sei dentro."}]}]
+    a_meta = [{"role": "user", "content": "Salto"},
+              {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "chiedi_tiro", "input": {}}]}]
+    assert storia_coerente(turno_finito + a_meta) == turno_finito
+    assert storia_coerente(a_meta) == []
+    assert storia_coerente([]) == []
