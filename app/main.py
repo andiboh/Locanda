@@ -149,6 +149,12 @@ def pagina_master(codice: str):
 
 # API -----------------------------------------------------------------------
 
+class FileCaricato(BaseModel):
+    nome: str = ""
+    tipo: str
+    dati: str  # il contenuto in base64
+
+
 class NuovaCampagna(BaseModel):
     nome: str
     ambientazione: str = campagne.AMBIENTAZIONE_PREDEFINITA
@@ -162,6 +168,9 @@ class NuovaCampagna(BaseModel):
     testo: str = ""
     pdf: str = ""
     note: str = ""
+    # Per l'ambientazione "in_corso": cosa e' successo finora e le schede (PDF o foto).
+    finora: str = ""
+    schede: list["FileCaricato"] = []
 
 
 class NuovoPersonaggio(BaseModel):
@@ -272,6 +281,7 @@ async def apri_demo(richiesta: AperturaDemo):
 AMBIENTAZIONI_SCRITTE = {
     "su_misura": "Date qualche spunto e il master scrive un'avventura tutta vostra.",
     "importata": "Incollate o caricate un'avventura trovata: il master la adatta alla Locanda.",
+    "in_corso": "Portate una campagna che state già giocando: appunti, cosa è successo e le vostre schede.",
 }
 
 
@@ -298,7 +308,8 @@ async def nuova_campagna(richiesta: NuovaCampagna):
 
 
 async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) -> str:
-    """Il master scrive il campagna.md: dagli spunti, o da un'avventura importata.
+    """Il master scrive il campagna.md: dagli spunti, da un'avventura importata, o
+    dal materiale di una campagna gia' in corso.
 
     Controlliamo il nome prima di chiamare il master, cosi' non si paga una
     scrittura che poi non si puo' salvare. Il modello e' quello del master
@@ -308,27 +319,60 @@ async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) 
     if master is None:
         raise ValueError("Per scrivere un'avventura serve il master Claude: manca la chiave API")
     campagne.controlla_nome_nuovo(richiesta.nome)
-    fonte = None
+    personaggi = "pronti" if pronti else "nuovi"
+    schema, schede_lavoro = su_misura.SCHEMA_CAMPAGNA, None
     if richiesta.ambientazione == "su_misura":
         contenuto = su_misura.contenuto_su_misura(richiesta.spunti)
+    elif richiesta.ambientazione == "in_corso":
+        contenuto = su_misura.contenuto_in_corso(richiesta.testo, richiesta.pdf, richiesta.finora, richiesta.note)
+        schema, personaggi = su_misura.SCHEMA_CAMPAGNA_IN_CORSO, "propri"
+        if richiesta.schede:
+            schede_lavoro = su_misura.contenuto_schede([s.model_dump() for s in richiesta.schede])
     else:
         contenuto = su_misura.contenuto_importato(richiesta.testo, richiesta.pdf, richiesta.note)
-        if richiesta.pdf:
-            try:
-                fonte = ("originale.pdf", base64.b64decode(richiesta.pdf, validate=True))
-            except (binascii.Error, ValueError):
-                raise ValueError("Il PDF non si legge: provate a caricarlo di nuovo")
-        else:
-            fonte = ("originale.md", richiesta.testo.encode("utf-8"))
+    fonti = file_originali(richiesta)
     modello = MODELLI["economico"] if richiesta.master == "economico" else MODELLI["pieno"]
     conto = SimpleNamespace(costi=costi, codice="nuova campagna")
+    lavori = [master.risposta_json(conto, modello, su_misura.istruzioni(personaggi), contenuto,
+                                   schema, max_tokens=32000)]
+    if schede_lavoro:
+        # Le schede si trascrivono nello stesso momento della storia: due chiamate
+        # in parallelo, e si aspetta la piu' lenta invece della somma delle due.
+        lavori.append(master.risposta_json(conto, modello, creazione.ISTRUZIONI_SCHEDE_IMPORTATE, schede_lavoro,
+                                           creazione.SCHEMA_SCHEDE_IMPORTATE, max_tokens=32000))
     try:
-        scritta = await master.risposta_json(conto, modello, su_misura.istruzioni(pronti), contenuto,
-                                             su_misura.SCHEMA_CAMPAGNA, max_tokens=32000)
+        risultati = await asyncio.gather(*lavori)
     except Exception as errore:
         log.exception("Il master non ha scritto l'avventura")
         raise ValueError("Il master non e' riuscito a scrivere l'avventura. Riprovate tra poco.") from errore
-    return campagne.crea_scritta(richiesta.nome, scritta["campagna"], personaggi_pronti=pronti, fonte=fonte)
+    scritta = risultati[0]
+    schede = creazione.schede_importate(risultati[1]) if schede_lavoro else None
+    return campagne.crea_scritta(richiesta.nome, scritta["campagna"], personaggi=personaggi, fonti=fonti,
+                                 schede=schede, riassunti=scritta.get("riassunti", ""))
+
+
+def file_originali(richiesta: NuovaCampagna) -> list:
+    """I file caricati, da tenere nella cartella della campagna cosi' come sono."""
+    def decodifica(dati: str) -> bytes:
+        try:
+            return base64.b64decode(dati, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("Un file non si legge: provate a caricarlo di nuovo")
+
+    fonti = []
+    if richiesta.ambientazione == "su_misura":
+        return fonti
+    if richiesta.pdf:
+        fonti.append(("originale.pdf", decodifica(richiesta.pdf)))
+    elif richiesta.testo.strip():
+        fonti.append(("originale.md", richiesta.testo.encode("utf-8")))
+    if richiesta.finora.strip():
+        fonti.append(("finora.md", richiesta.finora.encode("utf-8")))
+    estensioni = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+                  "image/gif": "gif"}
+    for i, scheda in enumerate(richiesta.schede, start=1):
+        fonti.append((f"scheda-{i}.{estensioni.get(scheda.tipo, 'bin')}", decodifica(scheda.dati)))
+    return fonti
 
 
 @app.post("/api/stanze")

@@ -1665,3 +1665,52 @@ grassetti e paragrafi, quindi una funzione di poche righe invece di una libreria
 regola che non si tradisce: il testo si inserisce con `textContent`, mai con
 `innerHTML`. Cosi' anche se nel testo ci fosse del codice HTML, verrebbe mostrato come
 testo e non eseguito.
+
+## Passo venticinque: portare la propria campagna
+
+Andrea ha chiesto: se degli amici hanno una campagna vera, giocata da mesi con il loro
+master, come la portano alla Locanda? Serve tutto quello che hanno: gli appunti del
+master, il racconto di cosa e' successo finora, e le schede dei personaggi, spesso su
+carta. Il master Claude legge tutto **una volta**, e da quel momento la campagna si
+gioca come le altre, anche con il master umano.
+
+### Tre prodotti da un materiale
+
+Dal materiale escono tre file:
+- `campagna.md`, che **non ricomincia da capo**: al posto della "prima avventura" mette
+  la parte di storia che stanno vivendo, e la Prossima scena e' il punto esatto dove si
+  sono fermati. Prove e nemici sul livello dei personaggi, non sul primo.
+- `riassunti.md`, con le serate passate, ma solo quello che i giocatori sanno.
+- `personaggi.json`, con le schede trascritte.
+
+Lo schema della risposta per la campagna e' quello delle avventure importate con un
+campo in piu', `riassunti`. In Python si scrive `{**SCHEMA_CAMPAGNA, ...}`: l'operatore
+`**` copia tutte le chiavi di un dizionario dentro un altro, e quelle scritte dopo
+prendono il posto delle prime. Cosi' il nuovo schema eredita il vecchio senza
+ricopiarlo.
+
+### Leggere le foto
+
+Le schede arrivano come PDF o come foto. Per Claude un PDF e' un blocco `document` e
+una foto un blocco `image`, sempre in base64. Il modello legge anche la scrittura a
+mano, e le istruzioni dicono cosa fare se un numero non si legge: ricavarlo dagli altri
+numeri e dalle regole.
+
+Il controllo dei numeri e' lo stesso dei personaggi nuovi (`unisci`), con una
+differenza: i **limiti**. Un personaggio di primo livello non ha cinquanta punti ferita,
+uno di quinto si'. Per questo `unisci` ora riceve i limiti come parametro: quelli del
+primo livello per i personaggi nuovi, quelli di qualsiasi livello per le schede
+importate. Una funzione, due usi, nessuna copia.
+
+### Due chiamate insieme
+
+La storia e le schede sono due lavori indipendenti: nessuno dei due ha bisogno
+dell'altro. Con `asyncio.gather` partono insieme, e si aspetta la piu' lenta invece
+della somma delle due. Con due chiamate da un minuto ciascuna, si risparmia un minuto
+intero davanti alla pagina che dice "il master sta scrivendo".
+
+### Tenere gli originali
+
+Nella cartella della campagna restano i file caricati: gli appunti, `finora.md`, le
+schede (`scheda-1.jpg`, ...). Se la trascrizione ha sbagliato qualcosa, l'originale c'e'
+ancora, e si puo' correggere a mano `personaggi.json` guardando la foto.

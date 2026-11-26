@@ -29,6 +29,11 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 - Oltre alle ambientazioni pronte, una campagna puo' essere **su misura** (si danno
   pochi spunti e il master scrive l'avventura) o **importata** (si carica il PDF o il
   testo di un'avventura trovata, e il master la adatta alla Locanda). Serve Claude.
+- Si puo' anche portare **la vostra campagna**, quella che giocate gia' con un master
+  umano: gli appunti del master (PDF o testo), il racconto di cosa e' successo finora e le
+  schede dei personaggi (PDF o foto). Claude legge tutto una volta e prepara la storia che
+  riparte da dove eravate, i riassunti delle serate passate e le schede, con il loro
+  livello. Poi si gioca anche con il master umano e il suo schermo.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
 - Chi gioca a distanza segue il racconto anche dal telefono, nel riquadro **Il racconto**,
   e puo' farselo leggere ad alta voce dal telefono stesso.

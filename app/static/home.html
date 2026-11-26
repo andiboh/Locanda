@@ -44,9 +44,23 @@
             <label for="note-avventura">Note per il master, se volete</label>
             <input id="note-avventura" maxlength="2000" autocomplete="off" placeholder="Per esempio: tenete solo la prima parte, siamo in due">
           </div>
+          <!-- La vostra campagna: appunti del master, cosa e' successo, le schede -->
+          <div id="dettagli-in_corso" class="dettagli-avventura" hidden>
+            <label for="file-materiale">Gli appunti del master, o il modulo che usa (PDF, oppure testo)</label>
+            <input type="file" id="file-materiale" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown">
+            <label for="testo-materiale">Oppure scriveteli qui</label>
+            <textarea id="testo-materiale" placeholder="Luoghi, personaggi, segreti, quello che il master ha preparato"></textarea>
+            <label for="finora">Cosa è successo finora?</label>
+            <textarea id="finora" placeholder="Per esempio: siamo partiti da Neverwinter, abbiamo salvato il nano Gundren, ora siamo davanti al castello"></textarea>
+            <label for="file-schede">Le schede dei personaggi: PDF o foto, anche più di una</label>
+            <input type="file" id="file-schede" multiple accept=".pdf,image/jpeg,image/png,image/webp,application/pdf">
+            <label for="note-in_corso">Note per il master, se volete</label>
+            <input id="note-in_corso" maxlength="2000" autocomplete="off" placeholder="Per esempio: siamo al quinto livello, Luca gioca il nano">
+            <p class="tenue piccolo">Il master Claude legge tutto una volta e prepara la storia, i riassunti e le schede. Poi potete giocare anche con il master umano.</p>
+          </div>
           <p>Come si chiama la vostra campagna?</p>
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
-          <p>I personaggi?</p>
+          <p id="domanda-personaggi">I personaggi?</p>
           <div id="personaggi-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Personaggi"></div>
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
@@ -176,9 +190,13 @@
 
     // Per le avventure scritte dal master servono gli spunti o il file.
     function mostraDettagli() {
-      for (const tipo of ["su_misura", "importata"]) {
+      for (const tipo of ["su_misura", "importata", "in_corso"]) {
         document.getElementById(`dettagli-${tipo}`).hidden = scelte.ambientazione !== tipo;
       }
+      // Una campagna in corso ha gia' i suoi personaggi: niente domanda.
+      const inCorso = scelte.ambientazione === "in_corso";
+      document.getElementById("domanda-personaggi").hidden = inCorso;
+      document.getElementById("personaggi-nuova").hidden = inCorso;
     }
 
     // La stessa scelta si vede accesa in tutti i pannelli.
@@ -222,6 +240,7 @@
       TITOLI.ambientazione = Object.fromEntries(ambientazioni.map((a) => [a.id, a.nome]));
       TITOLI.ambientazione.su_misura = "Su misura";
       TITOLI.ambientazione.importata = "Importata";
+      TITOLI.ambientazione.in_corso = "La vostra campagna";
       // In fondo al catalogo, le due avventure che scrive il master: servono Claude.
       const scritte = Object.fromEntries(Object.entries(ambientazioni_scritte).map(([k, v]) =>
         [k, master_disponibile ? v : "Serve il master Claude, cioè la chiave API."]));
@@ -280,13 +299,15 @@
           richiesta.spunti = document.getElementById("spunti").value;
         } else if (scelte.ambientazione === "importata") {
           Object.assign(richiesta, await leggiAvventura());
+        } else if (scelte.ambientazione === "in_corso") {
+          Object.assign(richiesta, await leggiCampagnaInCorso());
         }
       } catch (e) {
         errore.textContent = e.message;
         return;
       }
       // Scrivere un'avventura richiede un minuto o due: lo diciamo, e niente doppi clic.
-      const lunga = scelte.ambientazione === "su_misura" || scelte.ambientazione === "importata";
+      const lunga = ["su_misura", "importata", "in_corso"].includes(scelte.ambientazione);
       const pulsante = document.getElementById("crea");
       pulsante.disabled = true;
       document.getElementById("attesa-campagna").hidden = !lunga;
@@ -300,27 +321,48 @@
       vaiAllaTv(dati);
     });
 
-    // Il file dell'avventura: un PDF va al server in base64 (testo che rappresenta
-    // dati binari); un file di testo si legge e si aggiunge al testo incollato.
-    async function leggiAvventura() {
-      const file = document.getElementById("file-avventura").files[0];
-      let testo = document.getElementById("testo-avventura").value;
+    // Un file in base64: testo che rappresenta dati binari, per viaggiare nel JSON.
+    function inBase64(file) {
+      return new Promise((fatto, errore) => {
+        const lettore = new FileReader();
+        lettore.onload = () => fatto(lettore.result.split(",")[1]);
+        lettore.onerror = () => errore(new Error(`Non riesco a leggere ${file.name}.`));
+        lettore.readAsDataURL(file);
+      });
+    }
+
+    // Un PDF va al server in base64; un file di testo si legge e si aggiunge al testo scritto.
+    async function leggiMateriale(idFile, idTesto) {
+      const file = document.getElementById(idFile).files[0];
+      let testo = document.getElementById(idTesto).value;
       let pdf = "";
       if (file) {
         if (file.size > 24 * 1024 * 1024) throw new Error("Il file è troppo grande: al massimo ventiquattro megabyte.");
-        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-          pdf = await new Promise((fatto, errore) => {
-            const lettore = new FileReader();
-            lettore.onload = () => fatto(lettore.result.split(",")[1]);
-            lettore.onerror = () => errore(new Error("Non riesco a leggere il file."));
-            lettore.readAsDataURL(file);
-          });
-        } else {
-          testo = `${await file.text()}\n\n${testo}`;
-        }
+        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) pdf = await inBase64(file);
+        else testo = `${await file.text()}\n\n${testo}`;
       }
+      return { testo, pdf };
+    }
+
+    async function leggiAvventura() {
+      const { testo, pdf } = await leggiMateriale("file-avventura", "testo-avventura");
       if (!pdf && !testo.trim()) throw new Error("Caricate un file o incollate il testo dell'avventura.");
       return { testo, pdf, note: document.getElementById("note-avventura").value };
+    }
+
+    async function leggiCampagnaInCorso() {
+      const { testo, pdf } = await leggiMateriale("file-materiale", "testo-materiale");
+      const finora = document.getElementById("finora").value;
+      if (!pdf && !testo.trim() && !finora.trim()) {
+        throw new Error("Caricate gli appunti del master o raccontate cosa è successo finora.");
+      }
+      const files = [...document.getElementById("file-schede").files];
+      if (files.length > 8) throw new Error("Al massimo otto file di schede.");
+      if (files.reduce((somma, f) => somma + f.size, 0) > 20 * 1024 * 1024) {
+        throw new Error("Le schede sono troppo grandi: al massimo venti megabyte in tutto.");
+      }
+      const schede = await Promise.all(files.map(async (f) => ({ nome: f.name, tipo: f.type, dati: await inBase64(f) })));
+      return { testo, pdf, finora, schede, note: document.getElementById("note-in_corso").value };
     }
 
     document.getElementById("entra").addEventListener("submit", async (evento) => {
