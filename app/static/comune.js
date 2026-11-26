@@ -53,3 +53,17 @@ function testoDado(voce) {
   const conto = mod ? `: ${r.tiro}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
   return `${voce.autore} tira un d${r.facce}${motivo}${conto}.`;
 }
+
+// Temi grafici. Il tema della stanza arriva dal server; lo ricordiamo anche
+// nel browser, cosi' la pagina iniziale si apre con l'ultimo tema usato.
+function applicaTema(nome) {
+  if (!nome) return;
+  document.documentElement.dataset.tema = nome;
+  try { localStorage.setItem("locanda-tema", nome); } catch (e) { /* non importa */ }
+}
+
+function applicaTemaSalvato() {
+  try { applicaTema(localStorage.getItem("locanda-tema")); } catch (e) { /* non importa */ }
+}
+
+applicaTemaSalvato();

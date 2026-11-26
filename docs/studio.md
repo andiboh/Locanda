@@ -353,5 +353,156 @@ quello in cui gira il turno del master in sottofondo, come succede nel server ve
 
 ### Prossimo passo
 
-Creare la chiave API insieme, provare una scena vera sul portatile e guardare i
-costi. Poi voce e immagini.
+La messa in funzione sul portatile, nel passo tre.
+
+---
+
+## Passo tre: la Locanda sul portatile (26 novembre 2026)
+
+**Obiettivo.** Far girare la Locanda sul portatile Windows di Andrea, con il
+master vero, e misurare il costo della prima chiamata.
+
+### Concetto: ZIP contro clone
+
+Da GitHub si puo' scaricare il progetto in due modi.
+
+- **ZIP**: una fotografia dei file in quel momento. Non sa da dove viene, quindi
+  non si puo' aggiornare: per avere le novita' bisognerebbe riscaricare tutto.
+- **`git clone`**: una copia collegata al repository, con tutta la sua storia.
+  Ricorda da dove viene (il "remote" chiamato `origin`) e si aggiorna con un comando.
+
+```text
+git clone https://github.com/andiboh/Locanda.git
+```
+
+La copia di Andrea sta in `C:\Locanda`.
+
+### Concetto: come si aggiorna la copia locale
+
+Il flusso di lavoro e' questo:
+
+1. Claude lavora su un ramo e apre una pull request su GitHub.
+2. Andrea la legge e fa il merge: ora `main` su GitHub e' piu' avanti.
+3. Sul portatile, Andrea ferma il server (Ctrl e C) e scrive `git pull`, che
+   scarica le novita' di `main` e le applica ai file.
+4. Se sono cambiate le librerie, `pip install -r requirements.txt`.
+5. Riaccende il server.
+
+Il file `.env` non viene mai toccato da `git pull`, perche' Git lo ignora.
+
+### Concetto: l'ambiente virtuale
+
+Ogni progetto Python vuole le sue versioni delle librerie. Se tutto finisse
+nello stesso Python del computer, aggiornare una libreria per un progetto
+potrebbe rompere un altro progetto. Un **ambiente virtuale** e' una cartella
+(qui `.venv`) con un Python e delle librerie solo per questo progetto.
+
+```text
+python -m venv .venv          crea l'ambiente (una volta sola)
+.venv\Scripts\activate        lo attiva (ogni volta che apri il terminale)
+```
+
+Quando e' attivo, la riga del terminale inizia con `(.venv)` e `pip install`
+installa li' dentro.
+
+**`requirements.txt`** e' la lista delle librerie con le versioni esatte.
+`pip install -r requirements.txt` ricrea lo stesso identico ambiente su qualsiasi
+computer. E' il principio della **riproducibilita'**, lo stesso dei corsi di big
+data: tutti partono dallo stesso ambiente, e sparisce il "sul mio computer
+funziona".
+
+### Concetto: il file .env
+
+Il file `.env` contiene le impostazioni segrete o personali, come la chiave API,
+nel formato `NOME=valore`. Il server lo legge all'avvio con `load_dotenv()`, e i
+valori diventano variabili d'ambiente, lette da Python con `os.environ`.
+Nel repository c'e' solo `.env.example`, un modello senza valori veri.
+
+### Concetto: host, porta e firewall
+
+`uvicorn app.main:app --host 0.0.0.0 --port 8000` accende il server.
+
+- `localhost` vuol dire "questo stesso computer": `http://localhost:8000` funziona
+  solo dal portatile.
+- `--host 0.0.0.0` dice al server di accettare collegamenti anche dagli altri
+  dispositivi della rete di casa, come il telefono.
+- Per questo Windows chiede il permesso al **firewall**: va concesso sulle reti
+  private, cioe' il Wi-Fi di casa.
+
+### Verificare un sistema un pezzo alla volta
+
+Prima di giocare abbiamo controllato, nell'ordine: che il server partisse, che la
+pagina si aprisse, che l'API rispondesse con `"master": true` (cioe' che la
+chiave fosse stata letta), e solo alla fine la prima azione. Se qualcosa si rompe,
+si sa subito in quale pezzo.
+
+### Il primo dato sui costi
+
+La prima chiamata vera al master e' costata **0,0297 dollari**, circa tre
+centesimi, letti su `/api/stanze/CODICE/costi`. La prima chiamata e' la piu' cara
+in proporzione, perche' la cache e' ancora vuota. Il costo di una serata intera
+lo misureremo alla prima sessione con Miryam.
+
+### Errori incontrati e come li abbiamo risolti
+
+7. **Il progetto era stato scaricato come ZIP**, quindi non si poteva aggiornare.
+   Soluzione: `git clone`, e ricreare il `.env` nella nuova cartella.
+8. **PowerShell rifiutava di attivare l'ambiente virtuale** con un errore sugli
+   script disabilitati. Windows di base non esegue script. Soluzione, una volta
+   sola: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, che permette gli
+   script creati sul computer e chiede la firma a quelli scaricati da internet,
+   solo per il proprio utente.
+9. **Sulla TV un racconto lungo veniva tagliato in alto.** Il diario era allineato
+   in basso con il contenuto in eccesso nascosto, quindi l'inizio del testo
+   spariva. Soluzione: il diario ora scorre, mostra l'inizio dell'ultimo racconto
+   e, se serve, scorre piano verso il basso. Nel CSS a griglia, la riga del diario
+   e' `minmax(0, 1fr)`: senza lo zero, una riga puo' allargarsi oltre lo schermo
+   per far stare il contenuto.
+
+---
+
+## Passo quattro: i temi grafici
+
+**Obiettivo.** Lasciare a Miryam la scelta dello stile: cinque temi (La Locanda,
+Pergamena, Notte di luna, Bosco fatato, Marea), scelti dalla TV con il pulsante
+"Tema" in basso a destra e applicati a tutta la stanza, telefoni compresi.
+
+### Concetto: le variabili CSS
+
+Nel foglio di stile i colori non sono scritti ovunque, ma raccolti in
+**variabili** (`--sfondo`, `--testo`, `--accento` e cosi' via) e usati con
+`var(--accento)`. Un tema e' semplicemente un blocco che ridefinisce le stesse
+variabili:
+
+```css
+[data-tema="luna"] {
+  --sfondo: #10142a;
+  --accento: #c9d4ff;
+}
+```
+
+Per cambiare tema basta mettere `data-tema="luna"` sull'elemento `html`, e tutta
+la pagina cambia colore. Lo stesso attributo messo su un pulsante colora solo quel
+pulsante: e' cosi' che ogni pulsante del menu mostra un'anteprima del suo tema.
+
+Aggiungere un tema nuovo vuol dire: un blocco di variabili in `style.css` e una
+riga nel dizionario `TEMI` in `app/stanze.py`.
+
+### Il tema come stato della stanza
+
+Il tema non e' una preferenza del singolo browser ma fa parte dello stato della
+stanza, come la scena:
+
+1. la TV manda `{"tipo": "tema", "tema": "luna"}` sul suo WebSocket;
+2. il server controlla che il tema esista, lo salva nella stanza e lo trasmette a
+   tutti gli schermi;
+3. TV e telefoni applicano il tema; chi si collega dopo lo riceve nello stato.
+
+Solo la TV puo' cambiarlo: un messaggio di tema da un telefono viene ignorato.
+Ogni browser ricorda l'ultimo tema usato nel `localStorage`, una piccola memoria
+del browser, cosi' anche la pagina iniziale si apre con quei colori.
+
+### Prossimo passo
+
+La prima sessione vera con Miryam, misurando i costi di una serata. Poi voce e
+immagini.

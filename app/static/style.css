@@ -1,17 +1,79 @@
-/* Colori e misure comuni a tutte le pagine della Locanda. */
-:root {
+/* Colori e misure comuni a tutte le pagine della Locanda.
+
+   I temi: ogni tema ridefinisce le stesse variabili. Il tema attivo si sceglie
+   mettendo data-tema="nome" sull'elemento html; lo stesso attributo su un
+   pulsante gli fa mostrare un'anteprima con i colori di quel tema. */
+:root, [data-tema="locanda"] {
   --sfondo: #1d1712;
   --pannello: #2b221a;
   --bordo: #4a3a2b;
   --testo: #f3e9dc;
   --testo-tenue: #bfae98;
-  --oro: #e0a84f;
+  --accento: #e0a84f;
+  --su-accento: #1d1712;
   --rosso: #c8553d;
   --verde: #6fa36b;
-  --raggio: 14px;
-  font-family: Georgia, "Times New Roman", serif;
+  --carattere: Georgia, "Times New Roman", serif;
   color-scheme: dark;
 }
+
+[data-tema="pergamena"] {
+  --sfondo: #f3e8d2;
+  --pannello: #fbf4e4;
+  --bordo: #d6c3a0;
+  --testo: #3b2a1a;
+  --testo-tenue: #6e5a43;
+  --accento: #8b3a1e;
+  --su-accento: #fbf4e4;
+  --rosso: #a63a2a;
+  --verde: #4f7d3f;
+  --carattere: Georgia, "Times New Roman", serif;
+  color-scheme: light;
+}
+
+[data-tema="luna"] {
+  --sfondo: #10142a;
+  --pannello: #1a2040;
+  --bordo: #303a66;
+  --testo: #e8ecf8;
+  --testo-tenue: #a3abcc;
+  --accento: #c9d4ff;
+  --su-accento: #10142a;
+  --rosso: #e0707a;
+  --verde: #7cc4a0;
+  --carattere: "Palatino Linotype", Palatino, Georgia, serif;
+  color-scheme: dark;
+}
+
+[data-tema="bosco"] {
+  --sfondo: #0f1d17;
+  --pannello: #182a21;
+  --bordo: #2f4a3b;
+  --testo: #e6f0e4;
+  --testo-tenue: #a5bca9;
+  --accento: #d8c26a;
+  --su-accento: #0f1d17;
+  --rosso: #d06a5a;
+  --verde: #7fc28a;
+  --carattere: "Book Antiqua", Palatino, Georgia, serif;
+  color-scheme: dark;
+}
+
+[data-tema="marea"] {
+  --sfondo: #0c2229;
+  --pannello: #123139;
+  --bordo: #24525c;
+  --testo: #e3f4f4;
+  --testo-tenue: #9cc2c4;
+  --accento: #5fd0c4;
+  --su-accento: #0c2229;
+  --rosso: #e8806e;
+  --verde: #8fd49a;
+  --carattere: "Trebuchet MS", "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+
+:root { --raggio: 14px; }
 
 * { box-sizing: border-box; }
 
@@ -19,13 +81,14 @@
 
 body {
   margin: 0;
+  font-family: var(--carattere);
   background: var(--sfondo);
   color: var(--testo);
   font-size: 20px;
   line-height: 1.5;
 }
 
-h1, h2, h3 { color: var(--oro); font-weight: normal; margin: 0 0 0.5em; }
+h1, h2, h3 { color: var(--accento); font-weight: normal; margin: 0 0 0.5em; }
 
 button, input, textarea {
   font: inherit;
@@ -33,8 +96,8 @@ button, input, textarea {
 }
 
 button {
-  background: var(--oro);
-  color: #1d1712;
+  background: var(--accento);
+  color: var(--su-accento);
   border: none;
   border-radius: var(--raggio);
   padding: 0.7em 1.2em;
@@ -44,8 +107,8 @@ button {
 
 button.secondario {
   background: transparent;
-  color: var(--oro);
-  border: 2px solid var(--oro);
+  color: var(--accento);
+  border: 2px solid var(--accento);
 }
 
 button:disabled { opacity: 0.5; cursor: default; }
@@ -108,7 +171,7 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
   align-items: baseline;
 }
 .tv .codice { color: var(--testo-tenue); }
-.tv .codice strong { color: var(--oro); letter-spacing: 0.15em; font-size: 1.4em; }
+.tv .codice strong { color: var(--accento); letter-spacing: 0.15em; font-size: 1.4em; }
 .tv .diario {
   display: flex;
   flex-direction: column;
@@ -120,11 +183,11 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 }
 .tv .diario > :first-child { margin-top: auto; } /* voci appoggiate in basso finche' c'e' spazio */
 .tv .voce { margin: 0; }
-.tv .voce .autore { color: var(--oro); }
+.tv .voce .autore { color: var(--accento); }
 .tv .voce.dado { color: var(--testo-tenue); font-style: italic; }
 .tv .voce.master { white-space: pre-line; font-size: 1.1em; }
 .tv .voce.azione, .tv .voce.sistema { color: var(--testo-tenue); }
-.tv .pensa { margin: 0; color: var(--oro); font-style: italic; animation: respiro 2s ease-in-out infinite; }
+.tv .pensa { margin: 0; color: var(--accento); font-style: italic; animation: respiro 2s ease-in-out infinite; }
 @keyframes respiro { 50% { opacity: 0.4; } }
 .tv .benvenuto { text-align: center; align-self: center; }
 
@@ -151,7 +214,7 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 
 .numeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; text-align: center; }
 .numeri div { background: var(--sfondo); border-radius: 10px; padding: 0.4em; }
-.numeri strong { display: block; font-size: 1.3em; color: var(--oro); }
+.numeri strong { display: block; font-size: 1.3em; color: var(--accento); }
 .numeri span { font-size: 0.75em; color: var(--testo-tenue); }
 
 .modulo-azione { display: grid; gap: 0.6em; }
@@ -160,5 +223,32 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .pulsanti button { padding: 0.7em 0.4em; }
 .ultimo-dado { text-align: center; font-size: 1.2em; min-height: 1.5em; }
 
-details summary { cursor: pointer; color: var(--oro); }
+details summary { cursor: pointer; color: var(--accento); }
 ul { margin: 0.5em 0 0; padding-left: 1.2em; }
+
+/* Scelta del tema, in basso a destra sulla TV ---------------------------- */
+
+.scelta-tema {
+  position: fixed;
+  right: 1.2vw;
+  bottom: 1.2vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5em;
+  font-size: 16px;
+  z-index: 10;
+}
+.scelta-tema > button { padding: 0.4em 0.9em; font-size: 1em; opacity: 0.6; }
+.scelta-tema > button:hover, .scelta-tema > button:focus-visible { opacity: 1; }
+.elenco-temi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5em; max-width: 70vw; }
+.elenco-temi button {
+  /* ogni pulsante ha il suo data-tema, quindi mostra i colori del suo tema */
+  background: var(--sfondo);
+  color: var(--testo);
+  font-family: var(--carattere);
+  border: 2px solid var(--accento);
+  padding: 0.6em 1em;
+  font-size: 1.1em;
+}
+.elenco-temi button[aria-pressed="true"] { outline: 3px solid var(--accento); outline-offset: 2px; }

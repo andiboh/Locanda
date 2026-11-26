@@ -29,7 +29,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import dadi
 from app.master import crea_master
-from app.stanze import Locanda, Stanza
+from app.stanze import TEMI, Locanda, Stanza
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -107,7 +107,11 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         while True:
             messaggio = await ws.receive_json()
             if personaggio is None:
-                continue  # la TV guarda soltanto, non manda azioni
+                # La TV non manda azioni, ma puo' scegliere il tema della stanza.
+                if messaggio.get("tipo") == "tema" and messaggio.get("tema") in TEMI:
+                    stanza.tema = messaggio["tema"]
+                    await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
+                continue
             voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
             if voce is None:
                 continue

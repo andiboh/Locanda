@@ -84,3 +84,21 @@ def test_dado():
         assert r["totale"] == r["tiro"] + 3
     with pytest.raises(ValueError):
         dadi.tira(7)
+
+
+def test_la_tv_cambia_il_tema_per_tutta_la_stanza(client):
+    codice = crea_stanza(client)
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        stato = tv.receive_json()["stato"]
+        assert stato["tema"] == "locanda"
+        assert "luna" in stato["temi"]
+        with client.websocket_connect(f"/ws/{codice}?personaggio=luna") as telefono:
+            telefono.receive_json()
+            tv.send_json({"tipo": "tema", "tema": "luna"})
+            assert telefono.receive_json() == {"tipo": "tema", "tema": "luna"}
+            tv.send_json({"tipo": "tema", "tema": "inesistente"})  # ignorato
+            telefono.send_json({"tipo": "tema", "tema": "marea"})  # i telefoni non possono
+            telefono.send_json({"tipo": "azione", "testo": "Ciao"})
+            assert telefono.receive_json()["tipo"] == "voce"
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        assert tv.receive_json()["stato"]["tema"] == "luna"
