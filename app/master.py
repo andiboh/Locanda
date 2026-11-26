@@ -99,7 +99,9 @@ attacco, danno o tiro salvezza di un personaggio usa chiedi_tiro e aspetta il ri
 chiedere il tiro racconta la situazione e fermati sul momento di tensione: quel testo compare subito \
 sulla TV, cosi' il giocatore sa perche' tira. In cd metti la soglia da raggiungere: la classe \
 difficolta' per prove e tiri salvezza, la classe armatura del bersaglio per gli attacchi, zero per \
-i danni. Un tiro alla volta: prima l'attacco, poi, se colpisce, i danni.
+i danni. Un tiro alla volta: prima l'attacco, poi, se colpisce, i danni. Se servono piu' dadi \
+uguali chiedili in un solo tiro con numero, per esempio tre d4 piu' tre per il dardo incantato: il \
+giocatore li tira uno alla volta e il modificatore si somma una volta sola, alla fine.
 - Scegli la classe difficolta' in base all'ostacolo, non usare sempre la stessa: molto facile \
 cinque, facile dieci, media tredici, difficile quindici, molto difficile diciotto, quasi \
 impossibile venti. Una serratura arrugginita non e' difficile quanto convincere uno spettro \
@@ -345,8 +347,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         return json.dumps({"scena": stanza.scena})
 
     if nome == "concludi_avventura":
-        stanza.conclusa = True
-        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        # Non lo mostriamo subito: la TV lo scrive dopo l'ultimo testo del turno.
+        stanza.fine_in_arrivo = True
         return json.dumps({"conclusa": True})
 
     raise ValueError(f"Strumento sconosciuto: {nome}")

@@ -212,8 +212,10 @@
       if (tiroInAttesa) {
         const t = tiroInAttesa;
         const soglia = t.cd ? ` Serve almeno ${t.cd}.` : "";
+        const fatti = t.tiri_fatti || [];
+        const finora = fatti.length ? ` Finora: ${fatti.join(", ")}.` : "";
         document.getElementById("tiro-testo").textContent =
-          `${t.nome}, tira ${t.numero > 1 ? t.numero : "il "}d${t.facce} per ${t.motivo}.${soglia}`;
+          `${t.nome}, tira ${t.numero > 1 ? t.numero : "il "}d${t.facce} per ${t.motivo}.${soglia}${finora}`;
       }
       mostraMasterAlLavoro(masterAlLavoro);
     }

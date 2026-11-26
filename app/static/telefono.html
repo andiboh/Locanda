@@ -113,6 +113,7 @@
         return;
       }
       const dati = await risposta.json();
+      applicaTema(dati.tema);  // il tema della stanza, non quello dell'ultima volta
       const scelta = document.getElementById("scelta");
       for (const [chiave, p] of Object.entries(dati.personaggi)) {
         // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
@@ -199,24 +200,47 @@
         if (fase === "risultato") pulsanteOk.focus();
       }
 
+      // La richiesta del master. Con piu' dadi (per esempio tre d4) si tirano
+      // uno alla volta: dopo ogni dado la finestra mostra quelli fatti e chiede
+      // il prossimo; il bonus si somma una volta sola, alla fine.
       function mostraRichiesta(tiro) {
-        const dadi = `${tiro.numero > 1 ? tiro.numero : "un "}d${tiro.facce}`;
-        const bonus = tiro.modificatore ? `, ${conSegno(tiro.modificatore)} dalla tua scheda` : "";
-        document.getElementById("dado-titolo").textContent = "Il master chiede un tiro";
+        const fatti = tiro.tiri_fatti || [];
+        const bonus = tiro.modificatore ? `${conSegno(tiro.modificatore)} dalla tua scheda` : "";
         document.getElementById("dado-motivo").textContent = tiro.motivo;
         document.getElementById("dado-soglia").textContent = tiro.cd ? `Serve almeno ${tiro.cd}` : "";
-        faccia.textContent = `d${tiro.facce}`;
-        faccia.classList.remove("rotola");
-        document.getElementById("dado-dettaglio").textContent = `Tiri ${dadi}${bonus}.`;
         document.getElementById("dado-esito").textContent = "";
+        fermaAnimazione();
+        if (tiro.numero > 1) {
+          document.getElementById("dado-titolo").textContent = fatti.length
+            ? `Dado ${fatti.length + 1} di ${tiro.numero}` : "Il master chiede un tiro";
+          faccia.textContent = fatti.length ? fatti[fatti.length - 1] : `d${tiro.facce}`;
+          document.getElementById("dado-dettaglio").textContent = fatti.length
+            ? `Finora: ${elenca(fatti)}.${bonus ? ` Alla fine ${bonus}.` : ""}`
+            : `Tiri ${tiro.numero} d${tiro.facce}, uno alla volta.${bonus ? ` Alla fine ${bonus}.` : ""}`;
+          pulsanteTira.textContent = `Tira il dado ${fatti.length + 1} di ${tiro.numero}`;
+        } else {
+          document.getElementById("dado-titolo").textContent = "Il master chiede un tiro";
+          faccia.textContent = `d${tiro.facce}`;
+          document.getElementById("dado-dettaglio").textContent = `Tiri un d${tiro.facce}${bonus ? `, ${bonus}` : ""}.`;
+          pulsanteTira.textContent = "Tira!";
+        }
         mostraFase("richiesta");
-        if (navigator.vibrate) navigator.vibrate(200);
+        if (navigator.vibrate) navigator.vibrate(fatti.length ? 60 : 200);
+      }
+
+      // "2, 1 e 4"
+      function elenca(numeri) {
+        return numeri.length > 1
+          ? `${numeri.slice(0, -1).join(", ")} e ${numeri[numeri.length - 1]}`
+          : `${numeri[0]}`;
       }
 
       // Il dado "rotola" per un attimo, poi chiediamo il tiro al server:
       // cosi' la TV mostra il risultato insieme al telefono, non prima.
+      let fattiAlLancio = 0;
       function lancia(facce, messaggio) {
         if (fase === "rotola") return;
+        fattiAlLancio = tiroRichiesto && !messaggio.facce ? (tiroRichiesto.tiri_fatti || []).length : 0;
         document.getElementById("dado-titolo").textContent = "Il dado rotola...";
         if (!tiroRichiesto || messaggio.facce) {
           document.getElementById("dado-motivo").textContent = `d${facce}`;
@@ -257,9 +281,10 @@
           document.getElementById("dado-titolo").textContent = voce.motivo ? "Risultato" : `Hai tirato un d${r.facce}`;
           if (voce.motivo) document.getElementById("dado-motivo").textContent = voce.motivo;
           faccia.textContent = r.totale;
-          const parti = (r.tiri || [r.tiro]).join(" più ");
-          document.getElementById("dado-dettaglio").textContent = r.modificatore || (r.numero || 1) > 1
-            ? `Dado ${parti}${r.modificatore ? `, ${r.modificatore > 0 ? "più" : "meno"} ${Math.abs(r.modificatore)}` : ""}`
+          const tiri = r.tiri || [r.tiro];
+          const parti = tiri.length > 1 ? `Dadi ${elenca(tiri)}` : `Dado ${tiri[0]}`;
+          document.getElementById("dado-dettaglio").textContent = r.modificatore || tiri.length > 1
+            ? `${parti}${r.modificatore ? `, ${r.modificatore > 0 ? "più" : "meno"} ${Math.abs(r.modificatore)}` : ""}`
             : "";
           const esito = document.getElementById("dado-esito");
           esito.textContent = voce.cd ? (r.totale >= voce.cd ? "Ce l'hai fatta!" : `Non basta: serviva ${voce.cd}`) : "";
@@ -300,6 +325,13 @@
         const tiro = stato.tiro_atteso;
         tiroRichiesto = tiro && tiro.personaggio === chiave ? tiro : null;
         if (fase === "chiusa" && tiroRichiesto) mostraRichiesta(tiroRichiesto);
+        else if (fase === "rotola" && tiroRichiesto && (tiroRichiesto.tiri_fatti || []).length > fattiAlLancio) {
+          // Un dado fatto, ne mancano altri: finito il lancio, si chiede il prossimo.
+          const prossimo = tiroRichiesto;
+          const attesa = Math.max(0, DURATA_LANCIO - (Date.now() - inizioLancio));
+          fattiAlLancio = prossimo.tiri_fatti.length;
+          setTimeout(() => { if (fase === "rotola") mostraRichiesta(prossimo); }, attesa);
+        }
         else if (fase === "richiesta" && !tiroRichiesto) mostraFase("chiusa");
       }
     }

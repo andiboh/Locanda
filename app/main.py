@@ -72,6 +72,7 @@ class NuovaCampagna(BaseModel):
     nome: str
     master: str = "pieno"
     difficolta: str = "media"
+    tema: str | None = None
 
 
 class AperturaStanza(BaseModel):
@@ -86,6 +87,7 @@ class AperturaDemo(BaseModel):
     da_capo: bool = False
     master: str | None = None
     difficolta: str | None = None
+    tema: str | None = None
 
 
 def master_di(stanza: Stanza):
@@ -106,6 +108,12 @@ def scegli_master(stanza: Stanza, scelta: str | None) -> None:
 def scegli_difficolta(stanza: Stanza, scelta: str | None) -> None:
     if scelta in DIFFICOLTA:
         stanza.difficolta = scelta
+
+
+def scegli_tema(stanza: Stanza, tema: str | None) -> None:
+    """Una partita nuova parte con il tema in uso sulla pagina iniziale."""
+    if tema in TEMI:
+        stanza.tema = tema
 
 
 def stanza_aperta(id_campagna: str) -> Stanza | None:
@@ -147,6 +155,7 @@ async def apri_demo(richiesta: AperturaDemo):
         stanza = locanda.apri(campagne.ID_DEMO)
         scegli_master(stanza, richiesta.master)
         scegli_difficolta(stanza, richiesta.difficolta)
+        scegli_tema(stanza, richiesta.tema)
         stanza.salva()
         return {"codice": stanza.codice}
     if richiesta.da_capo:
@@ -157,9 +166,11 @@ async def apri_demo(richiesta: AperturaDemo):
             campagne.prepara_demo()
             scelta = richiesta.master or stanza.master
             difficolta = richiesta.difficolta or stanza.difficolta
+            tema = richiesta.tema or stanza.tema
             stanza.ricarica()
             scegli_master(stanza, scelta)
             scegli_difficolta(stanza, difficolta)
+            scegli_tema(stanza, tema)
             stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"codice": stanza.codice}
@@ -176,6 +187,7 @@ def nuova_campagna(richiesta: NuovaCampagna):
     stanza = locanda.apri(id_campagna)
     scegli_master(stanza, richiesta.master)
     scegli_difficolta(stanza, richiesta.difficolta)
+    scegli_tema(stanza, richiesta.tema)
     stanza.salva()
     return {"codice": stanza.codice}
 
@@ -220,6 +232,7 @@ def leggi_stanza(codice: str, richiesta: Request):
         "master_disponibile": master is not None,
         "difficolta": stanza.difficolta,
         "scelte_difficolta": DIFFICOLTA,
+        "tema": stanza.tema,
     }
 
 
@@ -299,7 +312,7 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await avvia_sessione(stanza)
     elif tipo == "tira_al_posto":
         # Il telefono di chi doveva tirare e' spento: la TV tira al suo posto.
-        await risolvi_tiro(stanza)
+        await risolvi_tiro(stanza, tutti=True)
     elif tipo == "chiudi_sessione":
         avvia_in_sottofondo(chiudi_sessione(stanza))
 
@@ -362,9 +375,13 @@ async def avvia_sessione(stanza: Stanza) -> None:
         avvia_in_sottofondo(turno_master(stanza))
 
 
-async def risolvi_tiro(stanza: Stanza) -> None:
-    voce = stanza.chiudi_tiro()
+async def risolvi_tiro(stanza: Stanza, tutti: bool = False) -> None:
+    if stanza.tiro_atteso is None:
+        return
+    voce = stanza.chiudi_tiro(tutti)
     if voce is None:
+        # Un dado tirato, ma ne mancano altri: telefono e TV mostrano i progressi.
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         return
     stanza.salva()
     await stanza.trasmetti({"tipo": "voce", "voce": voce})
@@ -437,9 +454,15 @@ async def turno_master(stanza: Stanza) -> None:
         await imposta_al_lavoro(stanza, False)
         if voce is not None:
             stanza.annota(voce)
+        # Avventura finita: lo diciamo solo adesso, dopo l'ultimo testo del master.
+        fine = stanza.fine_in_arrivo
+        if fine:
+            stanza.conclusa, stanza.fine_in_arrivo = True, False
         stanza.salva()
         if voce is not None:
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
+        if fine:
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
 async def chiudi_sessione(stanza: Stanza) -> None:
@@ -474,7 +497,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
         # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
-        stanza.partecipanti, stanza.iniziata = [], False
+        stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, False
         if testo:
             stanza.annota({"tipo": "master", "autore": "Master", "testo": testo})
         fine = ("L'avventura e' conclusa. Grazie per aver giocato!" if stanza.conclusa
