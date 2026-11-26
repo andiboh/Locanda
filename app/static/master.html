@@ -100,6 +100,17 @@
 
     <!-- I nemici sulla TV: immagine, nome e barra dei punti ferita -->
     <section id="vista-nemici" class="vista-master" hidden>
+      <div class="pannello">
+        <h2 class="sottotitolo">Mappa</h2>
+        <div id="mappa-master" class="mappa-master"></div>
+        <p id="legenda-master" class="tenue piccolo">Nessuna mappa sulla TV. Compare da sola quando metti in campo dei nemici.</p>
+        <div class="pulsanti-mappa">
+          <button type="button" id="mappa-nuova" class="secondario piccolo">Mappa generata</button>
+          <select id="mappa-scelta" aria-label="Le vostre mappe" hidden></select>
+          <button type="button" id="mappa-usa" class="secondario piccolo" hidden>Usa questa</button>
+          <button type="button" id="mappa-togli" class="secondario piccolo">Togli la mappa</button>
+        </div>
+      </div>
       <div id="blocco-pronti" class="pannello" hidden>
         <h2 class="sottotitolo">Pronti dalla storia</h2>
         <div id="nemici-pronti" class="nemici-pronti"></div>
@@ -129,6 +140,7 @@
 
   <script src="/static/comune.js"></script>
   <script src="/static/sfondi.js"></script>
+  <script src="/static/mappa.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const chiave = new URLSearchParams(window.location.search).get("m") || "";
@@ -172,6 +184,16 @@
     }
     const strumento = (nome, dati) => invia({ tipo: "strumento", nome, dati });
 
+    // La mappa: il master sposta qualsiasi pedina, dovunque sia libero.
+    const mappaMaster = Mappa.crea($("mappa-master"), {
+      master: true,
+      sposta: (chi, x, y) => strumento("muovi_pedina", { chi, x, y }),
+    });
+    $("mappa-nuova").addEventListener("click", () => strumento("mappa", { azione: "generata" }));
+    $("mappa-togli").addEventListener("click", () => strumento("mappa", { azione: "togli" }));
+    $("mappa-usa").addEventListener("click", () =>
+      strumento("mappa", { azione: "immagine", indice: Number($("mappa-scelta").value) }));
+
     // Le tre sezioni: una sola visibile, per non scorrere all'infinito.
     document.querySelectorAll("[data-vista]").forEach((b) => b.addEventListener("click", () => {
       document.querySelectorAll("[data-vista]").forEach((x) => x.setAttribute("aria-pressed", x === b));
@@ -194,6 +216,14 @@
         disegnaMarkdown($("riassunti"), dati.riassunti);
       }
       siPuoPreparare = dati.si_puo_preparare;
+      // Le mappe caricate dal gruppo: si possono scegliere per il combattimento.
+      const proprie = dati.mappe || [];
+      $("mappa-scelta").hidden = $("mappa-usa").hidden = proprie.length === 0;
+      $("mappa-scelta").replaceChildren(...proprie.map((nome, i) => {
+        const o = nuovo("option", "", `La vostra mappa ${i + 1}`);
+        o.value = i;
+        return o;
+      }));
       disegnaPreparazione(dati.preparazione);
       $("tiro-facce").replaceChildren(...dati.facce.map((f) => {
         const o = nuovo("option", "", `d${f}`);
@@ -553,6 +583,10 @@
           if (sessioneIniziale === null) sessioneIniziale = messaggio.stato.sessione;
           if (messaggio.stato.sessione > sessioneIniziale) return fineSerata();
           disegna(messaggio.stato);
+          mappaMaster.aggiorna(messaggio.stato);
+          $("legenda-master").textContent = messaggio.stato.mappa
+            ? "Tocca una pedina, poi il quadretto dove portarla. I giocatori muovono la loro dal telefono."
+            : "Nessuna mappa sulla TV. Compare da sola quando metti in campo dei nemici.";
         } else if (messaggio.tipo === "voce" && stato) {
           stato.diario.push(messaggio.voce);
           disegnaDiario(stato.diario);

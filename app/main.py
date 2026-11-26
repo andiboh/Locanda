@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, campagne, creazione, dadi, preparazione, rete, su_misura, voce
+from app import accesso, campagne, creazione, dadi, mappa, preparazione, rete, su_misura, voce
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -173,6 +173,8 @@ class NuovaCampagna(BaseModel):
     # Per l'ambientazione "in_corso": cosa e' successo finora e le schede (PDF o foto).
     finora: str = ""
     schede: list["FileCaricato"] = []
+    # Le mappe del gruppo per i combattimenti (immagini). Vuoto: le genera il programma.
+    mappe: list["FileCaricato"] = []
 
 
 class NuovoPersonaggio(BaseModel):
@@ -305,8 +307,19 @@ async def nuova_campagna(richiesta: NuovaCampagna):
     stanza.costi = {k: stanza.costi.get(k, 0) + costi.get(k, 0) for k in stanza.costi}
     scegli_master(stanza, richiesta.master)
     scegli_difficolta(stanza, richiesta.difficolta)
+    # Chi ha caricato le sue mappe le usa nei combattimenti, in ordine.
+    stanza.mappe_proprie = bool(campagne.mappe_caricate(id_campagna))
     stanza.salva()
     return {"codice": stanza.codice}
+
+
+@app.get("/api/stanze/{codice}/mappe/{nome}")
+def immagine_mappa(codice: str, nome: str):
+    """Un'immagine di mappa caricata dal gruppo. Solo i nomi che conosciamo: niente percorsi."""
+    stanza = locanda.trova(codice)
+    if stanza is None or nome not in campagne.mappe_caricate(stanza.campagna):
+        raise HTTPException(status_code=404, detail="Mappa non trovata")
+    return FileResponse(campagne.cartella(stanza.campagna) / "mappe" / nome)
 
 
 async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) -> str:
@@ -353,6 +366,28 @@ async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) 
                                  schede=schede, riassunti=scritta.get("riassunti", ""))
 
 
+MAX_MAPPE, MAX_MAPPE_BYTE = 10, 20 * 1024 * 1024
+ESTENSIONI_MAPPA = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
+def mappe_caricate(richiesta: NuovaCampagna) -> list:
+    """Le mappe caricate, in ordine: mappe/mappa-01.png, mappe/mappa-02.jpg..."""
+    if len(richiesta.mappe) > MAX_MAPPE:
+        raise ValueError("Al massimo dieci mappe")
+    fonti = []
+    for i, m in enumerate(richiesta.mappe, start=1):
+        if m.tipo not in ESTENSIONI_MAPPA:
+            raise ValueError("Le mappe devono essere immagini PNG, JPEG o WebP")
+        try:
+            dati = base64.b64decode(m.dati, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("Una mappa non si legge: provate a caricarla di nuovo")
+        fonti.append((f"mappe/mappa-{i:02d}.{ESTENSIONI_MAPPA[m.tipo]}", dati))
+    if sum(len(d) for _, d in fonti) > MAX_MAPPE_BYTE:
+        raise ValueError("Le mappe sono troppo grandi: al massimo venti megabyte in tutto")
+    return fonti
+
+
 def file_originali(richiesta: NuovaCampagna) -> list:
     """I file caricati, da tenere nella cartella della campagna cosi' come sono."""
     def decodifica(dati: str) -> bytes:
@@ -361,7 +396,7 @@ def file_originali(richiesta: NuovaCampagna) -> list:
         except (binascii.Error, ValueError):
             raise ValueError("Un file non si legge: provate a caricarlo di nuovo")
 
-    fonti = []
+    fonti = mappe_caricate(richiesta)
     if richiesta.ambientazione == "su_misura":
         return fonti
     if richiesta.pdf:
@@ -585,6 +620,8 @@ def materiale_master(codice: str, m: str | None = None):
         # La storia a scene e brani, se c'e' gia'; altrimenti si puo' far preparare.
         "preparazione": preparazione.leggi(stanza.campagna),
         "si_puo_preparare": master is not None,
+        # Le mappe caricate dal gruppo, da scegliere per un combattimento.
+        "mappe": campagne.mappe_caricate(stanza.campagna),
     }
 
 
@@ -719,6 +756,19 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
     if tipo == "dado" and master_di(stanza) is not None:
         # Con Claude, i dadi si tirano solo quando li chiede il master.
         return
+    if tipo == "muovi":
+        # Il giocatore sposta la sua pedina: il server ricontrolla la velocita' e gli ostacoli.
+        if stanza.mappa is None:
+            return
+        try:
+            stanza.allinea_mappa()
+            mappa.muovi(stanza.mappa, f"pg:{personaggio}", int(messaggio.get("x")), int(messaggio.get("y")),
+                        mappa.velocita(stanza.personaggi[personaggio]))
+        except (TypeError, ValueError):
+            return
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        return
     # Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui.
     voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
     if voce is None:
@@ -736,7 +786,7 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
 # Gli strumenti di Claude che il master umano usa cosi' come sono: tirare per i
 # nemici, cambiare i punti ferita, mettere e togliere nemici, cambiare scena.
 STRUMENTI_DEL_MASTER = {"tira_dado", "modifica_pf", "aggiungi_nemici", "ferisci_nemico",
-                        "togli_nemici", "cambia_scena"}
+                        "togli_nemici", "cambia_scena", "muovi_nemico", "muovi_pedina", "mappa"}
 
 
 async def messaggio_dal_master(stanza: Stanza, ws: WebSocket, messaggio: dict) -> None:

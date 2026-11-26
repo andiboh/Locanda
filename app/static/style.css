@@ -593,3 +593,30 @@ body:has(.sfondo-scena) { background: transparent; }
 .riga-sfondo { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5em; margin: 0.5em 0; }
 .porta-scena { width: 100%; margin: 0.4em 0 0.6em; }
 .angolo-home { position: fixed; right: 16px; bottom: 16px; }
+
+/* La mappa a quadretti */
+.svg-mappa { width: 100%; height: auto; display: block; border-radius: 6px; touch-action: manipulation; }
+.linea-griglia { stroke: rgba(0, 0, 0, 0.28); stroke-width: 0.25; }
+.raggiungibile { fill: rgba(255, 244, 200, 0.38); stroke: rgba(255, 244, 200, 0.7); stroke-width: 0.3; cursor: pointer; }
+.gittata { fill: none; stroke: #ffd27a; stroke-width: 0.6; stroke-dasharray: 2 1.5; pointer-events: none; }
+.gittata.mischia { stroke: #ff8a6a; }
+.pedina circle { stroke: #111; stroke-width: 0.6; }
+.pedina.pg circle { fill: var(--accento); }
+.pedina.nemico circle { fill: #b8393a; }
+.pedina.sconfitto { opacity: 0.4; }
+.pedina.mia circle { stroke: #fff; stroke-width: 1; }
+.pedina.scelta circle { stroke: #fff; stroke-width: 1.4; }
+.pedina.a-tiro circle { stroke: #ffd27a; stroke-width: 1.2; }
+.pedina text { font: bold 3.6px var(--carattere, sans-serif); fill: #fff; pointer-events: none; }
+.pedina.pg text { fill: var(--su-accento); }
+.pedina { cursor: pointer; }
+.mappa-telefono { overflow-x: auto; }
+.mappa-telefono .svg-mappa { min-width: 560px; }
+.pulsanti-mappa { display: flex; flex-wrap: wrap; gap: 0.4em; margin-top: 0.5em; }
+.tv.con-mappa { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 2vw; }
+.tv.con-mappa > header, .tv.con-mappa > .sotto-diario { grid-column: 1 / -1; }
+.tv.con-mappa > .mappa-tv { grid-column: 1; grid-row: 2; align-self: center; min-height: 0; }
+.tv.con-mappa > .diario { grid-column: 2; grid-row: 2; font-size: 0.8em; }
+.mappa-tv .svg-mappa { max-height: 100%; box-shadow: 0 0 2vw rgba(0, 0, 0, 0.5); }
+.pedina text.nome-pedina { font-size: 2.6px; font-weight: normal; fill: #fff; paint-order: stroke; stroke: #000; stroke-width: 0.5px; }
+.sezione-mappa { max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }
