@@ -541,3 +541,28 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .dado-fisico { display: grid; gap: 0.3em; font-size: 0.9em; margin: 0.5em 0; }
 .dado-fisico[hidden] { display: none; }
 .dado-fisico input { font-size: 1.6em; text-align: center; }
+
+/* Schermo del master: la storia a brani */
+.colonne-master, .colonna-comandi { display: grid; gap: 0.8em; align-content: start; }
+.scena-master summary, #testo-completo summary, #blocco-riassunti summary { color: var(--accento); cursor: pointer; }
+.scena-master { display: grid; gap: 0.6em; }
+.brano { border-left: 3px solid var(--accento); padding: 0.2em 0 0.2em 0.8em; display: grid; gap: 0.4em; justify-items: start; }
+.brano p { margin: 0; }
+.brano.mandato { border-left-color: var(--bordo); opacity: 0.7; }
+.note-master { font-size: 0.85em; background: var(--sfondo); border-radius: var(--raggio); padding: 0.6em 0.8em; margin: 0.2em 0; }
+.nemici-scena { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.nemici-pronti { display: grid; gap: 0.8em; }
+.nemico-pronto { display: grid; grid-template-columns: 1fr 4.5em; gap: 0.3em 0.5em; align-items: center; }
+.nemico-pronto p { grid-column: 1 / -1; margin: 0; }
+.nemico-pronto button { justify-content: center; }
+
+/* Su tablet e portatile: storia a sinistra, comandi a destra */
+@media (min-width: 900px) {
+  main.schermo-master { max-width: 1400px; }
+  .colonne-master { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  /* La storia resta sempre visibile e scorre per conto suo. */
+  #vista-storia[hidden] { display: grid !important; }
+  #vista-storia { position: sticky; top: 0.5em; max-height: calc(100vh - 1em); overflow-y: auto; padding-right: 0.3em; }
+  .schede-master { grid-template-columns: repeat(2, 1fr); }
+  .schede-master [data-vista="storia"] { display: none; }
+}
