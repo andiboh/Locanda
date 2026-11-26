@@ -8,6 +8,7 @@ server si spegne la partita riprende da dove era rimasta.
 
 import asyncio
 import random
+import secrets
 from dataclasses import dataclass, field
 
 from app import campagne, dadi, voce as voce_google
@@ -114,6 +115,9 @@ class Stanza:
     master_al_lavoro: bool = False
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
     costi: dict = field(default_factory=costi_vuoti)
+    # La chiave dello schermo del master umano: sta nel suo codice QR, e senza
+    # non si vedono i segreti della storia. Nuova a ogni apertura, non si salva.
+    chiave_master: str = field(default_factory=lambda: secrets.token_urlsafe(9))
 
     @classmethod
     def da_campagna(cls, codice: str, id_campagna: str) -> "Stanza":

@@ -22,6 +22,7 @@ La voce a consumo compare tra le scelte se c'e' GOOGLE_TTS_API_KEY.
 import asyncio
 import base64
 import binascii
+import hmac
 import io
 import logging
 from pathlib import Path
@@ -40,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, campagne, creazione, dadi, rete, su_misura, voce
-from app.master import DIFFICOLTA, MODALITA, MODELLI, apertura, crea_master
+from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
@@ -139,6 +140,11 @@ def pagina_tv(codice: str):
 @app.get("/telefono/{codice}")
 def pagina_telefono(codice: str):
     return FileResponse(CARTELLA_STATIC / "telefono.html")
+
+
+@app.get("/master/{codice}")
+def pagina_master(codice: str):
+    return FileResponse(CARTELLA_STATIC / "master.html")
 
 
 # API -----------------------------------------------------------------------
@@ -342,11 +348,12 @@ def trova_o_404(codice: str) -> Stanza:
     return stanza
 
 
-def indirizzo_telefono(richiesta: Request, stanza: Stanza, con_chiave: bool = False) -> str:
-    percorso = f"/telefono/{stanza.codice}"
+def indirizzo_telefono(richiesta: Request, stanza: Stanza, con_chiave: bool = False,
+                       master: bool = False) -> str:
+    percorso = f"/master/{stanza.codice}?m={stanza.chiave_master}" if master else f"/telefono/{stanza.codice}"
     if con_chiave and accesso.attivo():
         # Nel QR mettiamo anche il gettone: il telefono entra senza scrivere la parola d'ordine.
-        percorso += f"?chiave={accesso.gettone()}"
+        percorso += ("&" if master else "?") + f"chiave={accesso.gettone()}"
     return rete.indirizzo_per_telefono(
         richiesta.url.hostname, richiesta.url.port, percorso, richiesta.url.scheme)
 
@@ -489,19 +496,60 @@ def qr_stanza(codice: str, richiesta: Request):
     Lo generiamo noi con la libreria segno, senza servizi esterni: la Locanda
     funziona anche senza internet, basta il Wi-Fi di casa.
     """
-    qr = segno.make(indirizzo_telefono(richiesta, trova_o_404(codice), con_chiave=True), error="m")
+    return immagine_qr(indirizzo_telefono(richiesta, trova_o_404(codice), con_chiave=True))
+
+
+@app.get("/api/stanze/{codice}/qr-master")
+def qr_master(codice: str, richiesta: Request):
+    """Il QR per chi fa il master umano: porta al suo schermo, con la chiave.
+
+    Si mostra sulla TV prima di cominciare. Come il QR dei giocatori, vale la
+    regola di casa: chi vede la TV e' al tavolo.
+    """
+    stanza = trova_o_404(codice)
+    if stanza.master != "umano":
+        raise HTTPException(404, "Stasera il master e' Claude.")
+    return immagine_qr(indirizzo_telefono(richiesta, stanza, con_chiave=True, master=True))
+
+
+def immagine_qr(indirizzo: str) -> Response:
+    qr = segno.make(indirizzo, error="m")
     immagine = io.BytesIO()
     qr.save(immagine, kind="svg", scale=10, border=2, dark="#000", light="#fff", omitsize=True, xmldecl=False)
     return Response(immagine.getvalue(), media_type="image/svg+xml")
 
 
+def chiave_master_giusta(stanza: Stanza, chiave: str | None) -> bool:
+    return chiave is not None and hmac.compare_digest(chiave, stanza.chiave_master)
+
+
+@app.get("/api/stanze/{codice}/materiale")
+def materiale_master(codice: str, m: str | None = None):
+    """Quello che il master umano legge prima e durante la serata: la storia
+    con i suoi segreti, i riassunti delle serate passate e le schede."""
+    stanza = trova_o_404(codice)
+    if not chiave_master_giusta(stanza, m):
+        raise HTTPException(403, "Serve il codice QR del master, quello sulla TV.")
+    return {
+        "campagna": stanza.nome_campagna,
+        "storia": campagne.leggi_testo(stanza.campagna, "campagna.md"),
+        "riassunti": campagne.leggi_testo(stanza.campagna, "riassunti.md"),
+        "tipi_nemico": sorted(TIPI_NEMICO),
+        "facce": sorted(dadi.FACCE_VALIDE),
+    }
+
+
 # Tempo reale ---------------------------------------------------------------
 
 @app.websocket("/ws/{codice}")
-async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = None):
+async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = None, m: str | None = None):
     stanza = locanda.trova(codice)
     if stanza is None:
         await ws.close(code=4404)
+        return
+    # Lo schermo del master si collega con la sua chiave; una chiave sbagliata non entra.
+    if m is not None and not chiave_master_giusta(stanza, m):
+        await ws.close(code=4403)
         return
     if personaggio is not None and personaggio not in stanza.personaggi:
         await ws.close(code=4400)
@@ -520,7 +568,9 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
     try:
         while True:
             messaggio = await ws.receive_json()
-            if personaggio is None:
+            if m is not None:
+                await messaggio_dal_master(stanza, ws, messaggio)
+            elif personaggio is None:
                 await messaggio_dalla_tv(stanza, messaggio)
             else:
                 await messaggio_dal_telefono(stanza, personaggio, messaggio)
@@ -573,10 +623,12 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
     if tipo == "pronto":
         await giocatore_pronto(stanza, personaggio)
         return
+    if tipo == "dado" and stanza.tiro_atteso and stanza.tiro_atteso["personaggio"] == personaggio:
+        # Il master (Claude o umano) ha chiesto un tiro proprio a lui.
+        await risolvi_tiro(stanza)
+        return
     if tipo == "dado" and master_di(stanza) is not None:
-        # Con Claude, il dado conta solo se il master ha chiesto un tiro proprio a lui.
-        if stanza.tiro_atteso and stanza.tiro_atteso["personaggio"] == personaggio:
-            await risolvi_tiro(stanza)
+        # Con Claude, i dadi si tirano solo quando li chiede il master.
         return
     # Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui.
     voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
@@ -588,6 +640,66 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
     stanza.salva()
     if voce["tipo"] == "azione" and master_di(stanza) is not None and stanza.iniziata:
         avvia_in_sottofondo(turno_master(stanza))
+
+
+# Lo schermo del master umano ----------------------------------------------
+
+# Gli strumenti di Claude che il master umano usa cosi' come sono: tirare per i
+# nemici, cambiare i punti ferita, mettere e togliere nemici, cambiare scena.
+STRUMENTI_DEL_MASTER = {"tira_dado", "modifica_pf", "aggiungi_nemici", "ferisci_nemico",
+                        "togli_nemici", "cambia_scena"}
+
+
+async def messaggio_dal_master(stanza: Stanza, ws: WebSocket, messaggio: dict) -> None:
+    """Il master umano tira i fili dal suo telefono.
+
+    Usa gli stessi strumenti di Claude (esegui_strumento): la TV e i telefoni
+    non sanno, e non devono sapere, chi c'e' dietro. Solo due cose sono diverse:
+    il racconto, che Claude scrive come risposta e qui arriva come messaggio, e
+    il tiro chiesto, che qui non ferma nessun turno.
+    """
+    if stanza.master != "umano":
+        await ws.send_json({"tipo": "errore", "testo": "Stasera il master e' Claude: lo schermo del master e' spento."})
+        return
+    tipo = messaggio.get("tipo")
+    try:
+        if tipo == "racconta":
+            testo = str(messaggio.get("testo", "")).strip()[:4000]
+            if testo:
+                voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                stanza.annota(voce)
+                await stanza.trasmetti({"tipo": "voce", "voce": voce})
+        elif tipo == "chiedi_tiro":
+            chiave = messaggio["personaggio"]
+            facce, numero = int(messaggio.get("facce", 20)), int(messaggio.get("numero", 1))
+            dadi.tira(facce, numero=numero)  # solo per controllare che il tiro sia valido
+            richiesta = {
+                "personaggio": chiave, "nome": stanza.personaggi[chiave]["nome"],
+                "facce": facce, "numero": numero, "modificatore": int(messaggio.get("modificatore", 0)),
+                "motivo": str(messaggio.get("motivo", "")).strip()[:80] or "Tiro",
+                "cd": int(messaggio.get("cd") or 0) or None,
+            }
+            attesa = stanza.apri_tiro(richiesta)
+            # Nessun turno aspetta questo tiro: se viene annullato, l'errore si ignora.
+            attesa.add_done_callback(lambda f: f.cancelled() or f.exception())
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        elif tipo == "annulla_tiro":
+            stanza.annulla_tiro()
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        elif tipo == "tiro_nascosto":
+            # Un tiro che vede solo il master: va solo al suo schermo.
+            risultato = dadi.tira(int(messaggio.get("facce", 20)), int(messaggio.get("modificatore", 0)),
+                                  int(messaggio.get("numero", 1)))
+            await ws.send_json({"tipo": "tiro_nascosto", "motivo": str(messaggio.get("motivo", ""))[:80],
+                                "risultato": risultato})
+        elif tipo == "strumento" and messaggio.get("nome") in STRUMENTI_DEL_MASTER:
+            await esegui_strumento(stanza, messaggio["nome"], messaggio.get("dati") or {}, stanza.trasmetti)
+        else:
+            return
+    except (KeyError, TypeError, ValueError) as errore:
+        await ws.send_json({"tipo": "errore", "testo": f"Non sono riuscito: {errore}"})
+        return
+    stanza.salva()
 
 
 # Inizio della sessione e tiri dei giocatori -------------------------------
@@ -618,8 +730,8 @@ async def avvia_sessione(stanza: Stanza) -> None:
         stanza.novita.insert(0, apertura(stanza))
     else:
         stanza.annota({"tipo": "sistema", "autore": "Locanda",
-                       "testo": "Si comincia! Stasera il master e' uno di voi: raccontate a voce, "
-                                "e i dadi si tirano dal telefono."})
+                       "testo": "Si comincia! Stasera il master e' uno di voi: racconta a voce o "
+                                "dal suo telefono, e i dadi si tirano dal telefono."})
     stanza.salva()
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     if claude:

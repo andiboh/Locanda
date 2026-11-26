@@ -1,0 +1,105 @@
+"""Lo schermo del master umano: entra solo con la chiave e tira i fili della serata."""
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+import app.main as server
+from tests.aiuti import partita_iniziata
+
+
+@pytest.fixture
+def client():
+    with TestClient(server.app) as c:
+        yield c
+
+
+def stanza_umana(client):
+    codice = client.post("/api/campagne", json={"nome": "Serata", "master": "umano"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    stanza = server.locanda.trova(codice)
+    return codice, stanza
+
+
+def ricevi_fino_a(ws, condizione, massimo=20):
+    for _ in range(massimo):
+        messaggio = ws.receive_json()
+        if condizione(messaggio):
+            return messaggio
+    raise AssertionError("Messaggio atteso non arrivato")
+
+
+def test_senza_chiave_niente_segreti(client):
+    codice, stanza = stanza_umana(client)
+    assert client.get(f"/api/stanze/{codice}/materiale").status_code == 403
+    assert client.get(f"/api/stanze/{codice}/materiale?m=sbagliata").status_code == 403
+    dati = client.get(f"/api/stanze/{codice}/materiale?m={stanza.chiave_master}").json()
+    assert "Ambientazione" in dati["storia"]
+    # La chiave non viaggia mai nello stato che ricevono TV e telefoni.
+    assert stanza.chiave_master not in str(stanza.stato())
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/ws/{codice}?m=sbagliata") as ws:
+            ws.receive_json()
+
+
+def test_qr_del_master_solo_con_master_umano(client):
+    codice, stanza = stanza_umana(client)
+    assert client.get(f"/api/stanze/{codice}/qr-master").headers["content-type"] == "image/svg+xml"
+    stanza.master = "pieno"
+    assert client.get(f"/api/stanze/{codice}/qr-master").status_code == 404
+
+
+def test_il_master_racconta_e_chiede_un_tiro(client):
+    codice, stanza = stanza_umana(client)
+    with client.websocket_connect(f"/ws/{codice}?m={stanza.chiave_master}") as master, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        master.receive_json()
+        telefono.receive_json()
+        master.send_json({"tipo": "racconta", "testo": "La porta cigola."})
+        voce = ricevi_fino_a(telefono, lambda m: m["tipo"] == "voce")["voce"]
+        assert voce == {"tipo": "master", "autore": "Master", "testo": "La porta cigola."}
+        master.send_json({"tipo": "chiedi_tiro", "personaggio": "brina", "facce": 20, "numero": 1,
+                          "modificatore": 3, "cd": 12, "motivo": "Prova di Atletica"})
+        stato = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])["stato"]
+        assert stato["tiro_atteso"]["cd"] == 12
+        # Il giocatore tira dal telefono: il tiro si chiude e tutti vedono l'esito.
+        telefono.send_json({"tipo": "dado", "facce": 20})
+        dado = ricevi_fino_a(master, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")["voce"]
+        assert dado["motivo"] == "Prova di Atletica" and dado["risultato"]["modificatore"] == 3
+        assert stanza.tiro_atteso is None
+
+
+def test_il_master_usa_gli_strumenti_di_claude(client):
+    codice, stanza = stanza_umana(client)
+    with client.websocket_connect(f"/ws/{codice}?m={stanza.chiave_master}") as master:
+        master.receive_json()
+        master.send_json({"tipo": "strumento", "nome": "aggiungi_nemici",
+                          "dati": {"nemici": [{"nome": "Coboldo", "tipo": "umanoide", "pf": 5}] * 2}})
+        stato = ricevi_fino_a(master, lambda m: m["tipo"] == "stato")["stato"]
+        assert [n["nome"] for n in stato["nemici"]] == ["Coboldo", "Coboldo 2"]
+        master.send_json({"tipo": "strumento", "nome": "ferisci_nemico", "dati": {"nome": "Coboldo", "variazione": -5}})
+        stato = ricevi_fino_a(master, lambda m: m["tipo"] == "stato")["stato"]
+        assert stato["nemici"][0]["pf"] == 0
+        master.send_json({"tipo": "strumento", "nome": "modifica_pf", "dati": {"personaggio": "brina", "variazione": -2}})
+        stato = ricevi_fino_a(master, lambda m: m["tipo"] == "stato")["stato"]
+        assert stato["personaggi"]["brina"]["pf"] == stato["personaggi"]["brina"]["pf_max"] - 2
+        # Un nemico che non c'e', o uno strumento che il master umano non ha: un errore, non un crollo.
+        master.send_json({"tipo": "strumento", "nome": "ferisci_nemico", "dati": {"nome": "Drago", "variazione": -5}})
+        assert ricevi_fino_a(master, lambda m: m["tipo"] == "errore")["testo"].startswith("Non sono riuscito")
+        master.send_json({"tipo": "strumento", "nome": "concludi_avventura", "dati": {}})
+        master.send_json({"tipo": "tiro_nascosto", "facce": 20, "modificatore": 2})
+        nascosto = ricevi_fino_a(master, lambda m: m["tipo"] == "tiro_nascosto")
+        assert nascosto["risultato"]["modificatore"] == 2
+    # Il tiro nascosto non finisce nel diario.
+    assert not any(v["tipo"] == "dado" for v in stanza.diario)
+    assert stanza.fine_in_arrivo is None
+
+
+def test_con_claude_lo_schermo_del_master_e_spento(client):
+    codice, stanza = stanza_umana(client)
+    stanza.master = "pieno"
+    with client.websocket_connect(f"/ws/{codice}?m={stanza.chiave_master}") as master:
+        master.receive_json()
+        master.send_json({"tipo": "racconta", "testo": "Ciao"})
+        assert master.receive_json()["tipo"] == "errore"
+    assert not any(v["tipo"] == "master" for v in stanza.diario)

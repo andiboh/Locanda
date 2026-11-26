@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda, il master</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <span id="connessione" class="stato-connessione"></span>
+  <main class="telefono schermo-master">
+    <header>
+      <h1>Schermo del master</h1>
+      <p class="tenue piccolo"><span id="campagna"></span> · <span id="scena"></span></p>
+    </header>
+
+    <p id="avviso" class="pannello" hidden></p>
+
+    <nav class="schede-master" aria-label="Sezioni">
+      <button type="button" class="secondario piccolo" data-vista="tavolo" aria-pressed="true">Tavolo</button>
+      <button type="button" class="secondario piccolo" data-vista="nemici" aria-pressed="false">Nemici</button>
+      <button type="button" class="secondario piccolo" data-vista="storia" aria-pressed="false">Storia</button>
+    </nav>
+    <p id="errore" class="errore" role="alert"></p>
+
+    <!-- Il tavolo: raccontare, chiedere tiri, punti ferita dei personaggi -->
+    <section id="vista-tavolo" class="vista-master">
+      <div class="pannello">
+        <h2 class="sottotitolo">Racconta</h2>
+        <textarea id="racconto" maxlength="4000" placeholder="Quello che scrivi compare sulla TV, e la voce lo legge"></textarea>
+        <button type="button" id="invia-racconto">Mostra sulla TV</button>
+      </div>
+
+      <div id="tiro-in-attesa" class="pannello in-attesa" hidden>
+        <p id="tiro-in-attesa-testo"></p>
+        <button type="button" id="annulla-tiro" class="secondario piccolo">Annulla il tiro</button>
+      </div>
+
+      <div class="pannello">
+        <h2 class="sottotitolo">Chiedi un tiro</h2>
+        <label>Chi tira <select id="tiro-chi"></select></label>
+        <label>Per cosa <select id="tiro-cosa"></select></label>
+        <div class="riga-tiro">
+          <label>Dadi <input id="tiro-numero" type="number" min="1" max="10" value="1"></label>
+          <label>Facce <select id="tiro-facce"></select></label>
+          <label>Bonus <input id="tiro-bonus" type="number" min="-10" max="20" value="0"></label>
+          <label>Soglia <input id="tiro-cd" type="number" min="0" max="40" placeholder="nessuna"></label>
+        </div>
+        <label>Motivo, come lo leggono tutti <input id="tiro-motivo" maxlength="80" placeholder="Per esempio: prova di Atletica"></label>
+        <button type="button" id="chiedi-tiro">Chiedi il tiro</button>
+        <p class="tenue piccolo">Sul telefono del giocatore compare il dado. La soglia è la classe difficoltà, o la classe armatura del nemico; lasciala vuota per i danni.</p>
+      </div>
+
+      <div class="pannello">
+        <h2 class="sottotitolo">Personaggi</h2>
+        <div id="personaggi" class="elenco-pf"></div>
+      </div>
+
+      <div class="pannello">
+        <h2 class="sottotitolo">Al tavolo</h2>
+        <div id="diario" class="racconto"></div>
+      </div>
+
+      <div class="pannello">
+        <h2 class="sottotitolo">Tiro nascosto</h2>
+        <p class="tenue piccolo">Lo vedi solo tu: per i nemici, o per le prove segrete.</p>
+        <label>Bonus <input id="nascosto-bonus" type="number" min="-10" max="20" value="0"></label>
+        <div id="nascosto-dadi" class="dadi-nascosti"></div>
+        <p id="nascosto-esito" class="esito-nascosto"></p>
+      </div>
+
+      <div class="pannello">
+        <h2 class="sottotitolo">Scena</h2>
+        <input id="nuova-scena" maxlength="80" placeholder="Il titolo in alto sulla TV">
+        <button type="button" id="cambia-scena" class="secondario">Cambia scena</button>
+      </div>
+    </section>
+
+    <!-- I nemici sulla TV: immagine, nome e barra dei punti ferita -->
+    <section id="vista-nemici" class="vista-master" hidden>
+      <div class="pannello">
+        <h2 class="sottotitolo">In scena</h2>
+        <p id="nessun-nemico" class="tenue">Nessun nemico sulla TV.</p>
+        <div id="nemici" class="elenco-pf"></div>
+        <button type="button" id="togli-nemici" class="secondario" hidden>Togli tutti: il combattimento è finito</button>
+      </div>
+      <div class="pannello">
+        <h2 class="sottotitolo">Aggiungi</h2>
+        <label>Nome <input id="nemico-nome" maxlength="40" placeholder="Per esempio: Coboldo"></label>
+        <div class="riga-tiro">
+          <label>Tipo <select id="nemico-tipo"></select></label>
+          <label>Punti ferita <input id="nemico-pf" type="number" min="1" max="500" value="7"></label>
+          <label>Quanti <input id="nemico-quanti" type="number" min="1" max="10" value="1"></label>
+        </div>
+        <button type="button" id="aggiungi-nemici">Mettili sulla TV</button>
+        <p class="tenue piccolo">Sulla TV si vede solo la barra, senza numeri: i numeri li sai tu.</p>
+      </div>
+    </section>
+
+    <!-- La storia con i suoi segreti: solo per gli occhi del master -->
+    <section id="vista-storia" class="vista-master" hidden>
+      <div id="storia" class="pannello testo-storia"></div>
+      <div id="riassunti" class="pannello testo-storia" hidden></div>
+    </section>
+  </main>
+
+  <script src="/static/comune.js"></script>
+  <script>
+    const codice = codiceDallIndirizzo();
+    const chiave = new URLSearchParams(window.location.search).get("m") || "";
+    const NOMI_CAR = { FOR: "Forza", DES: "Destrezza", COS: "Costituzione", INT: "Intelligenza", SAG: "Saggezza", CAR: "Carisma" };
+    const NOMI_TIPO = { bestia: "Bestia", costrutto: "Costrutto", drago: "Drago", mostro: "Mostro", non_morto: "Non morto",
+                        pianta: "Pianta", spirito: "Spirito", umanoide: "Umanoide" };
+    let stato = null;
+    let canale = null;
+    let opzioniTiro = [];
+
+    const $ = (id) => document.getElementById(id);
+    const nuovo = (tag, classe, testo) => {
+      const el = document.createElement(tag);
+      if (classe) el.className = classe;
+      if (testo !== undefined) el.textContent = testo;
+      return el;
+    };
+    const numero = (id) => parseInt($(id).value, 10) || 0;
+
+    function errore(testo) {
+      $("errore").textContent = testo || "";
+      if (testo) setTimeout(() => { if ($("errore").textContent === testo) $("errore").textContent = ""; }, 6000);
+    }
+
+    function invia(messaggio) {
+      if (!canale || !canale.invia(messaggio)) errore("Non sei collegato: riprova tra un attimo.");
+    }
+    const strumento = (nome, dati) => invia({ tipo: "strumento", nome, dati });
+
+    // Le tre sezioni: una sola visibile, per non scorrere all'infinito.
+    document.querySelectorAll("[data-vista]").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll("[data-vista]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      document.querySelectorAll(".vista-master").forEach((v) => { v.hidden = v.id !== `vista-${b.dataset.vista}`; });
+      window.scrollTo(0, 0);
+    }));
+
+    // Il materiale: la storia e i riassunti. Si legge una volta, con la chiave del QR.
+    async function caricaMateriale() {
+      const risposta = await fetch(`/api/stanze/${codice}/materiale?m=${encodeURIComponent(chiave)}`);
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        mostraAvviso(dati.detail || "Questo schermo non si apre.");
+        return false;
+      }
+      $("campagna").textContent = dati.campagna;
+      disegnaMarkdown($("storia"), dati.storia || "Questa campagna non ha ancora una storia scritta.");
+      if (dati.riassunti) {
+        $("riassunti").hidden = false;
+        disegnaMarkdown($("riassunti"), dati.riassunti);
+      }
+      $("tiro-facce").replaceChildren(...dati.facce.map((f) => {
+        const o = nuovo("option", "", `d${f}`);
+        o.value = f;
+        o.selected = f === 20;
+        return o;
+      }));
+      $("nemico-tipo").replaceChildren(...dati.tipi_nemico.map((t) => {
+        const o = nuovo("option", "", NOMI_TIPO[t] || t);
+        o.value = t;
+        o.selected = t === "mostro";
+        return o;
+      }));
+      $("nascosto-dadi").replaceChildren(...[...dati.facce].reverse().map((f) => {
+        const b = nuovo("button", "secondario piccolo", `d${f}`);
+        b.type = "button";
+        b.addEventListener("click", () => invia({ tipo: "tiro_nascosto", facce: f, modificatore: numero("nascosto-bonus") }));
+        return b;
+      }));
+      return true;
+    }
+
+    function mostraAvviso(testo) {
+      $("avviso").textContent = testo;
+      $("avviso").hidden = false;
+    }
+
+    // Un Markdown minimo: titoli, elenchi, grassetti e paragrafi. Sempre con
+    // textContent, mai innerHTML: il testo della campagna non diventa codice.
+    function disegnaMarkdown(dove, testo) {
+      dove.replaceChildren();
+      let elenco = null;
+      let paragrafo = null;
+      const conGrassetti = (el, riga) => {
+        riga.split("**").forEach((pezzo, i) => el.append(i % 2 ? nuovo("strong", "", pezzo) : pezzo));
+        return el;
+      };
+      for (const riga of testo.split("\n")) {
+        const titolo = riga.match(/^(#{1,4})\s+(.*)/);
+        const voce = riga.match(/^\s*[-*]\s+(.*)/);
+        if (!riga.trim()) { elenco = paragrafo = null; continue; }
+        if (titolo) {
+          elenco = paragrafo = null;
+          dove.append(conGrassetti(nuovo(`h${Math.min(4, titolo[1].length + 1)}`), titolo[2]));
+        } else if (voce) {
+          paragrafo = null;
+          if (!elenco) { elenco = nuovo("ul"); dove.append(elenco); }
+          elenco.append(conGrassetti(nuovo("li"), voce[1]));
+        } else if (paragrafo) {
+          paragrafo.append(" ");
+          conGrassetti(paragrafo, riga.trim());
+        } else {
+          elenco = null;
+          paragrafo = conGrassetti(nuovo("p"), riga.trim());
+          dove.append(paragrafo);
+        }
+      }
+    }
+
+    // I tiri che si possono chiedere a un personaggio, presi dalla sua scheda.
+    function opzioniDi(p) {
+      const opzioni = [{ motivo: "", facce: 20, numero: 1, modificatore: 0, etichetta: "Un tiro libero" }];
+      const segno = (n) => (n >= 0 ? `+${n}` : `${n}`);
+      if (p.iniziativa !== undefined) {
+        opzioni.push({ motivo: "Iniziativa", facce: 20, numero: 1, modificatore: p.iniziativa });
+      }
+      for (const [k, v] of Object.entries(p.caratteristiche || {})) {
+        opzioni.push({ motivo: `Prova di ${NOMI_CAR[k] || k}`, facce: 20, numero: 1, modificatore: Math.floor((v - 10) / 2) });
+      }
+      for (const [nome, bonus] of Object.entries(p.abilita || {})) {
+        opzioni.push({ motivo: `Prova di ${nome}`, facce: 20, numero: 1, modificatore: bonus });
+      }
+      for (const [nome, bonus] of Object.entries(p.tiri_salvezza || {})) {
+        opzioni.push({ motivo: `Tiro salvezza su ${nome}`, facce: 20, numero: 1, modificatore: bonus });
+      }
+      for (const a of p.attacchi || []) {
+        opzioni.push({ motivo: `Attacco: ${a.nome}`, facce: 20, numero: 1, modificatore: a.colpire });
+        // "1d8+3 taglienti": numero di dadi, facce e bonus dei danni.
+        const d = String(a.danni || "").match(/(\d+)d(\d+)\s*([+-]\s*\d+)?/);
+        if (d) {
+          opzioni.push({ motivo: `Danni: ${a.nome}`, numero: +d[1], facce: +d[2],
+                         modificatore: d[3] ? parseInt(d[3].replace(/\s/g, ""), 10) : 0 });
+        }
+      }
+      return opzioni.map((o) => ({ ...o, etichetta: o.etichetta || `${o.motivo} (${o.numero > 1 ? o.numero : ""}d${o.facce}${o.modificatore ? segno(o.modificatore) : ""})` }));
+    }
+
+    function aggiornaOpzioniTiro() {
+      const p = stato && stato.personaggi[$("tiro-chi").value];
+      opzioniTiro = p ? opzioniDi(p) : [];
+      $("tiro-cosa").replaceChildren(...opzioniTiro.map((o, i) => {
+        const opt = nuovo("option", "", o.etichetta);
+        opt.value = i;
+        return opt;
+      }));
+      scegliOpzione();
+    }
+
+    function scegliOpzione() {
+      const o = opzioniTiro[$("tiro-cosa").value];
+      if (!o) return;
+      $("tiro-numero").value = o.numero;
+      $("tiro-facce").value = o.facce;
+      $("tiro-bonus").value = o.modificatore;
+      $("tiro-motivo").value = o.motivo;
+      // I danni non hanno soglia.
+      if (o.motivo.startsWith("Danni")) $("tiro-cd").value = "";
+    }
+    $("tiro-chi").addEventListener("change", aggiornaOpzioniTiro);
+    $("tiro-cosa").addEventListener("change", scegliOpzione);
+
+    $("chiedi-tiro").addEventListener("click", () => {
+      if (!$("tiro-chi").value) return errore("Non c'è ancora nessuno al tavolo.");
+      invia({
+        tipo: "chiedi_tiro", personaggio: $("tiro-chi").value, numero: numero("tiro-numero"),
+        facce: numero("tiro-facce"), modificatore: numero("tiro-bonus"), cd: numero("tiro-cd"),
+        motivo: $("tiro-motivo").value,
+      });
+    });
+    $("annulla-tiro").addEventListener("click", () => invia({ tipo: "annulla_tiro" }));
+
+    $("invia-racconto").addEventListener("click", () => {
+      const testo = $("racconto").value.trim();
+      if (!testo) return;
+      invia({ tipo: "racconta", testo });
+      $("racconto").value = "";
+    });
+
+    $("cambia-scena").addEventListener("click", () => {
+      const titolo = $("nuova-scena").value.trim();
+      if (!titolo) return;
+      strumento("cambia_scena", { titolo });
+      $("nuova-scena").value = "";
+    });
+
+    $("aggiungi-nemici").addEventListener("click", () => {
+      const nome = $("nemico-nome").value.trim();
+      if (!nome) return errore("Dai un nome al nemico.");
+      const quanti = Math.max(1, Math.min(10, numero("nemico-quanti")));
+      const pf = Math.max(1, numero("nemico-pf"));
+      strumento("aggiungi_nemici", { nemici: Array.from({ length: quanti }, () => ({ nome, tipo: $("nemico-tipo").value, pf })) });
+      $("nemico-nome").value = "";
+    });
+    $("togli-nemici").addEventListener("click", () => strumento("togli_nemici", {}));
+
+    // Una riga con nome, barra dei punti ferita e i pulsanti per toglierne o ridarne.
+    function rigaPf(nome, sotto, pf, pfMax, cambia) {
+      const riga = nuovo("div", "riga-pf");
+      const testa = nuovo("p", "", "");
+      testa.append(nuovo("strong", "", nome), ` ${pf} su ${pfMax}`);
+      if (sotto) testa.append(nuovo("span", "tenue piccolo", ` ${sotto}`));
+      const barra = nuovo("div", "barra");
+      const pieno = nuovo("div", "riempimento");
+      pieno.style.width = `${Math.round(100 * pf / Math.max(1, pfMax))}%`;
+      barra.append(pieno);
+      const pulsanti = nuovo("div", "pulsanti-pf");
+      for (const delta of [-5, -1, 1, 5]) {
+        const b = nuovo("button", delta < 0 ? "secondario piccolo" : "piccolo", delta > 0 ? `+${delta}` : `${delta}`);
+        b.type = "button";
+        b.setAttribute("aria-label", `${delta < 0 ? "Togli" : "Ridai"} ${Math.abs(delta)} punti ferita a ${nome}`);
+        b.addEventListener("click", () => cambia(delta));
+        pulsanti.append(b);
+      }
+      riga.append(testa, barra, pulsanti);
+      riga.classList.toggle("a-terra", pf === 0);
+      return riga;
+    }
+
+    function disegna(s) {
+      stato = s;
+      applicaTema(s.tema);
+      $("scena").textContent = s.scena;
+      if (s.master !== "umano") mostraAvviso("Stasera il master è Claude: questo schermo resta spento.");
+      else $("avviso").hidden = true;
+
+      // Chi tira: chi è al tavolo, o tutti i personaggi se nessuno ha ancora premuto Inizia.
+      const chi = s.al_tavolo.length ? s.al_tavolo : Object.keys(s.personaggi);
+      const scelto = $("tiro-chi").value;
+      const firma = chi.join(",");
+      if ($("tiro-chi").dataset.firma !== firma) {
+        $("tiro-chi").dataset.firma = firma;
+        $("tiro-chi").replaceChildren(...chi.map((k) => {
+          const o = nuovo("option", "", s.personaggi[k].nome);
+          o.value = k;
+          o.selected = k === scelto;
+          return o;
+        }));
+        aggiornaOpzioniTiro();
+      }
+
+      const t = s.tiro_atteso;
+      $("tiro-in-attesa").hidden = !t;
+      if (t) {
+        const fatti = (t.tiri_fatti || []).length;
+        $("tiro-in-attesa-testo").textContent = `Aspetto il tiro di ${t.nome}: ${t.motivo}` +
+          (t.numero > 1 ? `, ${fatti} dadi su ${t.numero}.` : ".");
+      }
+
+      $("personaggi").replaceChildren(...chi.map((k) => {
+        const p = s.personaggi[k];
+        return rigaPf(p.nome, `classe armatura ${p.ca}`, p.pf, p.pf_max,
+                      (variazione) => strumento("modifica_pf", { personaggio: k, variazione }));
+      }));
+
+      $("nessun-nemico").hidden = s.nemici.length > 0;
+      $("togli-nemici").hidden = s.nemici.length === 0;
+      $("nemici").replaceChildren(...s.nemici.map((n) => rigaPf(n.nome, NOMI_TIPO[n.tipo] || n.tipo, n.pf, n.pf_max,
+        (variazione) => strumento("ferisci_nemico", { nome: n.nome, variazione }))));
+
+      disegnaDiario(s.diario);
+    }
+
+    function disegnaDiario(voci) {
+      $("diario").replaceChildren(...voci.slice(-12).map((v) => {
+        const p = nuovo("p", `voce ${v.tipo}`);
+        if (v.tipo === "dado") {
+          p.textContent = testoDado(v);
+          if (v.cd) p.textContent += v.risultato.totale >= v.cd ? " Riuscito." : " Non basta.";
+        } else if (v.tipo === "master") {
+          p.textContent = v.testo;
+        } else {
+          p.append(nuovo("strong", "", `${v.autore}: `), v.testo);
+        }
+        return p;
+      }));
+    }
+
+    (async () => {
+      if (!(await caricaMateriale())) return;
+      canale = apriCanale(codice, { m: chiave }, (messaggio) => {
+        if (messaggio.tipo === "stato") {
+          disegna(messaggio.stato);
+        } else if (messaggio.tipo === "voce" && stato) {
+          stato.diario.push(messaggio.voce);
+          disegnaDiario(stato.diario);
+        } else if (messaggio.tipo === "tema") {
+          applicaTema(messaggio.tema);
+        } else if (messaggio.tipo === "tiro_nascosto") {
+          const r = messaggio.risultato;
+          const dadi = r.tiri.length > 1 ? `${r.tiri.join(" + ")}` : `${r.tiro}`;
+          const mod = r.modificatore ? ` ${r.modificatore > 0 ? "+" : "-"} ${Math.abs(r.modificatore)}` : "";
+          $("nascosto-esito").textContent = `d${r.facce}: ${dadi}${mod} = ${r.totale}`;
+        } else if (messaggio.tipo === "errore") {
+          errore(messaggio.testo);
+        } else if (messaggio.tipo === "sessione_chiusa") {
+          mostraAvviso("La sessione è chiusa e salvata. Grazie, master!");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

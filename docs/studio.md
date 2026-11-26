@@ -1608,3 +1608,60 @@ di creare una scheda rotta.
 Il percorso passo passo ora parte dalla **classe**, non dalla specie. La classe e' la
 scelta che cambia di piu' il modo di giocare, e anche il manuale del 2024 la mette
 per prima.
+
+## Passo ventiquattro: lo schermo del master umano
+
+Fin qui il master umano raccontava a voce e basta: la TV restava muta, i nemici non
+comparivano, e i dadi li tiravano i giocatori quando lui lo diceva. L'idea di Andrea:
+chi fa il master inquadra un suo QR e sul telefono riceve la storia, poi tira i fili
+da li'.
+
+### Gli stessi strumenti di Claude
+
+La scelta piu' importante e' anche la piu' semplice. Claude, per mettere un nemico
+sulla TV o togliere punti ferita, chiama degli **strumenti** (`aggiungi_nemici`,
+`modifica_pf`, ...), e il server li esegue con `esegui_strumento`. Lo schermo del master
+umano manda gli stessi nomi con gli stessi dati, e il server li esegue con **la stessa
+funzione**. Risultato: la TV e i telefoni non sanno, e non devono sapere, se dietro c'e'
+Claude o una persona. E ogni correzione futura a uno strumento vale per tutti e due.
+
+Si chiama separare il **cosa** (aggiungere un nemico) dal **chi** lo chiede. Quando due
+parti di un programma fanno la stessa cosa in modi diversi, prima o poi una delle due
+resta indietro; quando la fanno con lo stesso codice, non puo' succedere.
+
+Solo due cose sono diverse:
+- il racconto, che per Claude e' la risposta al turno, qui arriva come messaggio;
+- il tiro chiesto: il turno di Claude si ferma ad aspettarlo (un `Future`, vedi il passo
+  sui dadi), mentre il master umano non aspetta niente, quindi nessuno legge il risultato
+  del `Future`. Se il tiro viene annullato, Python si lamenterebbe di un errore "mai
+  letto": per questo aggiungiamo una piccola funzione che lo legge e lo ignora.
+
+### Una chiave per i segreti
+
+Lo schermo del master mostra cose che i giocatori non devono vedere. Per entrarci
+serve una **chiave**, creata a caso a ogni apertura della stanza con il modulo
+`secrets` (fatto apposta per i valori da non indovinare, a differenza di `random`).
+La chiave sta solo nel QR del master: non viaggia mai nello stato che ricevono TV e
+telefoni, e un test lo controlla. Senza chiave, il materiale risponde 403 ("vietato")
+e il canale si chiude.
+
+Non e' una cassaforte: chi e' in casa potrebbe chiedere il QR del master al server.
+Ma lo scopo non e' difendersi dagli amici, e' evitare gli spoiler per sbaglio. Come
+per il QR dei giocatori, vale la regola: chi vede la TV e' al tavolo.
+
+### I tiri suggeriti dalla scheda
+
+Chiedere un tiro deve essere veloce: il master sceglie il personaggio e il menu "Per
+cosa" si riempie dalla sua scheda, con prove, abilita', tiri salvezza, attacchi e danni,
+ognuno con il suo bonus. Per i danni la formula "1d8+3 taglienti" viene letta con
+un'**espressione regolare**, uno schema per riconoscere pezzi di testo:
+`(\d+)d(\d+)\s*([+-]\s*\d+)?` vuol dire "un numero, una d, un numero, e forse un piu' o
+meno con un altro numero".
+
+### Il Markdown senza librerie
+
+La storia (`campagna.md`) e' in Markdown. Per mostrarla bastano titoli, elenchi,
+grassetti e paragrafi, quindi una funzione di poche righe invece di una libreria. Una
+regola che non si tradisce: il testo si inserisce con `textContent`, mai con
+`innerHTML`. Cosi' anche se nel testo ci fosse del codice HTML, verrebbe mostrato come
+testo e non eseguito.
