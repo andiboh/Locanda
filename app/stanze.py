@@ -84,6 +84,9 @@ class Stanza:
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
     telefoni: dict = field(default_factory=dict)
     partecipanti: list = field(default_factory=list)
+    # I personaggi creati dai telefoni in questa serata: solo questi si possono
+    # ancora rifare. Non si salva.
+    appena_creati: set = field(default_factory=set)
     # L'inizio della sessione: in quanti si gioca (lo sceglie la TV) e se il
     # master ha gia' aperto la storia. E se l'avventura e' arrivata alla fine.
     giocatori_attesi: int | None = None

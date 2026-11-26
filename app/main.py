@@ -36,12 +36,13 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, dadi, rete, voce
+from app import campagne, creazione, dadi, rete, voce
 from app.master import DIFFICOLTA, MODALITA, apertura, crea_master
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
+MAX_GIOCATORI = 5
 
 app = FastAPI(title="La Locanda dei Viandanti")
 app.mount("/static", StaticFiles(directory=CARTELLA_STATIC), name="static")
@@ -89,6 +90,19 @@ class NuovaCampagna(BaseModel):
     ambientazione: str = campagne.AMBIENTAZIONE_PREDEFINITA
     master: str = "pieno"
     difficolta: str = "media"
+    # "nuovi": ogni giocatore crea il suo dal telefono; "pronti": quelli dell'ambientazione.
+    personaggi: str = "pronti"
+
+
+class NuovoPersonaggio(BaseModel):
+    nome: str
+    giocatore: str = ""
+    specie: str
+    classe: str
+    origine: str
+    storia: str = ""
+    # Per rifare una scheda appena creata, invece di aggiungerne un'altra.
+    sostituisci: str | None = None
 
 
 class AperturaStanza(BaseModel):
@@ -186,7 +200,8 @@ async def apri_demo(richiesta: AperturaDemo):
 @app.post("/api/campagne")
 def nuova_campagna(richiesta: NuovaCampagna):
     try:
-        id_campagna = campagne.crea(richiesta.nome, richiesta.ambientazione)
+        id_campagna = campagne.crea(richiesta.nome, richiesta.ambientazione,
+                                    personaggi_pronti=richiesta.personaggi != "nuovi")
     except FileExistsError as errore:
         raise HTTPException(status_code=409, detail=str(errore))
     except ValueError as errore:
@@ -239,7 +254,52 @@ def leggi_stanza(codice: str, richiesta: Request):
         "difficolta": stanza.difficolta,
         "scelte_difficolta": DIFFICOLTA,
         "tema": stanza.tema,
+        # Si possono creare personaggi nuovi finche' la sessione non comincia.
+        "creazione_aperta": not stanza.iniziata,
+        "master_crea_schede": master is not None,
     }
+
+
+@app.get("/api/creazione")
+def scelte_creazione():
+    """Specie, classi e origini tra cui scegliere, con una frase ciascuna."""
+    return creazione.catalogo()
+
+
+@app.post("/api/stanze/{codice}/personaggi")
+async def crea_personaggio(codice: str, richiesta: NuovoPersonaggio):
+    """Un giocatore crea il suo personaggio dal telefono.
+
+    Prima facciamo i conti con le regole (scheda_di_base), poi, se c'e' Claude,
+    il master rifinisce la scheda. Se il master non risponde teniamo la base:
+    il personaggio nasce comunque.
+    """
+    stanza = trova_o_404(codice)
+    if stanza.iniziata:
+        raise HTTPException(409, "La sessione e' gia' cominciata: i personaggi si creano prima di iniziare.")
+    scelte = richiesta.model_dump(exclude={"sostituisci"})
+    try:
+        base = creazione.scheda_di_base(scelte)
+    except ValueError as errore:
+        raise HTTPException(400, str(errore)) from errore
+    scheda = base
+    if master is not None:
+        try:
+            scheda = await master.crea_scheda(stanza, scelte, base)
+        except Exception:
+            log.exception("Il master non ha rifinito la scheda: teniamo quella di base.")
+    # Si puo' rifare solo una scheda appena creata da un telefono, non una
+    # qualsiasi: per esempio non quella di un altro giocatore gia' pronto.
+    vecchia = richiesta.sostituisci
+    if vecchia in stanza.appena_creati and vecchia not in stanza.partecipanti:
+        stanza.personaggi.pop(vecchia, None)
+        stanza.appena_creati.discard(vecchia)
+    chiave = creazione.chiave_libera(scheda["nome"], stanza.personaggi)
+    stanza.personaggi[chiave] = scheda
+    stanza.appena_creati.add(chiave)
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"chiave": chiave, "scheda": scheda}
 
 
 @app.get("/api/stanze/{codice}/costi")
@@ -340,7 +400,8 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "giocatori" and not stanza.iniziata:
         numero = messaggio.get("numero")
-        if isinstance(numero, int) and 1 <= numero <= len(stanza.personaggi):
+        # Fino a cinque: chi non ha ancora un personaggio puo' crearlo dal telefono.
+        if isinstance(numero, int) and 1 <= numero <= MAX_GIOCATORI:
             stanza.giocatori_attesi = numero
             stanza.salva()
             await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})

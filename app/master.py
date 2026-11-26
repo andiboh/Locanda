@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, dadi
+from app import campagne, creazione, dadi
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -206,6 +206,8 @@ def scheda_testo(p: dict) -> str:
         righe.append(f"Attacco: {att['nome']}, {con_segno(att['colpire'])} a colpire, danni {att['danni']}.")
     for voce in p.get("magie", []) + p.get("capacita", []):
         righe.append(f"{voce['nome']}: {voce['descrizione']}")
+    if p.get("storia"):
+        righe.append(f"Storia: {p['storia']}")
     return "\n".join(righe)
 
 
@@ -552,6 +554,45 @@ class Master:
             return testo_di(contenuto)
 
         return "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore."
+
+    async def risposta_json(self, stanza: Stanza, modello: str, istruzioni: str,
+                            contenuto, schema: dict, max_tokens: int = 16000) -> dict:
+        """Una chiamata fuori dalla partita che deve restituire un JSON preciso.
+
+        Usiamo gli "output strutturati" (output_config.format): l'API garantisce
+        che il testo della risposta sia un JSON valido secondo lo schema. Rispetto
+        a uno strumento obbligatorio hanno un vantaggio: si possono usare insieme
+        al ragionamento (thinking), e Opus 5.5 non accetta strumenti obbligatori.
+        """
+        risposta = await self.client.beta.messages.create(
+            model=modello,
+            max_tokens=max_tokens,
+            system=istruzioni,
+            messages=[{"role": "user", "content": contenuto}],
+            thinking={"type": "adaptive"},
+            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": schema}},
+        )
+        registra_costi(stanza, risposta.usage, modello)
+        if risposta.stop_reason == "refusal":
+            raise RuntimeError("Il modello ha rifiutato la richiesta.")
+        if risposta.stop_reason == "max_tokens":
+            raise RuntimeError("La risposta e' stata tagliata: troppo lunga.")
+        blocchi = [a_dizionario(b) for b in risposta.content]
+        return json.loads(next(b["text"] for b in blocchi if b["type"] == "text"))
+
+    async def crea_scheda(self, stanza: Stanza, scelte: dict, base: dict) -> dict:
+        """Il master rifinisce la scheda di un personaggio nuovo.
+
+        Una chiamata sola, fuori dalla storia della partita: e' un lavoro a parte.
+        Con il master umano usiamo il modello economico: costa una frazione di centesimo.
+        """
+        modello = MODELLI.get(stanza.master, MODELLI["economico"])
+        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:4000]
+        richiesta = json.dumps({"scelte_del_giocatore": scelte, "scheda_di_base": base}, ensure_ascii=False)
+        dal_master = await self.risposta_json(
+            stanza, modello, f"{creazione.ISTRUZIONI_SCHEDA}\n\n# Ambientazione\n\n{ambientazione}",
+            richiesta, creazione.SCHEMA_SCHEDA, max_tokens=8000)
+        return creazione.unisci(base, dal_master)
 
     async def riassunto(self, stanza: Stanza) -> str:
         """Chiede al master il riassunto della sessione, senza toccare la storia."""

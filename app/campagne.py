@@ -113,8 +113,22 @@ def elenca_ambientazioni() -> list[dict]:
     return elenco
 
 
-def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA) -> str:
-    """Crea una campagna nuova copiando l'ambientazione scelta. Restituisce il suo id."""
+NOTA_PERSONAGGI_NUOVI = """
+
+## Nota sui personaggi
+
+In questa campagna i giocatori hanno creato i loro personaggi da zero. Se sopra si
+parla dei personaggi pronti della Locanda, ignoralo: i personaggi sono quelli delle
+schede, con la loro storia. Intreccia le loro storie con l'ambientazione.
+"""
+
+
+def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA, personaggi_pronti: bool = True) -> str:
+    """Crea una campagna nuova copiando l'ambientazione scelta. Restituisce il suo id.
+
+    Con personaggi_pronti=False la campagna parte senza personaggi: ogni giocatore
+    crea il suo dal telefono (vedi app/creazione.py).
+    """
     origine = CARTELLA_AMBIENTAZIONI / ambientazione
     if ambientazione != da_nome_a_id(ambientazione) or not (origine / "ambientazione.json").exists():
         raise ValueError("Ambientazione sconosciuta")
@@ -129,7 +143,13 @@ def crea(nome: str, ambientazione: str = AMBIENTAZIONE_PREDEFINITA) -> str:
         raise FileExistsError("Esiste gia' una campagna con questo nome")
     # La scheda del catalogo non serve alla campagna: tutto il resto si copia.
     shutil.copytree(origine, destinazione, ignore=shutil.ignore_patterns("ambientazione.json"))
-    if not (destinazione / "personaggi.json").exists():
+    if not personaggi_pronti:
+        (destinazione / "personaggi.json").write_text("{}\n", encoding="utf-8")
+        # Le ambientazioni parlano dei personaggi pronti: diciamo al master che
+        # qui non ci sono, e che deve guardare le schede create dai giocatori.
+        with open(destinazione / "campagna.md", "a", encoding="utf-8") as f:
+            f.write(NOTA_PERSONAGGI_NUOVI)
+    elif not (destinazione / "personaggi.json").exists():
         shutil.copy(CARTELLA_DEMO / "personaggi.json", destinazione / "personaggi.json")
     scrivi_salvataggio(id_campagna, {"nome": nome, "sessione": 1})
     return id_campagna
