@@ -35,7 +35,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import campagne, dadi, rete
-from app.master import MODALITA, apertura, crea_master
+from app.master import DIFFICOLTA, MODALITA, apertura, crea_master
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
@@ -71,6 +71,7 @@ def pagina_telefono(codice: str):
 class NuovaCampagna(BaseModel):
     nome: str
     master: str = "pieno"
+    difficolta: str = "media"
 
 
 class AperturaStanza(BaseModel):
@@ -84,6 +85,7 @@ class Fissaggio(BaseModel):
 class AperturaDemo(BaseModel):
     da_capo: bool = False
     master: str | None = None
+    difficolta: str | None = None
 
 
 def master_di(stanza: Stanza):
@@ -101,6 +103,11 @@ def scegli_master(stanza: Stanza, scelta: str | None) -> None:
         stanza.master = "umano"
 
 
+def scegli_difficolta(stanza: Stanza, scelta: str | None) -> None:
+    if scelta in DIFFICOLTA:
+        stanza.difficolta = scelta
+
+
 def stanza_aperta(id_campagna: str) -> Stanza | None:
     return next((s for s in locanda.stanze.values() if s.campagna == id_campagna), None)
 
@@ -112,6 +119,7 @@ def elenco_campagne():
         # Le scelte del master per la pagina iniziale. Senza chiave API resta solo quello umano.
         "modalita_master": MODALITA,
         "master_disponibile": master is not None,
+        "difficolta": DIFFICOLTA,
         "demo": {
             "nome": campagne.NOME_DEMO,
             "in_corso": demo is not None,
@@ -138,6 +146,7 @@ async def apri_demo(richiesta: AperturaDemo):
         campagne.prepara_demo()
         stanza = locanda.apri(campagne.ID_DEMO)
         scegli_master(stanza, richiesta.master)
+        scegli_difficolta(stanza, richiesta.difficolta)
         stanza.salva()
         return {"codice": stanza.codice}
     if richiesta.da_capo:
@@ -147,8 +156,10 @@ async def apri_demo(richiesta: AperturaDemo):
         async with stanza.turno_master:
             campagne.prepara_demo()
             scelta = richiesta.master or stanza.master
+            difficolta = richiesta.difficolta or stanza.difficolta
             stanza.ricarica()
             scegli_master(stanza, scelta)
+            scegli_difficolta(stanza, difficolta)
             stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"codice": stanza.codice}
@@ -164,6 +175,7 @@ def nuova_campagna(richiesta: NuovaCampagna):
         raise HTTPException(status_code=400, detail=str(errore))
     stanza = locanda.apri(id_campagna)
     scegli_master(stanza, richiesta.master)
+    scegli_difficolta(stanza, richiesta.difficolta)
     stanza.salva()
     return {"codice": stanza.codice}
 
@@ -206,6 +218,8 @@ def leggi_stanza(codice: str, richiesta: Request):
         "master": stanza.master,
         "master_attivo": master_di(stanza) is not None,
         "master_disponibile": master is not None,
+        "difficolta": stanza.difficolta,
+        "scelte_difficolta": DIFFICOLTA,
     }
 
 
@@ -275,6 +289,10 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
             await forse_si_comincia(stanza)
     elif tipo == "scegli_master" and not stanza.iniziata and messaggio.get("master") in MODALITA:
         scegli_master(stanza, messaggio.get("master"))
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "scegli_difficolta" and not stanza.iniziata and messaggio.get("difficolta") in DIFFICOLTA:
+        scegli_difficolta(stanza, messaggio["difficolta"])
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "inizia_ora" and not stanza.iniziata and stanza.partecipanti:

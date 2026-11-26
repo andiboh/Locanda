@@ -5,24 +5,28 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 
 ## Come funziona
 
-- Sulla TV si sceglie tra **Nuova campagna** e **Continua una campagna**. In cima
-  all'elenco c'e' sempre la **demo**, "La Campana di Valfonda": una partita di mezz'ora,
+- Sulla TV si sceglie tra **Nuova campagna** e **Continua una campagna**. Sotto c'e'
+  il pulsante della **demo**, "La Campana di Valfonda": una partita di mezz'ora,
   da uno a cinque giocatori con personaggi gia' pronti, per vedere come funziona la
-  Locanda. Le altre campagne si possono fissare in cima con la puntina. La campagna si apre in una **stanza**, che
+  Locanda. Le campagne si possono fissare in cima all'elenco con la puntina. La campagna si apre in una **stanza**, che
   mostra un codice di quattro lettere.
 - Ogni giocatore entra dal telefono con quel codice, o inquadrando il QR, e sceglie il
   suo personaggio. La TV chiede in quanti giocate; quando tutti hanno premuto **Inizia**
   sul telefono, il master apre la storia. Racconta solo per i personaggi al tavolo e
   calibra i nemici sul loro numero.
 - I dadi li tirano i giocatori: quando serve una prova, un attacco, un danno o un tiro
-  salvezza, il master si ferma e sul telefono compare il pulsante "Tira!", con la soglia
-  da raggiungere. I dadi dei nemici li tira il master.
+  salvezza, il master si ferma e sul telefono compare una finestra con il dado e la soglia
+  da raggiungere: si preme "Tira!", il dado rotola un attimo e appare il risultato,
+  insieme sulla TV. I dadi dei nemici li tira il master.
+- La scheda sul telefono mostra i bonus da aggiungere al dado: caratteristiche, abilita',
+  tiri salvezza, attacchi, e poi magie e capacita'. Il master legge le stesse schede.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
 - All'inizio si sceglie **chi fa il master**: Claude pieno (il migliore), Claude economico
   (un modello piu' piccolo, molto meno caro) oppure un master umano, gratis, con i dadi
-  liberi sul telefono. Alla chiusura della sessione la TV mostra quanto e' costata la
+  liberi sul telefono. E si sceglie la **difficolta'**: facile, media, difficile o molto
+  difficile; la TV la puo' cambiare finche' la sessione non comincia. Alla chiusura della sessione la TV mostra quanto e' costata la
   serata, e la campagna la annota in `costi.md`.
 - La partita si salva da sola dopo ogni azione. A fine serata, "Chiudi la sessione" sulla
   TV fa scrivere al master il riassunto, da cui riparte la sessione successiva.

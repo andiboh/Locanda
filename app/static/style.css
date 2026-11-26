@@ -162,11 +162,14 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 @media (max-width: 420px) { .home .scelte { grid-template-columns: 1fr; } }
 .sotto-pannello { margin-top: 1.2em; }
 .scelta-master { display: grid; gap: 0.5em; margin-bottom: 1em; }
-.scelta-master button { text-align: left; display: grid; gap: 0.15em; padding: 0.6em 0.9em; }
+.scelta-master button { text-align: left; display: grid; align-content: start; gap: 0.15em; padding: 0.6em 0.9em; }
 .scelta-master button span { font-size: 0.8em; opacity: 0.85; }
 .scelta-master button[aria-checked="true"] { background: var(--accento); color: var(--su-accento); }
-.scelta-demo { margin: 0 0 0.4em 1em; }
-.scelta-demo button[aria-checked="true"] { background: transparent; color: var(--accento); }
+.scelta-difficolta { grid-template-columns: 1fr 1fr; }
+.pulsante-demo { width: 100%; margin-top: 0.8em; display: grid; gap: 0.15em; padding: 0.8em 1em; }
+.pulsante-demo span { font-size: 0.8em; opacity: 0.85; }
+.pulsante-demo[aria-expanded="true"] { background: var(--accento); color: var(--su-accento); }
+.pulsanti-demo { display: grid; gap: 0.6em; }
 #nuova input { margin-bottom: 0.4em; }
 #nuova #crea { width: 100%; }
 .sotto-pannello > p:first-child { margin-top: 0; }
@@ -254,10 +257,52 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .fine-sessione p { margin: 0.3em 0; }
 .fine-sessione .piccolo { font-size: 0.6em; }
 .fine-telefono { text-align: center; }
-.telefono .tiro-richiesto { border: 2px solid var(--accento); text-align: center; }
-.telefono .tiro-richiesto p { margin: 0 0 0.4em; font-size: 1.2em; }
-.telefono .tiro-richiesto .soglia { color: var(--accento); font-size: 1.4em; font-weight: bold; }
-.telefono .tiro-richiesto button { width: 100%; font-size: 1.6em; padding: 0.7em; }
+/* La finestra del dado sul telefono: copre la pagina senza spostarla. */
+.finestra-dado {
+  position: fixed; inset: 0; z-index: 20;
+  display: grid; place-items: center; padding: 16px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.finestra-dado[hidden] { display: none; }
+.riquadro-dado {
+  width: min(100%, 420px); text-align: center;
+  background: var(--pannello); border: 2px solid var(--accento);
+  border-radius: var(--raggio); padding: 1.2em 1em;
+}
+.riquadro-dado p { margin: 0 0 0.4em; }
+.riquadro-dado .motivo { font-size: 1.3em; }
+.riquadro-dado .soglia { color: var(--accento); font-size: 1.3em; font-weight: bold; }
+.riquadro-dado .soglia:empty, .riquadro-dado p:empty { display: none; }
+.faccia-dado {
+  width: 5.5rem; height: 5.5rem; margin: 0.5em auto;
+  display: grid; place-items: center;
+  font-size: 2.4rem; font-weight: bold; color: var(--su-accento);
+  background: var(--accento); border-radius: 18px;
+}
+.finestra-dado[data-fase="risultato"] .faccia-dado { width: 7rem; height: 7rem; font-size: 3.4rem; }
+.faccia-dado.rotola { animation: rotola 0.4s linear infinite; }
+@keyframes rotola {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(0.9); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .faccia-dado.rotola { animation: none; } }
+.riquadro-dado .esito { font-size: 1.4em; font-weight: bold; }
+.riquadro-dado .esito.riuscito { color: var(--verde); }
+.riquadro-dado .esito.fallito { color: var(--rosso); }
+.riquadro-dado button { width: 100%; font-size: 1.5em; padding: 0.6em; margin-top: 0.4em; }
+
+/* Le sezioni della scheda con i bonus e le magie */
+.telefono .sottotitolo { font-size: 1em; margin: 0.9em 0 0.3em; }
+.elenco-bonus { list-style: none; padding: 0; margin: 0; }
+.elenco-bonus li { display: flex; justify-content: space-between; gap: 1em; padding: 0.3em 0; border-bottom: 1px solid var(--bordo); }
+.elenco-bonus li strong { color: var(--accento); text-align: right; }
+/* Gli attacchi hanno un testo lungo: nome sopra, bonus e danni sotto. */
+#attacchi li { display: block; }
+#attacchi li strong { display: block; text-align: left; font-weight: normal; }
+.elenco-magie { margin: 0.6em 0 0; }
+.elenco-magie dt { color: var(--accento); margin-top: 0.6em; }
+.elenco-magie dd { margin: 0.1em 0 0; }
 .telefono .pronto { text-align: center; }
 .telefono .pronto button { width: 100%; font-size: 1.4em; padding: 0.7em; }
 .telefono .aspetta { text-align: center; margin: 0; }
@@ -308,15 +353,19 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 }
 .pf .riempimento { height: 100%; background: var(--verde); transition: width 0.3s; }
 
-.numeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; text-align: center; }
+.numeri { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5em; text-align: center; }
 .numeri div { background: var(--sfondo); border-radius: 10px; padding: 0.4em; }
 .numeri strong { display: block; font-size: 1.3em; color: var(--accento); }
-.numeri span { font-size: 0.75em; color: var(--testo-tenue); }
+.numeri span { display: block; font-size: 0.85em; }
+.numeri small { display: block; font-size: 0.75em; color: var(--testo-tenue); }
 
 .modulo-azione { display: grid; gap: 0.6em; }
 .modulo-azione textarea { min-height: 4.5em; resize: vertical; }
 .pulsanti { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; }
 .pulsanti button { padding: 0.7em 0.4em; }
+/* Nel modulo dell'azione c'e' solo Invia: largo quanto il riquadro. */
+.modulo-azione .pulsanti { grid-template-columns: 1fr; }
+.modulo-azione .pulsanti button { font-size: 1.3em; }
 .ultimo-dado { text-align: center; font-size: 1.2em; min-height: 1.5em; }
 
 details summary { cursor: pointer; color: var(--accento); }

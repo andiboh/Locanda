@@ -54,6 +54,32 @@ PREZZI = {
 # I modelli che accettano il "paracadute" lato server in caso di rifiuto.
 CON_FALLBACK = {"claude-opus-5-5", "claude-sonnet-5-5"}
 
+# La difficolta' della partita, scelta insieme al master. Non cambia le regole:
+# cambia come il master costruisce gli ostacoli e quanto picchiano i nemici.
+DIFFICOLTA = {
+    "facile": "Per chi inizia: si cade raramente",
+    "media": "Rischio vero ma giusto",
+    "difficile": "Nemici furbi, ogni scelta pesa",
+    "molto_difficile": "Per giocatori esperti",
+}
+GUIDA_DIFFICOLTA = {
+    "facile": "Facile. Il gruppo e' alle prime armi: preferisci classi difficolta' tra cinque e "
+    "tredici, nemici un po' piu' deboli di quanto scritto (meno punti ferita, uno in meno se sono "
+    "tanti) e che sbagliano spesso le scelte tattiche. Un fallimento complica la storia ma non "
+    "la blocca. Nessun personaggio dovrebbe scendere a zero punti ferita se non per una scelta "
+    "davvero avventata.",
+    "media": "Media. Usa le classi difficolta' e i nemici come sono scritti. Rischio reale ma non "
+    "punitivo: un personaggio puo' cadere, raramente tutto il gruppo.",
+    "difficile": "Difficile. Classi difficolta' tra dieci e diciotto, nemici con qualche punto "
+    "ferita in piu' e che combattono con intelligenza: si coprono, puntano chi e' ferito, fuggono "
+    "per chiamare aiuto. Le risorse contano e le scelte sbagliate costano.",
+    "molto_difficile": "Molto difficile. Per giocatori esperti: classi difficolta' tra tredici e "
+    "venti, nemici piu' numerosi o piu' forti di quanto scritto, tattiche spietate. La morte di un "
+    "personaggio e' possibile. Resta pero' giusto: ogni pericolo si puo' intuire o evitare.",
+}
+NOMI_CARATTERISTICHE = {"FOR": "Forza", "DES": "Destrezza", "COS": "Costituzione",
+                        "INT": "Intelligenza", "SAG": "Saggezza", "CAR": "Carisma"}
+
 ISTRUZIONI = """Sei il master di una partita di Dungeons and Dragons quinta edizione, regole 2024, \
 giocata attorno a un tavolo di casa. La tua narrazione compare su una TV e viene letta ad alta voce \
 da una sintesi vocale. I giocatori agiscono dal telefono.
@@ -74,15 +100,23 @@ chiedere il tiro racconta la situazione e fermati sul momento di tensione: quel 
 sulla TV, cosi' il giocatore sa perche' tira. In cd metti la soglia da raggiungere: la classe \
 difficolta' per prove e tiri salvezza, la classe armatura del bersaglio per gli attacchi, zero per \
 i danni. Un tiro alla volta: prima l'attacco, poi, se colpisce, i danni.
+- Scegli la classe difficolta' in base all'ostacolo, non usare sempre la stessa: molto facile \
+cinque, facile dieci, media tredici, difficile quindici, molto difficile diciotto, quasi \
+impossibile venti. Una serratura arrugginita non e' difficile quanto convincere uno spettro \
+ostinato. Se un'azione e' banale non chiedere il tiro: riesce e basta.
+- Il modificatore del tiro lo prendi dalla scheda del personaggio: abilita', tiri salvezza, \
+attacchi. Se l'abilita' non e' in scheda usa il modificatore della caratteristica.
 - Per nemici e PNG tira tu con tira_dado.
 - Non inventare mai un risultato.
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
-- Incontri bilanciati per il numero di personaggi al tavolo: pochi nemici, rischio reale ma non \
-punitivo, sempre piu' di una soluzione possibile.
+- Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
+con piu' di una soluzione possibile.
 - Quando l'avventura arriva alla sua fine vera, dopo l'epilogo usa concludi_avventura.
+
+Le schede dei personaggi e la difficolta' scelta per la partita sono in fondo a queste istruzioni.
 
 Ogni messaggio dei giocatori arriva con lo stato attuale: la scena, chi e' al tavolo e i punti \
 ferita. Fidati di quello. Racconta solo per i personaggi al tavolo: gli altri non partecipano.
@@ -110,7 +144,46 @@ def sistema(stanza: Stanza) -> str:
     testo = f"{ISTRUZIONI}\n\n{campagna}"
     if riassunti:
         testo += f"\n\n# Riassunti delle sessioni precedenti\n\n{riassunti}"
+    guida = GUIDA_DIFFICOLTA.get(stanza.difficolta, GUIDA_DIFFICOLTA["media"])
+    testo += f"\n\n# Difficolta' della partita\n\n{guida}"
+    schede = "\n\n".join(scheda_testo(p) for p in stanza.personaggi.values())
+    testo += f"\n\n# Schede dei personaggi\n\n{schede}"
     return testo
+
+
+def con_segno(n: int) -> str:
+    return f"+{n}" if n >= 0 else str(n)
+
+
+def modificatore(punteggio: int) -> int:
+    """Il modificatore di una caratteristica: 10 e 11 danno zero, ogni due punti uno in piu'."""
+    return (punteggio - 10) // 2
+
+
+def scheda_testo(p: dict) -> str:
+    """La scheda di un personaggio, in testo, per il master.
+
+    Solo le parti che non cambiano durante la serata: i punti ferita attuali
+    arrivano con lo stato in ogni messaggio. Cosi' il prompt di sistema resta
+    uguale e la cache funziona. I campi oltre a quelli base sono facoltativi.
+    """
+    righe = [f"{p['nome']}: {p.get('descrizione', '')}",
+             f"Classe armatura {p.get('ca', '?')}, iniziativa {con_segno(p.get('iniziativa', 0))}, "
+             f"punti ferita massimi {p.get('pf_max', '?')}."]
+    car = p.get("caratteristiche", {})
+    if car:
+        righe.append("Caratteristiche: " + ", ".join(
+            f"{NOMI_CARATTERISTICHE.get(k, k)} {v} ({con_segno(modificatore(v))})" for k, v in car.items()) + ".")
+    if p.get("tiri_salvezza"):
+        righe.append("Tiri salvezza con competenza: " + ", ".join(
+            f"{k} {con_segno(v)}" for k, v in p["tiri_salvezza"].items()) + ".")
+    if p.get("abilita"):
+        righe.append("Abilita': " + ", ".join(f"{k} {con_segno(v)}" for k, v in p["abilita"].items()) + ".")
+    for att in p.get("attacchi", []):
+        righe.append(f"Attacco: {att['nome']}, {con_segno(att['colpire'])} a colpire, danni {att['danni']}.")
+    for voce in p.get("magie", []) + p.get("capacita", []):
+        righe.append(f"{voce['nome']}: {voce['descrizione']}")
+    return "\n".join(righe)
 
 
 def apertura(stanza: Stanza) -> str:

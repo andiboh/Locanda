@@ -27,6 +27,7 @@
         <div id="numero-giocatori" class="numero-giocatori"></div>
         <p id="pronti" class="tenue"></p>
         <div id="master-tv" class="master-tv"></div>
+        <div id="difficolta-tv" class="master-tv"></div>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -186,6 +187,20 @@
         b.addEventListener("click", () => canale.invia({ tipo: "scegli_master", master: chiave }));
         return b;
       }));
+
+      // La difficolta', come il master, si cambia solo prima di cominciare.
+      const NOMI_DIFFICOLTA = { facile: "facile", media: "media", difficile: "difficile", molto_difficile: "molto difficile" };
+      const etichettaD = document.createElement("span");
+      etichettaD.textContent = "Difficoltà:";
+      document.getElementById("difficolta-tv").replaceChildren(etichettaD,
+        ...Object.entries(NOMI_DIFFICOLTA).map(([chiave, nome]) => {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = nome;
+          b.setAttribute("aria-pressed", stato.difficolta === chiave);
+          b.addEventListener("click", () => canale.invia({ tipo: "scegli_difficolta", difficolta: chiave }));
+          return b;
+        }));
     }
 
     document.getElementById("inizia-ora").addEventListener("click", () => canale.invia({ tipo: "inizia_ora" }));

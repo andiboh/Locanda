@@ -20,6 +20,10 @@
         <button type="button" id="apri-nuova" aria-controls="pannello-nuova" aria-expanded="false">Nuova campagna</button>
         <button type="button" id="apri-continua" aria-controls="pannello-continua" aria-expanded="false">Continua una campagna</button>
       </div>
+      <button type="button" id="apri-demo" class="secondario pulsante-demo" aria-controls="pannello-demo" aria-expanded="false">
+        <strong>Prima volta? Provate la demo</strong>
+        <span>Mezz'ora, da uno a cinque giocatori, personaggi già pronti</span>
+      </button>
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
         <p>Come si chiama la vostra campagna? Partirà dall'ambientazione di esempio, il Guado delle Lucciole.</p>
@@ -27,6 +31,8 @@
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
+          <p>Quanto è difficile?</p>
+          <div id="difficolta-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà"></div>
           <button type="submit" id="crea" disabled>Crea la campagna</button>
         </form>
         <p id="errore-campagna" class="errore"></p>
@@ -34,6 +40,18 @@
 
       <div id="pannello-continua" class="sotto-pannello" hidden>
         <div id="elenco-campagne" class="elenco-campagne"></div>
+      </div>
+
+      <div id="pannello-demo" class="sotto-pannello" hidden>
+        <p id="demo-testo"></p>
+        <p>Chi fa il master?</p>
+        <div id="master-demo" class="scelta-master" role="radiogroup" aria-label="Chi fa il master nella demo"></div>
+        <p>Quanto è difficile?</p>
+        <div id="difficolta-demo" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà della demo"></div>
+        <div class="pulsanti-demo">
+          <button type="button" id="demo-via"></button>
+          <button type="button" id="demo-da-capo" class="secondario" hidden>Ricomincia da capo con queste scelte</button>
+        </div>
       </div>
     </section>
 
@@ -63,8 +81,10 @@
       return { ok: risposta.ok, dati: await risposta.json() };
     }
 
-    // I due pulsanti grandi aprono uno dei due pannelli, e chiudono l'altro.
-    const pannelli = { "apri-nuova": "pannello-nuova", "apri-continua": "pannello-continua" };
+    // I pulsanti grandi aprono uno dei pannelli, e chiudono gli altri.
+    const pannelli = {
+      "apri-nuova": "pannello-nuova", "apri-continua": "pannello-continua", "apri-demo": "pannello-demo",
+    };
     for (const [idPulsante, idPannello] of Object.entries(pannelli)) {
       document.getElementById(idPulsante).addEventListener("click", () => {
         for (const [altroPulsante, altroPannello] of Object.entries(pannelli)) {
@@ -107,56 +127,79 @@
       return pulsante;
     }
 
-    // L'elenco: la demo sempre in cima, poi le campagne fissate, poi le altre.
-    // La scelta del master: tre pulsanti, uno per modalita'. Senza chiave API
-    // le due con Claude restano spente e si gioca con un master umano.
-    let masterScelto = "pieno";
-    const TITOLI_MASTER = { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" };
-    function disegnaSceltaMaster(contenitore, modalita, disponibile, alClick) {
-      if (!disponibile) masterScelto = "umano";
-      contenitore.replaceChildren(...Object.entries(modalita).map(([chiave, descrizione]) => {
+    // Le scelte della partita: chi fa il master e quanto e' difficile. Ogni
+    // opzione e' un pulsante; le scelte valgono sia per la demo sia per una
+    // campagna nuova. Senza chiave API si gioca solo con un master umano.
+    const scelte = { master: "pieno", difficolta: "media" };
+    const TITOLI = {
+      master: { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" },
+      difficolta: { facile: "Facile", media: "Media", difficile: "Difficile", molto_difficile: "Molto difficile" },
+    };
+    const gruppi = { master: [], difficolta: [] };
+
+    function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
+      gruppi[tipo].push(contenitore);
+      contenitore.replaceChildren(...Object.entries(opzioni).map(([chiave, descrizione]) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "secondario";
+        b.dataset.chiave = chiave;
         b.setAttribute("role", "radio");
-        b.setAttribute("aria-checked", chiave === masterScelto);
         b.innerHTML = "<strong></strong><span></span>";
-        b.querySelector("strong").textContent = TITOLI_MASTER[chiave] || chiave;
+        b.querySelector("strong").textContent = TITOLI[tipo][chiave] || chiave;
         b.querySelector("span").textContent = descrizione;
-        b.disabled = !disponibile && chiave !== "umano";
-        b.addEventListener("click", () => {
-          masterScelto = chiave;
-          contenitore.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
-          if (alClick) alClick(chiave);
-        });
+        b.disabled = spenta(chiave);
+        b.addEventListener("click", () => { scelte[tipo] = chiave; segnaScelte(); });
         return b;
       }));
+      segnaScelte();
+    }
+
+    // La stessa scelta si vede accesa in tutti i pannelli.
+    function segnaScelte() {
+      for (const [tipo, contenitori] of Object.entries(gruppi)) {
+        for (const c of contenitori) {
+          c.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.chiave === scelte[tipo]));
+        }
+      }
+    }
+
+    // La demo ha il suo pannello: se e' in corso si riprende, se e' finita si rigioca.
+    function preparaDemo(demo) {
+      const testo = document.getElementById("demo-testo");
+      const via = document.getElementById("demo-via");
+      const daCapo = document.getElementById("demo-da-capo");
+      if (demo.in_corso && !demo.conclusa) {
+        testo.textContent = `${demo.nome}: è in corso. Potete riprenderla da dove eravate, oppure ricominciare.`;
+        via.textContent = "Riprendi la demo";
+        via.onclick = async () => vaiAllaTv((await invia("/api/demo", {})).dati);
+        daCapo.hidden = false;
+      } else {
+        testo.textContent = demo.conclusa
+          ? `${demo.nome}: l'avete già conclusa. Si può rigiocare, magari con altri personaggi.`
+          : `${demo.nome}: un'avventura breve per scoprire come si gioca alla Locanda.`;
+        via.textContent = demo.conclusa ? "Gioca di nuovo" : "Inizia la demo";
+        via.onclick = async () => vaiAllaTv((await invia("/api/demo",
+          { master: scelte.master, difficolta: scelte.difficolta, da_capo: demo.conclusa })).dati);
+        daCapo.hidden = true;
+      }
+      daCapo.onclick = async () => vaiAllaTv((await invia("/api/demo",
+        { master: scelte.master, difficolta: scelte.difficolta, da_capo: true })).dati);
     }
 
     async function mostraCampagne() {
-      const { demo, campagne, modalita_master, master_disponibile } = await (await fetch("/api/campagne")).json();
+      const { demo, campagne, modalita_master, master_disponibile, difficolta } =
+        await (await fetch("/api/campagne")).json();
+      if (!master_disponibile) scelte.master = "umano";
+      const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
+      gruppi.master = [];
+      gruppi.difficolta = [];
+      for (const luogo of ["nuova", "demo"]) {
+        disegnaScelta(document.getElementById(`master-${luogo}`), "master", modalita_master, senzaClaude);
+        disegnaScelta(document.getElementById(`difficolta-${luogo}`), "difficolta", difficolta);
+      }
+      preparaDemo(demo);
       const elenco = document.getElementById("elenco-campagne");
-      disegnaSceltaMaster(document.getElementById("master-nuova"), modalita_master, master_disponibile);
-
-      const daCapo = async () => vaiAllaTv((await invia("/api/demo", { da_capo: true })).dati);
-      // Demo finita: il pulsante grande la fa ripartire da capo.
-      const extraDemo = demo.in_corso && !demo.conclusa
-        ? [pulsantePiccolo("Da capo", "Ricomincia la demo da capo", daCapo)]
-        : [];
-      const dettaglioDemo = demo.conclusa ? "conclusa, gioca di nuovo"
-        : demo.in_corso ? "in corso" : "mezz'ora, da uno a cinque giocatori";
-      // Demo nuova: prima si sceglie il master, poi si parte.
-      const sceltaDemo = document.createElement("div");
-      sceltaDemo.className = "scelta-master scelta-demo";
-      sceltaDemo.hidden = true;
-      disegnaSceltaMaster(sceltaDemo, modalita_master, master_disponibile, async (chiave) => {
-        vaiAllaTv((await invia("/api/demo", { master: chiave, da_capo: demo.conclusa })).dati);
-      });
-      const apriDemo = demo.in_corso && !demo.conclusa
-        ? async () => vaiAllaTv((await invia("/api/demo", {})).dati)
-        : () => { sceltaDemo.hidden = !sceltaDemo.hidden; };
-      const rigaDemo = riga(demo.nome, dettaglioDemo, apriDemo, extraDemo);
-      rigaDemo.classList.add("demo");
 
       const righe = campagne.map((c) => {
         const puntina = pulsantePiccolo(PUNTINA, c.fissata ? "Togli dalla cima" : "Fissa in cima", async () => {
@@ -168,7 +211,10 @@
           async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id })).dati), [puntina]);
       });
 
-      elenco.replaceChildren(rigaDemo, sceltaDemo, ...righe);
+      elenco.replaceChildren(...righe);
+      if (righe.length === 0) {
+        elenco.innerHTML = '<p class="tenue">Ancora nessuna campagna. Createne una nuova, oppure provate la demo.</p>';
+      }
     }
     mostraCampagne();
 
@@ -183,7 +229,7 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome, master: masterScelto });
+      const { ok, dati } = await invia("/api/campagne", { nome, master: scelte.master, difficolta: scelte.difficolta });
       if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;
