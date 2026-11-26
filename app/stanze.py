@@ -125,6 +125,10 @@ class Stanza:
     storia: list = field(default_factory=list)
     novita: list = field(default_factory=list)
     master_al_lavoro: bool = False
+    # Il turno dei giocatori: a chi ha chiesto il master (chiavi dei personaggi)
+    # e chi di loro ha gia' scritto. Vuoto: chiunque puo' scrivere. Non si salva.
+    attesi: list = field(default_factory=list)
+    hanno_scritto: list = field(default_factory=list)
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
     costi: dict = field(default_factory=costi_vuoti)
     # La chiave dello schermo del master umano: sta nel suo codice QR, e senza
@@ -293,6 +297,8 @@ class Stanza:
             "tiro_atteso": self.tiro_atteso,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
+            "attesi": self.attesi,
+            "hanno_scritto": self.hanno_scritto,
             "tema": self.tema,
             "temi": TEMI,
             "voce": self.voce,

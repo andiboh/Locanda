@@ -73,6 +73,7 @@
 
       <form id="azione" class="pannello modulo-azione" hidden>
         <label for="testo">Cosa fai?</label>
+        <p id="di-turno" class="tenue piccolo" hidden></p>
         <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
         <div class="pulsanti">
           <button type="submit">Invia</button>
@@ -525,6 +526,7 @@
           disegnaScheda(messaggio.stato.personaggi[chiave]);
           disegnaMomento(messaggio.stato);
           disegnaRacconto(messaggio.stato);
+          disegnaTurno(messaggio.stato);
           document.getElementById("sezione-mappa").hidden = !messaggio.stato.mappa;
           mappaTelefono.aggiorna(messaggio.stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
@@ -538,6 +540,23 @@
           mostraRisultato(messaggio.voce);
         }
       });
+
+      // Il turno: se il master ha chiesto ad altri, o hai gia' scritto, aspetti.
+      function disegnaTurno(stato) {
+        const attesi = stato.attesi || [];
+        const nomi = (lista) => lista.map((k) => stato.personaggi[k]?.nome || k).join(", ");
+        let avviso = "";
+        if (attesi.length && !attesi.includes(chiave)) avviso = `Il master ora aspetta ${nomi(attesi)}.`;
+        else if ((stato.hanno_scritto || []).includes(chiave)) {
+          const mancano = attesi.filter((k) => !stato.hanno_scritto.includes(k));
+          avviso = `Hai scritto. Aspettiamo ${nomi(mancano)}.`;
+        }
+        const nota = document.getElementById("di-turno");
+        nota.textContent = avviso;
+        nota.hidden = !avviso;
+        document.getElementById("testo").disabled = !!avviso;
+        document.querySelector("#azione button[type=submit]").disabled = !!avviso;
+      }
 
       document.getElementById("azione").addEventListener("submit", (evento) => {
         evento.preventDefault();

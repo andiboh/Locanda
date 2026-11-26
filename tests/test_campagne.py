@@ -111,6 +111,7 @@ def test_chiudere_la_sessione(client, monkeypatch):
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Entro nel mulino"})
         ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")  # dopo ogni turno: a chi tocca
 
         tv.send_json({"tipo": "chiudi_sessione"})
         stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
