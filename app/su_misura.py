@@ -76,14 +76,23 @@ Se e' lunga, tieni la prima parte come prima avventura e metti il resto nei ganc
 dettagliato da poterlo giocare dopo.{note}"""
 
 
-def istruzioni(personaggi_pronti: bool) -> str:
+PERSONAGGI_PROPRI = """- I personaggi sono quelli della campagna dei giocatori, con il loro livello: le \
+schede sono in un file a parte. Nelle Indicazioni per il master ricorda chi sono, per nome, e i \
+fili della loro storia che la campagna ha lasciato aperti."""
+
+
+def istruzioni(personaggi: str) -> str:
+    """personaggi: "pronti" (quelli della Locanda), "nuovi" (li creano i giocatori)
+    o "propri" (quelli di una campagna gia' in corso)."""
     esempio = (campagne.CARTELLA_AMBIENTAZIONI / "miniere-di-ferrobruno" / "campagna.md").read_text(encoding="utf-8")
-    if personaggi_pronti:
+    if personaggi == "pronti":
         nomi = ", ".join(p["nome"] for p in campagne.personaggi_demo().values())
-        personaggi = PERSONAGGI_PRONTI.format(nomi=nomi)
+        testo = PERSONAGGI_PRONTI.format(nomi=nomi)
+    elif personaggi == "propri":
+        testo = PERSONAGGI_PROPRI
     else:
-        personaggi = PERSONAGGI_NUOVI
-    return ISTRUZIONI_COMUNI.format(personaggi=personaggi, esempio=esempio)
+        testo = PERSONAGGI_NUOVI
+    return ISTRUZIONI_COMUNI.format(personaggi=testo, esempio=esempio)
 
 
 def contenuto_su_misura(spunti: str) -> str:
@@ -93,8 +102,8 @@ def contenuto_su_misura(spunti: str) -> str:
     return RICHIESTA_SU_MISURA.format(spunti=spunti[:4000])
 
 
-def contenuto_importato(testo: str = "", pdf_base64: str = "", note: str = "") -> list:
-    """Il messaggio per il master: il PDF come documento, o il testo, poi la richiesta."""
+def blocchi_materiale(testo: str = "", pdf_base64: str = "", etichetta: str = "avventura") -> list:
+    """Il PDF come documento e il testo tra due etichette, pronti per il master."""
     blocchi = []
     if pdf_base64:
         # La lunghezza in base64 e' circa quattro terzi di quella vera.
@@ -105,10 +114,79 @@ def contenuto_importato(testo: str = "", pdf_base64: str = "", note: str = "") -
     if testo.strip():
         if len(testo) > MAX_TESTO:
             raise ValueError("Il testo e' troppo lungo: provate a caricarne solo una parte")
-        blocchi.append({"type": "text", "text": f"<avventura>\n{testo.strip()}\n</avventura>"})
+        blocchi.append({"type": "text", "text": f"<{etichetta}>\n{testo.strip()}\n</{etichetta}>"})
+    return blocchi
+
+
+def contenuto_importato(testo: str = "", pdf_base64: str = "", note: str = "") -> list:
+    """Il messaggio per il master: il PDF come documento, o il testo, poi la richiesta."""
+    blocchi = blocchi_materiale(testo, pdf_base64)
     if not blocchi:
         raise ValueError("Incollate il testo dell'avventura o caricate il suo PDF")
     note = note.strip()
     extra = f"\n\nNote dei giocatori: {note[:2000]}" if note else ""
     blocchi.append({"type": "text", "text": RICHIESTA_IMPORTA.format(note=extra)})
+    return blocchi
+
+
+# Una campagna gia' in corso, magari da mesi, con un master umano --------------
+#
+# Si porta tutto quello che c'e': gli appunti o il modulo del master, il racconto
+# di cosa e' successo finora e le schede dei personaggi. Il master Claude ne fa
+# tre cose: il campagna.md (che riparte da dove eravate), i riassunti delle
+# serate passate e le schede nel formato della Locanda.
+
+SCHEMA_CAMPAGNA_IN_CORSO = {
+    **SCHEMA_CAMPAGNA,
+    "properties": {**SCHEMA_CAMPAGNA["properties"], "riassunti": {"type": "string"}},
+    "required": [*SCHEMA_CAMPAGNA["required"], "riassunti"],
+}
+
+RICHIESTA_IN_CORSO = """Qui sopra c'e' il materiale di una campagna che i giocatori stanno gia' \
+giocando, con un loro master: i suoi appunti o il modulo che usa, e il racconto di cosa e' successo \
+finora. Da adesso la giocheranno alla Locanda. Scrivi:
+
+- campagna: il campagna.md, che non ricomincia da capo. Ambientazione, luoghi e personaggi non \
+giocanti come sono nel materiale, con i segreti che i giocatori non conoscono ancora. Al posto della \
+"prima avventura" metti la parte di storia che stanno vivendo adesso, divisa in scene, da dove si \
+sono fermati. Calibra prove e nemici sul livello dei personaggi, non sul primo. In Prossima scena, \
+il punto esatto in cui riprendere.
+- riassunti: in Markdown, cosa e' successo finora, una sezione per serata o per capitolo, con \
+titoli come "## Sessione uno". Solo quello che i giocatori sanno: niente segreti.
+Non inventare quello che non c'e': dove il materiale tace, lascia spazio al master.{note}"""
+
+
+def contenuto_in_corso(testo: str = "", pdf_base64: str = "", finora: str = "", note: str = "") -> list:
+    blocchi = blocchi_materiale(testo, pdf_base64, "materiale_del_master")
+    if finora.strip():
+        blocchi.append({"type": "text", "text": f"<finora>\n{finora.strip()[:MAX_TESTO]}\n</finora>"})
+    if not blocchi:
+        raise ValueError("Caricate gli appunti del master o raccontate cosa e' successo finora")
+    note = note.strip()
+    extra = f"\n\nNote dei giocatori: {note[:2000]}" if note else ""
+    blocchi.append({"type": "text", "text": RICHIESTA_IN_CORSO.format(note=extra)})
+    return blocchi
+
+
+# Le schede si caricano come PDF o foto: per il master sono documenti e immagini.
+TIPI_SCHEDA = {"application/pdf": "document", "image/jpeg": "image", "image/png": "image",
+               "image/webp": "image", "image/gif": "image"}
+MAX_SCHEDE = 8
+MAX_SCHEDE_BYTE = 20 * 1024 * 1024
+
+
+def contenuto_schede(schede: list[dict]) -> list:
+    """Il messaggio per trascrivere le schede: ogni file come documento o immagine."""
+    if len(schede) > MAX_SCHEDE:
+        raise ValueError("Al massimo otto file di schede")
+    if sum(len(s["dati"]) * 3 // 4 for s in schede) > MAX_SCHEDE_BYTE:
+        raise ValueError("Le schede sono troppo grandi: al massimo venti megabyte in tutto")
+    blocchi = []
+    for scheda in schede:
+        tipo = TIPI_SCHEDA.get(scheda["tipo"])
+        if tipo is None:
+            raise ValueError(f"Non so leggere {scheda['nome']}: caricate PDF o foto (JPEG, PNG)")
+        blocchi.append({"type": tipo, "source": {"type": "base64", "media_type": scheda["tipo"],
+                                                 "data": scheda["dati"]}})
+    blocchi.append({"type": "text", "text": "Trascrivi queste schede, un personaggio per ognuna."})
     return blocchi

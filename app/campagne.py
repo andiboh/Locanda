@@ -168,26 +168,33 @@ def controlla_nome_nuovo(nome: str) -> str:
     return id_campagna
 
 
-def crea_scritta(nome: str, campagna_md: str, personaggi_pronti: bool = False,
-                 fonte: tuple[str, bytes] | None = None) -> str:
-    """Crea una campagna da un campagna.md scritto dal master (su misura o importata).
+def crea_scritta(nome: str, campagna_md: str, personaggi: str = "nuovi", fonti: list | None = None,
+                 schede: dict | None = None, riassunti: str = "") -> str:
+    """Crea una campagna da un campagna.md scritto dal master.
 
-    fonte, se c'e', e' il file originale dell'avventura importata (nome e contenuto):
-    lo teniamo nella cartella, per rileggerlo se serve.
+    personaggi: "pronti" (quelli della Locanda), "nuovi" (li creano i giocatori)
+    o "propri" (le schede di una campagna gia' in corso, in schede).
+    fonti: i file originali (nome e contenuto), tenuti nella cartella per
+    rileggerli se serve. riassunti: le serate gia' giocate altrove.
     """
     id_campagna = controlla_nome_nuovo(nome)
     destinazione = cartella(id_campagna)
     destinazione.mkdir(parents=True)
+    if personaggi == "pronti":
+        elenco = personaggi_demo()
+    elif personaggi == "propri" and schede:
+        elenco = schede
+    else:
+        elenco = {}
     testo = campagna_md.strip() + "\n"
-    if not personaggi_pronti:
+    if not elenco or personaggi == "nuovi":
         testo += NOTA_PERSONAGGI_NUOVI
     (destinazione / "campagna.md").write_text(testo, encoding="utf-8")
-    (destinazione / "riassunti.md").write_text("", encoding="utf-8")
-    personaggi = personaggi_demo() if personaggi_pronti else {}
-    (destinazione / "personaggi.json").write_text(json.dumps(personaggi, ensure_ascii=False, indent=2) + "\n",
+    (destinazione / "riassunti.md").write_text(riassunti.strip() + "\n" if riassunti.strip() else "",
+                                               encoding="utf-8")
+    (destinazione / "personaggi.json").write_text(json.dumps(elenco, ensure_ascii=False, indent=2) + "\n",
                                                   encoding="utf-8")
-    if fonte is not None:
-        nome_fonte, dati = fonte
+    for nome_fonte, dati in fonti or []:
         (destinazione / nome_fonte).write_bytes(dati)
     scrivi_salvataggio(id_campagna, {"nome": nome.strip(), "sessione": 1})
     return id_campagna

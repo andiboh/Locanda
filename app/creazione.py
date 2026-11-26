@@ -460,7 +460,15 @@ con un gancio che il master possa usare in gioco.
 - Scrivi in italiano pulito, senza abbreviazioni. I dadi si scrivono come 1d6 o 2d8+3."""
 
 
-def unisci(base: dict, dal_master: dict) -> dict:
+# I limiti dei numeri: per un personaggio nuovo quelli del primo livello, per uno
+# importato da una campagna in corso quelli di qualsiasi livello.
+LIMITI_PRIMO_LIVELLO = {"pf_max": (1, 30), "ca": (8, 22), "iniziativa": (-5, 10), "oro": (0, 500),
+                        "caratteristica": (3, 20), "bonus": (-5, 15)}
+LIMITI_QUALSIASI = {"pf_max": (1, 400), "ca": (5, 30), "iniziativa": (-5, 20), "oro": (0, 1_000_000),
+                    "caratteristica": (1, 30), "bonus": (-5, 25)}
+
+
+def unisci(base: dict, dal_master: dict, limiti: dict = LIMITI_PRIMO_LIVELLO) -> dict:
     """La scheda finale: quella del master, ma solo dove ha senso.
 
     Ci fidiamo del master per i testi e le scelte, ma controlliamo i numeri:
@@ -473,13 +481,12 @@ def unisci(base: dict, dal_master: dict) -> dict:
         if isinstance(valore, int) and minimo <= valore <= massimo:
             scheda[campo] = valore
 
-    numero("pf_max", 1, 30)
-    numero("ca", 8, 22)
-    numero("iniziativa", -5, 10)
-    numero("oro", 0, 500)
+    for campo in ("pf_max", "ca", "iniziativa", "oro"):
+        numero(campo, *limiti[campo])
     scheda["pf"] = scheda["pf_max"]
     car = dal_master.get("caratteristiche") or {}
-    if all(isinstance(car.get(k), int) and 3 <= car[k] <= 20 for k in ORDINE):
+    minimo, massimo = limiti["caratteristica"]
+    if all(isinstance(car.get(k), int) and minimo <= car[k] <= massimo for k in ORDINE):
         scheda["caratteristiche"] = {k: car[k] for k in ORDINE}
     for campo in ("descrizione", "storia"):
         testo = (dal_master.get(campo) or "").strip()
@@ -490,7 +497,8 @@ def unisci(base: dict, dal_master: dict) -> dict:
     for campo in ("tiri_salvezza", "abilita"):
         coppie = dal_master.get(campo) or []
         if coppie:
-            scheda[campo] = {c["nome"][:40]: c["bonus"] for c in coppie[:20] if -5 <= c["bonus"] <= 15}
+            minimo, massimo = limiti["bonus"]
+            scheda[campo] = {c["nome"][:40]: c["bonus"] for c in coppie[:30] if minimo <= c["bonus"] <= massimo}
     if dal_master.get("attacchi"):
         scheda["attacchi"] = [{"nome": a["nome"][:60], "colpire": a["colpire"], "danni": a["danni"][:80]}
                               for a in dal_master["attacchi"][:8]]
@@ -560,3 +568,65 @@ def controlla_proposta(proposta: dict) -> dict:
         "spiegazione": (proposta.get("spiegazione") or "").strip()[:800],
         "consiglio": (proposta.get("consiglio") or "").strip()[:400],
     }
+
+
+# Le schede di una campagna gia' in corso ------------------------------------
+#
+# Chi porta alla Locanda una campagna che gioca da tempo ha le sue schede, su
+# carta, in PDF o in foto. Il master le legge e le trascrive nel formato della
+# Locanda; il codice, come sempre, controlla i numeri.
+
+SCHEMA_SCHEDA_IMPORTATA = {
+    **SCHEMA_SCHEDA,
+    "properties": {"nome": {"type": "string"}, "giocatore": {"type": "string"},
+                   **SCHEMA_SCHEDA["properties"]},
+    "required": ["nome", "giocatore", *SCHEMA_SCHEDA["required"]],
+}
+SCHEMA_SCHEDE_IMPORTATE = {
+    "type": "object",
+    "properties": {"personaggi": {"type": "array", "items": SCHEMA_SCHEDA_IMPORTATA}},
+    "required": ["personaggi"],
+    "additionalProperties": False,
+}
+
+ISTRUZIONI_SCHEDE_IMPORTATE = """Sei il master della Locanda dei Viandanti, una webapp per giocare a \
+Dungeons and Dragons quinta edizione in italiano. Ti arrivano le schede dei personaggi di una \
+campagna gia' in corso: PDF, foto o testo, anche scritte a mano. Trascrivi ogni personaggio nel \
+formato JSON richiesto, un elemento per personaggio.
+
+- Copia i numeri della scheda cosi' come sono: punti ferita massimi, classe armatura, iniziativa, \
+caratteristiche, bonus. Non riportarli al primo livello: i personaggi hanno il livello che hanno.
+- Se un numero non si legge o manca, ricavalo dalle regole e dagli altri numeri della scheda.
+- descrizione: una riga, nella forma "Specie, classe di livello N, origine o background".
+- giocatore: il nome del giocatore se c'e' sulla scheda, altrimenti una stringa vuota.
+- storia: tre o quattro frasi in terza persona da quello che c'e' sulla scheda (background, \
+tratti, legami, note). Se non c'e' nulla, una frase neutra sul personaggio.
+- Abilita' e tiri salvezza: solo quelli con competenza, o con un bonus scritto sulla scheda.
+- Magie e capacita': nomi italiani, una o due frasi ciascuna, concrete, con dadi e numeri. Tieni \
+una voce "Spazi incantesimo" se il personaggio lancia incantesimi.
+- Traduci in italiano quello che e' in un'altra lingua. I dadi si scrivono come 1d6 o 2d8+3."""
+
+
+def scheda_importata(dal_master: dict) -> dict:
+    """Una scheda trascritta dal master, controllata come quelle nuove ma con i limiti di
+    qualsiasi livello. Si parte da una base neutra, cosi' ogni campo esiste sempre."""
+    nome = (dal_master.get("nome") or "").strip()[:40] or "Senza nome"
+    base = {
+        "nome": nome, "descrizione": "", "pf_max": 10, "pf": 10, "ca": 10, "iniziativa": 0,
+        "caratteristiche": {k: 10 for k in ORDINE}, "oro": 0, "inventario": [],
+        "tiri_salvezza": {}, "abilita": {}, "attacchi": [], "magie": [], "capacita": [],
+    }
+    scheda = unisci(base, dal_master, LIMITI_QUALSIASI)
+    giocatore = (dal_master.get("giocatore") or "").strip()[:40]
+    if giocatore:
+        scheda["giocatore"] = giocatore
+    return scheda
+
+
+def schede_importate(dal_master: dict) -> dict:
+    """Tutte le schede, con chiavi diverse anche se due personaggi hanno lo stesso nome."""
+    personaggi = {}
+    for p in (dal_master.get("personaggi") or [])[:8]:
+        scheda = scheda_importata(p)
+        personaggi[chiave_libera(scheda["nome"], personaggi)] = scheda
+    return personaggi

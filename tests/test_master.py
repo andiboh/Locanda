@@ -806,3 +806,49 @@ def test_proposta_sbagliata_o_vuota(con_master, client):
     assert client.post(f"/api/stanze/{codice}/proposta", json={"idea": "  "}).status_code == 400
     # Una specie che non esiste viene scartata, anche se lo schema non bastasse.
     assert client.post(f"/api/stanze/{codice}/proposta", json={"idea": "un drago mago"}).status_code == 502
+
+
+def test_campagna_in_corso_con_le_schede(con_master, client):
+    import base64
+    scritta = {"titolo": "Le Terre del Nord", "descrizione": "x", "per_chi": "y",
+               "campagna": "# Campagna: Le Terre del Nord\n\n## Prossima scena\n\nAl ponte.",
+               "riassunti": "## Sessione uno\n\nIl drago e' fuggito."}
+    schede = {"personaggi": [{
+        "nome": "Thorin", "giocatore": "Luca", "descrizione": "Nano, guerriero di livello cinque",
+        "storia": "Cerca la sua ascia.", "pf_max": 52, "ca": 19, "iniziativa": 1,
+        "caratteristiche": {"FOR": 18, "DES": 12, "COS": 16, "INT": 10, "SAG": 12, "CAR": 8},
+        "oro": 230, "inventario": ["Ascia"], "tiri_salvezza": [{"nome": "Forza", "bonus": 7}],
+        "abilita": [{"nome": "Atletica", "bonus": 7}],
+        "attacchi": [{"nome": "Ascia bipenne", "colpire": 7, "danni": "1d12+4 taglienti"}],
+        "magie": [], "capacita": [{"nome": "Attacco extra", "descrizione": "Due attacchi."}]}]}
+    finto = con_master([risposta("end_turn", blocco_testo(json.dumps(scritta))),
+                        risposta("end_turn", blocco_testo(json.dumps(schede)))])
+    foto = base64.b64encode(b"\xff\xd8finta").decode()
+    r = client.post("/api/campagne", json={
+        "nome": "Nord", "ambientazione": "in_corso", "master": "umano",
+        "testo": "Appunti: il drago vive sul monte.", "finora": "Abbiamo combattuto il drago.",
+        "schede": [{"nome": "thorin.jpg", "tipo": "image/jpeg", "dati": foto}]})
+    assert r.status_code == 200
+    # Due chiamate: la storia e le schede.
+    storia, lettura = finto.richieste
+    assert "materiale_del_master" in json.dumps(storia["messages"]) and "<finora>" in json.dumps(storia["messages"])
+    assert lettura["messages"][0]["content"][0]["type"] == "image"
+    # Le schede tengono il loro livello: 52 punti ferita, non quelli del primo livello.
+    thorin = campagne.leggi_personaggi("nord")["thorin"]
+    assert thorin["pf_max"] == thorin["pf"] == 52 and thorin["giocatore"] == "Luca"
+    assert "Il drago e' fuggito" in campagne.leggi_testo("nord", "riassunti.md")
+    assert "creano i giocatori" not in campagne.leggi_testo("nord", "campagna.md").lower()
+    assert (campagne.cartella("nord") / "scheda-1.jpg").read_bytes() == b"\xff\xd8finta"
+    assert (campagne.cartella("nord") / "finora.md").exists()
+    # La serata la racconta un essere umano: lo schermo del master e' pronto.
+    assert server.locanda.trova(r.json()["codice"]).master == "umano"
+
+
+def test_campagna_in_corso_vuota_o_con_file_strani(con_master, client):
+    finto = con_master([])
+    r = client.post("/api/campagne", json={"nome": "Nord", "ambientazione": "in_corso"})
+    assert r.status_code == 400
+    r = client.post("/api/campagne", json={"nome": "Nord", "ambientazione": "in_corso", "finora": "Tante cose.",
+                                           "schede": [{"nome": "x.exe", "tipo": "application/x-msdownload", "dati": "AAAA"}]})
+    assert r.status_code == 400 and "PDF o foto" in r.json()["detail"]
+    assert finto.richieste == []
