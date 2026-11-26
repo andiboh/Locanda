@@ -625,3 +625,4 @@ body:has(.sfondo-scena) { background: transparent; }
    e il testo perde contrasto. Resta solo un'ombra dell'immagine. */
 html[data-tema="pergamena"] .sfondo-scena::after,
 html[data-tema="bordo"] .sfondo-scena::after { opacity: 0.9; }
+.tv .voce.master { cursor: pointer; }
