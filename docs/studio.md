@@ -1926,3 +1926,71 @@ Sopra l'immagine c'e' un **velo** del colore del tema, semitrasparente, e il tes
 racconto ha un'ombra morbida. L'immagine si vede, ma non disturba la lettura. Il cambio
 di scena e' una **dissolvenza** di un secondo e mezzo con una transizione CSS
 sull'opacita'.
+
+## Passo trentuno: la musica suonata dal browser
+
+### Perche' non dei file musicali
+
+Per la musica di sottofondo valgono le stesse ragioni delle immagini: brani veri
+vorrebbero dire licenze da controllare e megabyte nel repository. Il browser pero' ha
+dentro un piccolo sintetizzatore: la **Web Audio API**. Con quella la musica si
+compone mentre suona, e non si ripete mai uguale.
+
+### Il grafo audio
+
+La Web Audio funziona come uno studio di registrazione fatto di cavi. Si creano dei
+**nodi** e si collegano tra loro:
+- gli **oscillatori** producono un'onda (sinusoidale, triangolare): sono le "corde";
+- i **gain** regolano il volume, e possono cambiarlo nel tempo: e' cosi' che una nota
+  attacca e poi si spegne;
+- i **filtri** tolgono le frequenze alte e ammorbidiscono il suono;
+- il **convolver** fa il riverbero: gli diamo come "risposta della sala" un rumore che
+  si spegne in tre secondi, generato al momento.
+
+Tutto finisce in un ultimo gain, il volume generale, e poi agli altoparlanti.
+
+### Comporre con regole semplici
+
+`app/static/musica.js` ha quattro **umori**:
+- **locanda**: scala maggiore, note pizzicate come un liuto;
+- **viaggio**: scala pentatonica, suono di flauto, piu' lento;
+- **mistero**: scala minore, note rade come campane;
+- **battaglia**: piu' veloce, con un tamburo.
+
+Ogni umore ha una nota di partenza, una scala e quattro accordi. Ogni otto battiti
+cambia l'accordo del tappeto (tre note tenute, ognuna fatta da due oscillatori appena
+stonati, cosi' il suono "respira"). A ogni battito, con una certa probabilita', suona una
+nota della melodia: la melodia fa una **passeggiata casuale** sulla scala, piccoli passi
+e ogni tanto un salto. Restando dentro la scala, qualsiasi sequenza suona bene.
+
+L'umore segue la scena: il luogo decide tra locanda, viaggio e mistero, la notte
+rallenta tutto, e i nemici in campo fanno partire la battaglia.
+
+### Il tempo: programmare in anticipo
+
+JavaScript non e' preciso al millesimo: se il browser e' occupato, un `setTimeout` puo'
+arrivare in ritardo, e il ritmo zoppicherebbe. La Web Audio invece ha un orologio suo,
+precisissimo. Il trucco classico e' lo **scheduler con anticipo**: ogni decimo di
+secondo una funzione guarda quali battiti cadono nei prossimi trecento millisecondi e
+li prenota sull'orologio audio. Anche se la funzione arriva un po' in ritardo, le note
+suonano al momento giusto.
+
+### Le regole del browser
+
+I browser non lasciano suonare una pagina da sola: serve un gesto, un tocco o un clic
+(**autoplay policy**). Per questo la musica parte sempre da un pulsante, "Musica", sulla
+TV e nella pagina iniziale. Ogni tocco passa da spenta a bassa a media. Il browser si
+ricorda la scelta (`localStorage`, solo su quel dispositivo) e, se era accesa, la
+musica riparte al primo tocco sulla pagina.
+
+### La musica si fa da parte
+
+Quando il narratore legge, la musica scende a un terzo e poi risale. La musica controlla
+dieci volte al secondo se la voce del browser sta parlando o se l'audio di Google sta
+suonando, e sposta il volume con una curva morbida (`setTargetAtTime`), senza scatti.
+
+### Come l'abbiamo provata senza ascoltarla
+
+Una prova automatica non ha orecchie. Abbiamo inserito un **analizzatore** tra la musica
+e l'uscita e misurato, per ogni umore, il picco e il valore medio del segnale: c'e'
+suono, non e' mai muto e non arriva mai al massimo, quindi non distorce.
