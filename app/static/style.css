@@ -94,13 +94,13 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 /* Vista TV -------------------------------------------------------------- */
 
 .tv {
-  min-height: 100vh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
   height: 100vh;
+  display: grid;
+  /* minmax(0, 1fr): il diario prende lo spazio rimasto ma non puo' allargare la pagina */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 2vw 3vw;
-  gap: 2vw;
-  font-size: 2.4vw;
+  gap: 1.5vw;
+  font-size: clamp(20px, 2.1vw, 44px);
 }
 .tv header {
   display: flex;
@@ -112,10 +112,13 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .tv .diario {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 1vw;
-  overflow: hidden;
+  position: relative;
+  overflow-y: auto;          /* se il racconto e' lungo, si scorre invece di tagliarlo */
+  scrollbar-width: none;
+  scroll-behavior: smooth;
 }
+.tv .diario > :first-child { margin-top: auto; } /* voci appoggiate in basso finche' c'e' spazio */
 .tv .voce { margin: 0; }
 .tv .voce .autore { color: var(--oro); }
 .tv .voce.dado { color: var(--testo-tenue); font-style: italic; }
