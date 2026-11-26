@@ -1994,3 +1994,86 @@ suonando, e sposta il volume con una curva morbida (`setTargetAtTime`), senza sc
 Una prova automatica non ha orecchie. Abbiamo inserito un **analizzatore** tra la musica
 e l'uscita e misurato, per ogni umore, il picco e il valore medio del segnale: c'e'
 suono, non e' mai muto e non arriva mai al massimo, quindi non distorce.
+
+## Passo trentadue: la mappa a quadretti
+
+### Che cosa volevamo
+
+Il fratello di Andrea ha chiesto la mappa dei combattimenti con i quadretti e il raggio
+d'azione. Le decisioni prese insieme:
+- un quadretto vale un metro e mezzo, come nel manuale;
+- ogni giocatore muove la sua pedina dal telefono, il master (Claude o umano) muove i
+  nemici;
+- toccando la propria pedina si vede dove ci si puo' muovere e fin dove arrivano le armi;
+- le mappe le disegna il programma, ma chi crea o importa un'avventura puo' caricare le
+  sue.
+
+### La mappa come griglia di caratteri
+
+La mappa e' una lista di stringhe, una per riga, dove ogni carattere e' un quadretto: `.`
+si cammina, `,` e `~` sono terreno difficile (erba alta, acqua bassa: costano il doppio),
+`#` e `T` bloccano (muri, alberi, colonne). E' una **rappresentazione testuale**: facile
+da salvare in JSON, da mandare agli schermi e da leggere in un test.
+
+### Generazione procedurale
+
+`app/mappa.py` costruisce la griglia dall'ambiente della scena, con tecniche diverse:
+- **stanze e corridoi** per i sotterranei: si parte da roccia piena, si scavano rettangoli
+  e si uniscono;
+- un **automa cellulare** per le grotte: si riempie la griglia di muri a caso, poi per
+  quattro volte ogni quadretto diventa muro se attorno ne ha almeno cinque. Il rumore
+  si "smussa" e prende la forma di una caverna;
+- **sparpagliare e macchie** per foreste e paludi: alberi qua e la', chiazze tonde
+  d'acqua.
+
+Un problema delle mappe casuali e' che possono essere impossibili: un muro che taglia in
+due la stanza. Per questo, alla fine, il generatore scava sempre un **sentiero** da
+sinistra a destra, e libera le colonne dove entrano il gruppo e i nemici. Un test prova
+tutti i quattordici ambienti con tre semi diversi e controlla che dal gruppo si arrivi
+sempre ai nemici.
+
+### Quanto lontano posso andare: una visita della griglia
+
+Per colorare i quadretti raggiungibili serve sapere quanto costa arrivare a ciascuno. Si
+usa una **visita in ampiezza** (in inglese breadth-first search): si parte dalla pedina,
+si guardano gli otto vicini, poi i vicini dei vicini, accumulando il costo. Con il
+terreno difficile la strada con meno passi non e' sempre la piu' economica, quindi un
+quadretto si rimette in coda ogni volta che si trova un modo piu' economico di
+raggiungerlo. Ci si ferma quando si supera la velocita' (nove metri, cioe' sei
+quadretti).
+
+Le diagonali costano un passo, come nelle regole del 2024. Per questo la distanza tra
+due quadretti e' la **distanza di Chebyshev**: il massimo tra la differenza orizzontale e
+quella verticale. E la "circonferenza" di una gittata sulla griglia e' un quadrato: e'
+il bordo tratteggiato che si vede sul telefono.
+
+### Lo stesso algoritmo due volte, e chi ha l'ultima parola
+
+L'algoritmo esiste in Python (sul server) e in JavaScript (in `app/static/mappa.js`). Il
+telefono lo usa per colorare subito i quadretti, senza aspettare la rete. Ma il server
+**ricontrolla sempre**: un telefono modificato potrebbe mandare "mi sposto in fondo alla
+mappa". E' la regola d'oro delle applicazioni in rete: **non fidarsi mai del client**.
+
+### Le gittate dalla scheda
+
+Le schede scrivono le armi a parole: "Arco lungo, 1d8+4 perforanti, fino a 45 metri". Il
+telefono cerca i metri nel testo con un'**espressione regolare**. Se non ci sono, usa una
+piccola tabella con le gittate del manuale (fionda nove metri, dardo di fuoco
+trentasei). I nemici a tiro si illuminano.
+
+### Claude e la mappa
+
+Claude non vede la mappa. Riceve invece, nello stato, frasi come "Sulla mappa, la Rana e'
+in mischia con Brina" o "a sei metri da Franco", e ha lo strumento `muovi_nemico`: dice
+solo verso chi e di quanti metri, e la strada attorno agli ostacoli la trova il
+programma con la stessa visita della griglia. E' una divisione dei compiti tipica:
+**il modello decide, il codice calcola**.
+
+### Le mappe caricate
+
+Chi crea un'avventura sua puo' caricare delle immagini: si salvano in `mappe/` dentro la
+campagna e si usano in ordine, una per combattimento. Sopra l'immagine si disegnano i
+quadretti; il programma non sa dove sono i muri disegnati, quindi lascia camminare
+ovunque e si fida del master. Il server consegna solo i file che conosce per nome
+(`mappe_caricate`): chiedere `../campagna.md` restituisce "non trovato". E' la difesa
+contro il **path traversal**, il trucco di uscire dalla cartella con `..`.

@@ -47,6 +47,12 @@
       </div>
       <p id="aspetta" class="pannello tenue aspetta" hidden>Sei pronto. Aspettiamo gli altri giocatori...</p>
 
+      <!-- La mappa del combattimento: compare quando ci sono nemici in scena -->
+      <div id="sezione-mappa" class="pannello sezione-mappa" hidden>
+        <div id="mappa-telefono" class="mappa-telefono"></div>
+        <p id="legenda-mappa" class="tenue piccolo"></p>
+      </div>
+
       <div class="pannello">
         <h1 id="nome"></h1>
         <p id="descrizione" class="tenue"></p>
@@ -127,6 +133,7 @@
 
   <script src="/static/comune.js"></script>
   <script src="/static/narratore.js"></script>
+  <script src="/static/mappa.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
@@ -501,6 +508,13 @@
         setTimeout(() => { window.location.href = "/"; }, 5000);
       }
 
+      // Tocchi la tua pedina, poi un quadretto chiaro: il server controlla e la sposta.
+      const mappaTelefono = Mappa.crea(document.getElementById("mappa-telefono"), {
+        mia: `pg:${chiave}`,
+        legenda: document.getElementById("legenda-mappa"),
+        sposta: (chi, x, y) => canale.invia({ tipo: "muovi", x, y }),
+      });
+
       const canale = apriCanale(codice, { personaggio: chiave }, (messaggio) => {
         if (messaggio.tipo === "tema") {
           applicaTema(messaggio.tema);
@@ -511,6 +525,8 @@
           disegnaScheda(messaggio.stato.personaggi[chiave]);
           disegnaMomento(messaggio.stato);
           disegnaRacconto(messaggio.stato);
+          document.getElementById("sezione-mappa").hidden = !messaggio.stato.mappa;
+          mappaTelefono.aggiorna(messaggio.stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           fineSerata();
         } else if (messaggio.tipo === "voce") {

@@ -55,6 +55,9 @@
       </div>
     </section>
 
+    <!-- La mappa del combattimento, a sinistra del racconto -->
+    <section id="mappa-tv" class="mappa-tv" hidden></section>
+
     <section id="diario" class="diario" hidden></section>
 
     <div class="sotto-diario">
@@ -92,6 +95,7 @@
   <script src="/static/narratore.js"></script>
   <script src="/static/sfondi.js"></script>
   <script src="/static/musica.js"></script>
+  <script src="/static/mappa.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
@@ -412,6 +416,7 @@
       pulsanteChiudi.textContent = "Chiudi la sessione";
     }
 
+    const mappaTv = Mappa.crea(document.getElementById("mappa-tv"), { nomi: true });
     const canale = apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "tema") {
         cambiaTema(messaggio.tema);
@@ -426,6 +431,11 @@
         mostraSfondo(document.getElementById("sfondo-scena"),
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "");
+        // Con la mappa, lo schermo si divide: mappa a sinistra, racconto a destra.
+        const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata;
+        document.querySelector("main.tv").classList.toggle("con-mappa", conMappa);
+        document.getElementById("mappa-tv").hidden = !conMappa;
+        mappaTv.aggiorna(messaggio.stato);
         // La musica segue la scena; con i nemici in campo diventa battaglia.
         Musica.seguiScena(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, (messaggio.stato.nemici || []).length > 0);

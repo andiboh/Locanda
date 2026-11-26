@@ -11,7 +11,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, voce as voce_google
+from app import campagne, dadi, mappa as mappe, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -106,6 +106,12 @@ class Stanza:
     avventure: list = field(default_factory=list)
     # I nemici in scena, mostrati sulla TV: nome, tipo, punti ferita.
     nemici: list = field(default_factory=list)
+    # La mappa a quadretti del combattimento (vedi app/mappa.py), o None se non c'e'.
+    # mappe_proprie: "si'" se il gruppo ha caricato le sue mappe e vuole usarle;
+    # prossima_mappa: quale immagine usare al prossimo combattimento.
+    mappa: dict | None = None
+    mappe_proprie: bool = False
+    prossima_mappa: int = 0
     # Quanto e' dura la partita: "facile", "media", "difficile", "molto_difficile".
     difficolta: str = "media"
     iniziata: bool = False
@@ -138,6 +144,9 @@ class Stanza:
             diario=s.get("diario", []),
             scena=s.get("scena", "La Locanda dei Viandanti"),
             ambiente=s.get("ambiente", "locanda"),
+            mappa=s.get("mappa"),
+            mappe_proprie=s.get("mappe_proprie", False),
+            prossima_mappa=s.get("prossima_mappa", 0),
             momento=s.get("momento", "notte"),
             tema=s.get("tema", "locanda"),
             voce=s.get("voce", "gratis"),
@@ -167,7 +176,8 @@ class Stanza:
         telefoni restano collegati e ricevono subito lo stato nuovo.
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
-        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "tema", "voce", "dadi",
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "mappa",
+                      "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
@@ -255,6 +265,9 @@ class Stanza:
             "conclusa": self.conclusa,
             "avventure": self.avventure,
             "nemici": self.nemici,
+            "mappa": self.mappa,
+            "mappe_proprie": self.mappe_proprie,
+            "prossima_mappa": self.prossima_mappa,
             "costi": self.costi,
         })
 
@@ -276,6 +289,7 @@ class Stanza:
             "conclusa": self.conclusa,
             "avventure": self.avventure,
             "nemici": self.nemici,
+            "mappa": self.vista_mappa(),
             "tiro_atteso": self.tiro_atteso,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
@@ -284,6 +298,32 @@ class Stanza:
             "voce": self.voce,
             "dadi": self.dadi,
             "voci": voci_disponibili(),
+        }
+
+    def chi_al_tavolo(self) -> list[str]:
+        return [k for k in self.partecipanti if k in self.personaggi] or list(self.personaggi)
+
+    def apri_mappa(self, immagine: str | None = None) -> None:
+        """Una mappa nuova per il combattimento: generata dall'ambiente, o un'immagine del gruppo."""
+        self.mappa = mappe.nuova(self.ambiente, f"{self.scena}|{len(self.diario)}", immagine)
+        self.allinea_mappa()
+
+    def allinea_mappa(self) -> None:
+        if self.mappa is not None:
+            mappe.allinea(self.mappa, self.personaggi, self.chi_al_tavolo(), self.nemici)
+
+    def vista_mappa(self) -> dict | None:
+        """La mappa per gli schermi: griglia, pedine, e quanti quadretti fa ogni personaggio."""
+        if self.mappa is None:
+            return None
+        self.allinea_mappa()
+        immagine = self.mappa.get("immagine")
+        return {
+            "griglia": self.mappa["griglia"],
+            "ambiente": self.mappa.get("ambiente", self.ambiente),
+            "immagine": f"/api/stanze/{self.codice}/mappe/{immagine}" if immagine else None,
+            "pedine": self.mappa["pedine"],
+            "velocita": {k: mappe.velocita(p) for k, p in self.personaggi.items()},
         }
 
     def annota(self, voce: dict) -> None:

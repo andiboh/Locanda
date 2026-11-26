@@ -74,6 +74,15 @@
             <input id="note-in_corso" maxlength="2000" autocomplete="off" placeholder="Per esempio: siamo al quinto livello, Luca gioca il nano">
             <p class="tenue piccolo">Il master Claude legge tutto una volta e prepara la storia, i riassunti e le schede. Poi potete giocare anche con il master umano.</p>
           </div>
+          <!-- Le mappe dei combattimenti: le genera il programma, o le caricate voi -->
+          <div class="scelta-mappe">
+            <p>Le mappe per i combattimenti?</p>
+            <div id="mappe-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Mappe"></div>
+            <div id="carica-mappe" hidden>
+              <label for="file-mappe">Le vostre mappe: immagini, anche più di una, nell'ordine dei combattimenti</label>
+              <input type="file" id="file-mappe" multiple accept="image/png,image/jpeg,image/webp">
+            </div>
+          </div>
           </section>
           <section class="passo-nuova" data-passo="nome" hidden>
           <p>Come si chiama la vostra campagna?</p>
@@ -206,15 +215,16 @@
     // Le scelte della partita: chi fa il master e quanto e' difficile. Ogni
     // opzione e' un pulsante; le scelte valgono sia per la demo sia per una
     // campagna nuova. Senza chiave API si gioca solo con un master umano.
-    const scelte = { master: "pieno", difficolta: "media", gruppo: null, ambientazione: null, personaggi: "nuovi" };
+    const scelte = { master: "pieno", difficolta: "media", gruppo: null, ambientazione: null, personaggi: "nuovi", mappe: "generate" };
     const TITOLI = {
       master: { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" },
       difficolta: { facile: "Facile", media: "Media", difficile: "Difficile", molto_difficile: "Molto difficile" },
       ambientazione: {},  // arrivano dal server con il catalogo
       personaggi: { nuovi: "Li create voi", pronti: "Già pronti" },
       gruppo: { pronte: "Ambientazioni pronte", vostra: "Un'avventura vostra" },
+      mappe: { generate: "Le genera il programma", proprie: "Carico le mie" },
     };
-    const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [], gruppo: [] };
+    const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [], gruppo: [], mappe: [] };
 
     function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
       gruppi[tipo].push(contenitore);
@@ -260,6 +270,7 @@
           c.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.chiave === scelte[tipo]));
         }
       }
+      document.getElementById("carica-mappe").hidden = scelte.mappe !== "proprie";
       // Con il master umano, il consiglio sul tablet o il portatile.
       document.querySelectorAll(".avviso-master").forEach((p) => { p.hidden = scelte.master !== "umano"; });
     }
@@ -319,6 +330,11 @@
         disegnaScelta(document.getElementById(`master-${luogo}`), "master", modalita_master, senzaClaude);
         disegnaScelta(document.getElementById(`difficolta-${luogo}`), "difficolta", difficolta);
       }
+      gruppi.mappe = [];
+      disegnaScelta(document.getElementById("mappe-nuova"), "mappe", {
+        generate: "Ogni combattimento ha la sua, disegnata dal luogo della scena.",
+        proprie: "Immagini vostre, con i quadretti sopra.",
+      });
       gruppi.personaggi = [];
       disegnaScelta(document.getElementById("personaggi-nuova"), "personaggi", {
         nuovi: "Ognuno crea il suo dal telefono, prima di cominciare.",
@@ -415,6 +431,7 @@
         } else if (scelte.ambientazione === "in_corso") {
           Object.assign(richiesta, await leggiCampagnaInCorso());
         }
+        if (scelte.gruppo === "vostra" && scelte.mappe === "proprie") richiesta.mappe = await leggiMappe();
       } catch (e) {
         errore.textContent = e.message;
         return;
@@ -461,6 +478,16 @@
       const { testo, pdf } = await leggiMateriale("file-avventura", "testo-avventura");
       if (!pdf && !testo.trim()) throw new Error("Caricate un file o incollate il testo dell'avventura.");
       return { testo, pdf, note: document.getElementById("note-avventura").value };
+    }
+
+    async function leggiMappe() {
+      const files = [...document.getElementById("file-mappe").files];
+      if (files.length === 0) throw new Error("Caricate almeno una mappa, oppure lasciatele generare al programma.");
+      if (files.length > 10) throw new Error("Al massimo dieci mappe.");
+      if (files.reduce((somma, f) => somma + f.size, 0) > 20 * 1024 * 1024) {
+        throw new Error("Le mappe sono troppo grandi: al massimo venti megabyte in tutto.");
+      }
+      return Promise.all(files.map(async (f) => ({ nome: f.name, tipo: f.type, dati: await inBase64(f) })));
     }
 
     async function leggiCampagnaInCorso() {

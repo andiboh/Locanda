@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, creazione, dadi
+from app import campagne, creazione, dadi, mappa as mappe
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -125,6 +125,10 @@ sconfitti, in fuga o convinti) usa togli_nemici. I punti ferita dei nemici sono 
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
+- Con aggiungi_nemici compare sulla TV la mappa a quadretti (un quadretto, un metro e mezzo): i \
+giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemico. Nello stato \
+trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
+togli_nemici la mappa sparisce.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
 piu' vicino tra quelli disegnati e il momento del giorno: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
@@ -341,6 +345,22 @@ def strumenti(stanza: Stanza) -> list[dict]:
             },
         },
         {
+            "name": "muovi_nemico",
+            "description": "Muove un nemico sulla mappa verso un personaggio: il programma trova la "
+            "strada attorno agli ostacoli e si ferma accanto, se ci arriva. Restituisce la distanza rimasta.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "nome": {"type": "string", "description": "Il nome del nemico, come in scena."},
+                    "verso": {"type": "string", "enum": chi},
+                    "metri": {"type": "integer", "description": "Il movimento del nemico, di solito nove."},
+                },
+                "required": ["nome", "verso", "metri"],
+                "additionalProperties": False,
+            },
+        },
+        {
             "name": "ferisci_nemico",
             "description": "Cambia i punti ferita di un nemico in scena: negativo per i danni, "
             "positivo se si cura. A zero il nemico e' sconfitto e la TV lo mostra.",
@@ -442,6 +462,14 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             pf = max(1, nuovo["pf"])
             tipo = nuovo["tipo"] if nuovo["tipo"] in TIPI_NEMICO else "mostro"
             stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf})
+        # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
+        # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
+        if stanza.mappa is None:
+            proprie = campagne.mappe_caricate(stanza.campagna) if stanza.mappe_proprie else []
+            immagine = proprie[stanza.prossima_mappa % len(proprie)] if proprie else None
+            if proprie:
+                stanza.prossima_mappa += 1
+            stanza.apri_mappa(immagine)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"nemici_in_scena": [n["nome"] for n in stanza.nemici]})
 
@@ -457,8 +485,39 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
 
     if nome == "togli_nemici":
         stanza.nemici = []
+        stanza.mappa = None
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"nemici_in_scena": []})
+
+    if nome == "muovi_nemico":
+        if stanza.mappa is None:
+            raise ValueError("Non c'e' una mappa: prima aggiungi i nemici.")
+        stanza.allinea_mappa()
+        rimasta = mappe.muovi_verso(stanza.mappa, f"nemico:{dati['nome']}", f"pg:{dati['verso']}",
+                                    mappe.quadretti(max(0, int(dati.get("metri") or 9))))
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"distanza_metri": rimasta * mappe.METRI_PER_QUADRETTO, "in_mischia": rimasta <= 1})
+
+    # Solo per il master umano: spostare una pedina qualsiasi, cambiare o togliere la mappa.
+    if nome == "muovi_pedina":
+        if stanza.mappa is None:
+            raise ValueError("Non c'e' una mappa.")
+        stanza.allinea_mappa()
+        mappe.muovi(stanza.mappa, str(dati["chi"]), int(dati["x"]), int(dati["y"]), None)
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"mosso": dati["chi"]})
+
+    if nome == "mappa":
+        azione = dati.get("azione")
+        if azione == "togli":
+            stanza.mappa = None
+        elif azione == "immagine":
+            proprie = campagne.mappe_caricate(stanza.campagna)
+            stanza.apri_mappa(proprie[int(dati["indice"])])
+        else:
+            stanza.apri_mappa()
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"mappa": stanza.mappa is not None})
 
     if nome == "cambia_scena":
         stanza.scena = str(dati["titolo"])[:80]
@@ -490,6 +549,11 @@ def stato_per_il_master(stanza: Stanza) -> str:
     for n in stanza.nemici:
         stato = "sconfitto" if n["pf"] == 0 else f"{n['pf']} punti ferita su {n['pf_max']}"
         righe.append(f"Nemico in scena, {n['nome']}: {stato}.")
+    if stanza.mappa is not None:
+        stanza.allinea_mappa()
+        nomi = {f"pg:{k}": p["nome"] for k, p in stanza.personaggi.items()}
+        nomi |= {f"nemico:{n['nome']}": n["nome"] for n in stanza.nemici}
+        righe.extend(mappe.descrivi(stanza.mappa, nomi))
     return "\n".join(righe)
 
 

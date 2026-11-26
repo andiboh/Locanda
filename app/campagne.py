@@ -195,6 +195,7 @@ def crea_scritta(nome: str, campagna_md: str, personaggi: str = "nuovi", fonti: 
     (destinazione / "personaggi.json").write_text(json.dumps(elenco, ensure_ascii=False, indent=2) + "\n",
                                                   encoding="utf-8")
     for nome_fonte, dati in fonti or []:
+        (destinazione / nome_fonte).parent.mkdir(exist_ok=True)  # le mappe stanno in mappe/
         (destinazione / nome_fonte).write_bytes(dati)
     scrivi_salvataggio(id_campagna, {"nome": nome.strip(), "sessione": 1})
     return id_campagna
@@ -207,6 +208,17 @@ def prepara_demo() -> None:
         shutil.rmtree(destinazione)
     shutil.copytree(CARTELLA_DEMO, destinazione)
     scrivi_salvataggio(ID_DEMO, {"nome": NOME_DEMO, "sessione": 1})
+
+
+# Le mappe caricate dal gruppo per i combattimenti: immagini nella sottocartella mappe.
+TIPI_MAPPA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
+def mappe_caricate(id_campagna: str) -> list[str]:
+    cartella_mappe = cartella(id_campagna) / "mappe"
+    if not cartella_mappe.is_dir():
+        return []
+    return sorted(f.name for f in cartella_mappe.iterdir() if f.suffix.lower() in TIPI_MAPPA)
 
 
 def leggi_testo(id_campagna: str, file: str) -> str:
