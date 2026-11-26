@@ -46,6 +46,35 @@
       diario.append(p);
       // Sulla TV teniamo solo le ultime voci, grandi e leggibili.
       while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
+      inquadra();
+    }
+
+    // Se il testo non sta tutto sullo schermo, mostriamo l'inizio dell'ultimo
+    // racconto del master, cosi' si legge dall'inizio. Altrimenti il fondo.
+    function inquadra() {
+      const racconti = diario.querySelectorAll(".voce.master");
+      const ultimo = racconti[racconti.length - 1];
+      clearInterval(scorrimento);
+      if (ultimo && ultimo === diario.lastElementChild) {
+        diario.scrollTop = ultimo.offsetTop;
+        // Se il racconto e' piu' lungo dello schermo, dopo qualche secondo
+        // scorre piano verso il basso, al ritmo di chi legge.
+        setTimeout(scorriPiano, 5000);
+      } else {
+        diario.scrollTop = diario.scrollHeight;
+      }
+    }
+
+    let scorrimento = null;
+    function scorriPiano() {
+      clearInterval(scorrimento);
+      scorrimento = setInterval(() => {
+        const fine = diario.scrollHeight - diario.clientHeight;
+        if (diario.scrollTop >= fine - 1) return clearInterval(scorrimento);
+        diario.style.scrollBehavior = "auto";
+        diario.scrollTop += 1;
+        diario.style.scrollBehavior = "";
+      }, 40);
     }
 
     function mostraMasterAlLavoro(attivo) {
