@@ -1567,3 +1567,44 @@ anonima puo' mancare, e la pagina deve funzionare lo stesso.
 Un dettaglio: ricaricando la pagina il racconto si ridisegna, ma non si rilegge ad
 alta voce. Si legge solo cio' che arriva di nuovo, altrimenti ogni ricarica farebbe
 ripartire il master dall'inizio.
+
+## Passo ventitre: due modi di creare un personaggio
+
+Il percorso passo passo (classe, specie, origine) va bene per chi conosce il gioco.
+Chi non lo conosce, invece, non sa cosa sia un "warlock", ma sa benissimo cosa
+vorrebbe essere: "un vecchio marinaio che parla con il mare e cura le ferite". Per
+lui c'e' il secondo modo: lo racconta a parole e il master traduce il desiderio nelle
+scelte delle regole.
+
+### La proposta non decide niente
+
+Il master non crea il personaggio: **propone** classe, specie e origine, spiega
+perche' e aggiunge un consiglio ("se lo vuoi piu' devoto, un chierico"). Il giocatore
+puo' accettare o toccare "Cambia qualcosa": si passa al percorso passo passo con le
+scelte del master gia' segnate, e si cambia solo quello che non convince. Il
+racconto scritto all'inizio diventa la storia del personaggio, che il master poi
+sviluppa nella scheda.
+
+E' un principio che torna spesso quando si costruisce con un modello linguistico:
+il modello **suggerisce**, la persona **decide**, il codice **controlla**. Nessuno dei
+tre fa il lavoro degli altri.
+
+### Lo schema con "enum"
+
+Il master deve rispondere con chiavi che la Locanda conosce, come "druido", e non
+con "Druido", "druida" o una classe inventata. Gli output strutturati lo garantiscono
+con **enum**: nello schema JSON, per il campo classe, si elenca l'insieme delle
+risposte possibili, e il modello non puo' uscirne. Lo schema si costruisce dal codice
+(`list(CLASSI)`), quindi se un giorno si aggiunge una classe, la proposta la conosce
+da sola.
+
+Poi, per prudenza, `controlla_proposta` verifica di nuovo le chiavi. Sembra doppio
+lavoro, ma e' la regola dei dati che arrivano da fuori: un test lo prova dando al
+master finto una specie "drago", e la Locanda risponde con un errore chiaro invece
+di creare una scheda rotta.
+
+### Un'altra scelta, chiesta da Andrea
+
+Il percorso passo passo ora parte dalla **classe**, non dalla specie. La classe e' la
+scelta che cambia di piu' il modo di giocare, e anche il manuale del 2024 la mette
+per prima.

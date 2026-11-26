@@ -382,6 +382,31 @@ def scelte_creazione():
     return creazione.catalogo()
 
 
+class IdeaPersonaggio(BaseModel):
+    nome: str = ""
+    idea: str
+
+
+@app.post("/api/stanze/{codice}/proposta")
+async def proponi_personaggio(codice: str, richiesta: IdeaPersonaggio):
+    """Il giocatore racconta il personaggio che vorrebbe; il master propone le scelte.
+
+    Non crea ancora niente: restituisce specie, classe e origine, che il telefono
+    mostra al giocatore. Poi la scheda nasce come sempre, da crea_personaggio.
+    """
+    stanza = trova_o_404(codice)
+    if master is None:
+        raise HTTPException(503, "Serve Claude per farsi guidare dal master: scegli passo passo.")
+    idea = richiesta.idea.strip()
+    if len(idea) < 3:
+        raise HTTPException(400, "Racconta almeno qualcosa del personaggio che vorresti")
+    try:
+        return await master.proponi_personaggio(stanza, richiesta.nome.strip()[:40], idea[:1500])
+    except Exception as errore:
+        log.exception("Il master non ha proposto un personaggio.")
+        raise HTTPException(502, "Il master non ha risposto. Riprova, o scegli passo passo.") from errore
+
+
 @app.post("/api/stanze/{codice}/personaggi")
 async def crea_personaggio(codice: str, richiesta: NuovoPersonaggio):
     """Un giocatore crea il suo personaggio dal telefono.
