@@ -115,6 +115,18 @@
     let stato = null;
     let canale = null;
     let opzioniTiro = [];
+    // Come sul telefono: se la chiusura della serata arriva mentre lo schermo e'
+    // spento, ce ne accorgiamo dal numero di sessione al ricollegamento.
+    let sessioneIniziale = null;
+    let finita = false;
+
+    function fineSerata() {
+      if (finita) return;
+      finita = true;
+      mostraAvviso("La sessione è chiusa e salvata. Grazie, master! Torniamo alla pagina iniziale...");
+      document.querySelectorAll(".vista-master, .schede-master").forEach((el) => { el.hidden = true; });
+      setTimeout(() => { window.location.href = "/"; }, 5000);
+    }
 
     const $ = (id) => document.getElementById(id);
     const nuovo = (tag, classe, testo) => {
@@ -386,6 +398,8 @@
       if (!(await caricaMateriale())) return;
       canale = apriCanale(codice, { m: chiave }, (messaggio) => {
         if (messaggio.tipo === "stato") {
+          if (sessioneIniziale === null) sessioneIniziale = messaggio.stato.sessione;
+          if (messaggio.stato.sessione > sessioneIniziale) return fineSerata();
           disegna(messaggio.stato);
         } else if (messaggio.tipo === "voce" && stato) {
           stato.diario.push(messaggio.voce);
@@ -400,7 +414,7 @@
         } else if (messaggio.tipo === "errore") {
           errore(messaggio.testo);
         } else if (messaggio.tipo === "sessione_chiusa") {
-          mostraAvviso("La sessione è chiusa e salvata. Grazie, master!");
+          fineSerata();
         }
       });
     })();

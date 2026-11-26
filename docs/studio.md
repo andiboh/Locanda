@@ -1714,3 +1714,25 @@ intero davanti alla pagina che dice "il master sta scrivendo".
 Nella cartella della campagna restano i file caricati: gli appunti, `finora.md`, le
 schede (`scheda-1.jpg`, ...). Se la trascrizione ha sbagliato qualcosa, l'originale c'e'
 ancora, e si puo' correggere a mano `personaggi.json` guardando la foto.
+
+## Passo ventisei: il messaggio perso del telefono in standby
+
+Nella prima prova vera Andrea ha chiuso la sessione dalla TV, ma il telefono del
+giocatore e lo schermo del master non sono tornati alla pagina iniziale. Il server
+manda il messaggio "sessione chiusa" a tutti gli schermi collegati, ma un telefono con
+lo schermo spento **non e' collegato**: il sistema chiude il WebSocket per risparmiare
+batteria, e il messaggio va perso. Quando il telefono si riaccende, il canale si
+ricollega da solo e riceve lo stato della stanza, ma il messaggio di chiusura non arriva
+piu'.
+
+La regola generale: un messaggio che dice "e' successo qualcosa" si puo' perdere; lo
+**stato** invece si rimanda a ogni ricollegamento. Quindi le cose importanti vanno
+ricavate anche dallo stato. Qui basta il numero di sessione: il telefono ricorda quello
+con cui e' entrato, e se al ricollegamento lo stato ne porta uno piu' alto, la serata e'
+finita mentre dormiva. Lo schermo del master fa lo stesso, e ora anche lui torna alla
+pagina iniziale.
+
+Per provarlo nel browser automatico abbiamo "spento" il telefono a mano: uno script
+sostituisce `WebSocket` con una versione che tiene da parte i canali aperti, cosi' la
+prova puo' chiuderli e impedire i ricollegamenti per qualche secondo, come fa un
+telefono in standby.
