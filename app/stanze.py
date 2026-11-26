@@ -78,6 +78,9 @@ class Stanza:
     sessione: int = 1
     diario: list = field(default_factory=list)
     scena: str = "La Locanda dei Viandanti"
+    # L'immagine di sfondo sulla TV: un ambiente disegnato e il momento del giorno.
+    ambiente: str = "locanda"
+    momento: str = "notte"
     tema: str = "locanda"
     voce: str = "gratis"
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
@@ -134,6 +137,8 @@ class Stanza:
             sessione=s.get("sessione", 1),
             diario=s.get("diario", []),
             scena=s.get("scena", "La Locanda dei Viandanti"),
+            ambiente=s.get("ambiente", "locanda"),
+            momento=s.get("momento", "notte"),
             tema=s.get("tema", "locanda"),
             voce=s.get("voce", "gratis"),
             dadi=s.get("dadi", "virtuali"),
@@ -162,7 +167,7 @@ class Stanza:
         telefoni restano collegati e ricevono subito lo stato nuovo.
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
-        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema", "voce", "dadi",
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
@@ -233,6 +238,8 @@ class Stanza:
             "nome": self.nome_campagna,
             "sessione": self.sessione,
             "scena": self.scena,
+            "ambiente": self.ambiente,
+            "momento": self.momento,
             "tema": self.tema,
             "voce": self.voce,
             "dadi": self.dadi,
@@ -258,6 +265,8 @@ class Stanza:
             "campagna": self.nome_campagna,
             "sessione": self.sessione,
             "scena": self.scena,
+            "ambiente": self.ambiente,
+            "momento": self.momento,
             "personaggi": self.personaggi,
             "al_tavolo": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,

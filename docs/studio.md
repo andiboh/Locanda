@@ -1853,3 +1853,76 @@ Lo schermo del master umano mostra la storia, i tiri, i personaggi e i nemici in
 su un telefono si sta stretti. Quando si sceglie il master umano compare un consiglio:
 meglio un tablet o un portatile. E' un **avviso contestuale**: compare solo quando
 serve, invece di stare sempre in pagina.
+
+## Passo trenta: le immagini delle scene, disegnate dal programma
+
+### Il problema
+
+Andrea voleva un'immagine di sfondo per ogni scena: il canneto di notte, il porto al
+tramonto. Le strade possibili erano tre:
+- **generare le immagini con un servizio a pagamento**: belle, ma ogni immagine costa e
+  serve un'altra chiave;
+- **scaricare immagini da internet**: bisogna controllare la licenza di ognuna, e il
+  repository diventerebbe pesante;
+- **disegnarle con il codice**: gratis, leggere, senza licenze, sempre disponibili.
+
+Abbiamo scelto la terza.
+
+### Che cos'e' SVG
+
+**SVG** e' un formato di immagine fatto di testo: invece di milioni di puntini colorati
+contiene istruzioni come "un cerchio qui, di questo raggio, di questo colore". Il browser
+le legge e disegna. Il vantaggio: l'immagine e' nitida a qualsiasi grandezza (perfetta
+per una TV), pesa pochissimo, e si puo' costruire con JavaScript come una stringa.
+
+### Come si costruisce un paesaggio
+
+Il file `app/static/sfondi.js` disegna quattordici ambienti (locanda, villaggio, citta',
+porto, mare, foresta, palude, montagna, strada, rovine, castello, tempio, grotta,
+sotterraneo), ognuno in tre momenti del giorno: giorno, tramonto, notte.
+
+Il trucco e' la **profondita' a strati**, quella dei teatrini di carta: un cielo con una
+sfumatura, poi un crinale lontano chiaro, uno medio piu' scuro, e davanti le sagome
+quasi nere (alberi, case, canne). Basta questo perche' l'occhio veda distanza.
+
+I colori stanno in una tabella per momento del giorno: la stessa palude cambia
+completamente tra il giorno e la notte, senza ridisegnare niente.
+
+### Il caso, ma ripetibile
+
+Se gli alberi fossero sempre nello stesso posto, tutte le foreste sarebbero uguali. Se
+fossero casuali a ogni disegno, la scena cambierebbe ogni volta che la TV si ricollega.
+La soluzione e' un **generatore pseudocasuale con seme**: una funzione che produce
+numeri che sembrano casuali, ma partendo dallo stesso seme produce sempre la stessa
+sequenza. Il seme e' il titolo della scena: "Il canneto di notte" e "La palude del
+vecchio" sono due paludi diverse, ma ognuna e' sempre uguale a se stessa.
+
+### Un errore istruttivo: gli id duplicati
+
+Nella prima prova tutte le immagini avevano il cielo della notte. Il motivo: dentro un
+SVG le sfumature hanno un nome (`id="cielo"`) e le forme le usano per nome. Con due SVG
+nella stessa pagina, entrambi con `id="cielo"`, il browser usa sempre il primo. Sulla
+TV succede durante la dissolvenza, quando la scena vecchia e quella nuova convivono per
+un secondo. La correzione: ogni disegno aggiunge ai suoi id un suffisso casuale. Regola
+generale: **un id deve essere unico in tutta la pagina**.
+
+### Chi sceglie lo sfondo
+
+- Il **master Claude**: lo strumento `cambia_scena` ora chiede, oltre al titolo,
+  l'ambiente e il momento. Sono un `enum`, un elenco chiuso: Claude non puo' inventare un
+  ambiente che non esiste.
+- Il **master umano**: accanto al titolo ha due menu a tendina; e ogni scena preparata
+  ha il pulsante "Porta qui la scena", che cambia titolo e sfondo con un tocco.
+- La **preparazione** (`master.json`) ha ambiente e momento per ogni scena.
+
+Il server controlla comunque: un ambiente sconosciuto viene ignorato e lo sfondo resta
+quello di prima. Due test lo verificano, e un terzo controlla che ogni ambiente
+dell'elenco Python sia davvero disegnato nel file JavaScript: due elenchi in due
+linguaggi diversi rischiano di separarsi, e il test se ne accorge.
+
+### Leggibilita'
+
+Sopra l'immagine c'e' un **velo** del colore del tema, semitrasparente, e il testo del
+racconto ha un'ombra morbida. L'immagine si vede, ma non disturba la lettura. Il cambio
+di scena e' una **dissolvenza** di un secondo e mezzo con una transizione CSS
+sull'opacita'.

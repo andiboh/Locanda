@@ -90,6 +90,10 @@
       <div class="pannello">
         <h2 class="sottotitolo">Scena</h2>
         <input id="nuova-scena" maxlength="80" placeholder="Il titolo in alto sulla TV">
+        <div class="riga-sfondo">
+          <select id="scena-ambiente" aria-label="Immagine di sfondo"></select>
+          <select id="scena-momento" aria-label="Momento del giorno"></select>
+        </div>
         <button type="button" id="cambia-scena" class="secondario">Cambia scena</button>
       </div>
     </section>
@@ -124,6 +128,7 @@
   </main>
 
   <script src="/static/comune.js"></script>
+  <script src="/static/sfondi.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const chiave = new URLSearchParams(window.location.search).get("m") || "";
@@ -249,6 +254,13 @@
         const blocco = nuovo("details", "pannello scena-master");
         blocco.open = i === 0;
         blocco.append(nuovo("summary", "", scena.titolo));
+        // Un tocco porta la scena sulla TV: titolo in alto e immagine di sfondo.
+        const porta = nuovo("button", "secondario piccolo porta-scena",
+          `Porta qui la scena: ${AMBIENTI[scena.ambiente] || "La locanda"}, ${(MOMENTI[scena.momento] || "notte").toLowerCase()}`);
+        porta.type = "button";
+        porta.addEventListener("click", () => strumento("cambia_scena",
+          { titolo: scena.titolo.replace(/^Scena \S+, /, "").replace(/^./, (c) => c.toUpperCase()), ambiente: scena.ambiente || "locanda", momento: scena.momento || "notte" }));
+        blocco.append(porta);
         scena.brani.forEach((testo, j) => {
           const id = `${i}-${j}`;
           const brano = nuovo("div", "brano");
@@ -425,10 +437,20 @@
       $("racconto").value = "";
     });
 
+    // Le scelte dello sfondo: gli ambienti disegnati e il momento del giorno.
+    for (const [id, voci] of [["scena-ambiente", AMBIENTI], ["scena-momento", MOMENTI]]) {
+      $(id).replaceChildren(...Object.entries(voci).map(([chiave, nome]) => {
+        const o = nuovo("option", "", nome);
+        o.value = chiave;
+        return o;
+      }));
+    }
+    $("scena-momento").value = "notte";
+
     $("cambia-scena").addEventListener("click", () => {
       const titolo = $("nuova-scena").value.trim();
       if (!titolo) return;
-      strumento("cambia_scena", { titolo });
+      strumento("cambia_scena", { titolo, ambiente: $("scena-ambiente").value, momento: $("scena-momento").value });
       $("nuova-scena").value = "";
     });
 

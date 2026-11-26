@@ -17,7 +17,7 @@ leggendo campagna.md e i riassunti: e' la "sessione dedicata alla storia".
 import json
 
 from app import campagne
-from app.master import TIPI_NEMICO
+from app.master import AMBIENTI, MOMENTI, TIPI_NEMICO
 
 FILE = "master.json"
 
@@ -30,11 +30,13 @@ SCHEMA = {
                 "type": "object",
                 "properties": {
                     "titolo": {"type": "string"},
+                    "ambiente": {"type": "string", "enum": list(AMBIENTI)},
+                    "momento": {"type": "string", "enum": list(MOMENTI)},
                     "brani": {"type": "array", "items": {"type": "string"}},
                     "note": {"type": "string"},
                     "nemici": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["titolo", "brani", "note", "nemici"],
+                "required": ["titolo", "ambiente", "momento", "brani", "note", "nemici"],
                 "additionalProperties": False,
             },
         },
@@ -66,6 +68,8 @@ campagna.md e i riassunti delle serate passate. Rispondi in JSON con:
 - scene: le scene della parte da giocare adesso, a partire dalla Prossima scena, nell'ordine in cui \
 probabilmente arriveranno. Per ogni scena:
   - titolo: breve, come "Scena uno, la Locanda del Mulino";
+  - ambiente e momento: lo sfondo disegnato piu' vicino al luogo e il momento del giorno, per \
+l'immagine sulla TV;
   - brani: da tre a sei testi da leggere ai giocatori, che il master manda sulla TV uno alla volta. \
 Il primo apre la scena. Gli altri coprono i momenti probabili e le scelte principali: cosa vedono \
 entrando, cosa dice un personaggio non giocante, cosa succede se riescono o falliscono una prova, \
@@ -101,6 +105,8 @@ def pulisci(dal_master: dict) -> dict:
     for s in (dal_master.get("scene") or [])[:20]:
         scene.append({
             "titolo": str(s.get("titolo", "")).strip()[:80] or "Scena",
+            "ambiente": s.get("ambiente") if s.get("ambiente") in AMBIENTI else "locanda",
+            "momento": s.get("momento") if s.get("momento") in MOMENTI else "notte",
             "brani": [str(b).strip()[:1200] for b in (s.get("brani") or [])[:10] if str(b).strip()],
             "note": str(s.get("note", "")).strip()[:2000],
             "nemici": [str(x)[:40] for x in (s.get("nemici") or [])[:10]],

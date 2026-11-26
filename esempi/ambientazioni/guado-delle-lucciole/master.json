@@ -2,6 +2,8 @@
   "scene": [
     {
       "titolo": "Scena uno, la Locanda del Mulino",
+      "ambiente": "locanda",
+      "momento": "notte",
       "brani": [
         "È sera al Guado delle Lucciole. La sala comune della Locanda del Mulino profuma di pane e di fumo di legna. Fuori, il fiume Lento scorre nel buio, e nel buio non brilla niente: nessuna lucciola, nemmeno una.",
         "Dietro il bancone, il locandiere Teobaldo asciuga un boccale senza guardarlo. «Trent'anni che faccio questo mestiere» dice a nessuno in particolare. «Trent'anni di estati con le lucciole sul guado. E quest'anno niente. Come se qualcuno le avesse spente.»",
@@ -13,6 +15,8 @@
     },
     {
       "titolo": "Scena due, il canneto di notte",
+      "ambiente": "palude",
+      "momento": "notte",
       "brani": [
         "Il canneto si chiude alle vostre spalle come una porta. L'acqua vi arriva alle ginocchia, nera e tiepida, e ogni passo affonda nel fango. Le canne sono più alte di voi e frusciano anche dove non c'è vento.",
         "Nel fango, tra le radici, ci sono impronte piccole, di scarponi da ragazzo. Vanno dritte verso il cuore della palude, senza esitare, come se chi le ha lasciate seguisse qualcosa che solo lui poteva vedere.",
@@ -20,10 +24,14 @@
         "Un gracidare profondo, poi un altro, poi un altro ancora. Dall'acqua emergono quattro rane grandi come cani, con occhi gialli e bocche larghe abbastanza da inghiottire un braccio. Vi sbarrano il passo."
       ],
       "note": "Prova di Sopravvivenza o di Percezione, classe difficoltà undici, per trovare le impronte di Nico (secondo brano). Se la prova fallisce, terzo brano: si perde tempo, e le rane attaccano di sorpresa. Le rane giganti difendono il passaggio: si possono evitare con una prova di Furtività di gruppo, classe difficoltà dodici, o spaventare con il fuoco. Fuggono quando ne restano due.",
-      "nemici": ["Rana gigante"]
+      "nemici": [
+        "Rana gigante"
+      ]
     },
     {
       "titolo": "Scena tre, la luce",
+      "ambiente": "palude",
+      "momento": "notte",
       "brani": [
         "Davanti a voi, sospesa sopra una pozza scura, c'è la luce. È bianca e fredda, non scalda e non illumina niente attorno a sé. Si muove piano, contro il vento, e sembra aspettarvi.",
         "Una voce sottile vi chiama per nome. È gentile, quasi affettuosa, e promette che oltre la pozza c'è tutto quello che state cercando. Basta fare un passo. Solo un passo.",
@@ -31,10 +39,14 @@
         "Il fuoco fatuo si spegne con un sibilo, come una candela nell'acqua. Per un istante il canneto è buio. Poi, una alla volta, piccole luci verdi si alzano dalle canne: prima dieci, poi cento, poi un cielo intero."
       ],
       "note": "Il fuoco fatuo attira i viandanti verso le pozze profonde. Chi sente la voce fa un tiro salvezza su Saggezza, classe difficoltà dodici: se fallisce, cammina verso la pozza per un turno. È difficile da colpire e si rende invisibile se è ferito. Ha divorato la luce delle lucciole per diventare più forte. Si può anche attirare lontano con una luce più forte, un incantesimo di luce o un simbolo sacro: in quel caso usa il quarto brano senza combattere.",
-      "nemici": ["Fuoco fatuo"]
+      "nemici": [
+        "Fuoco fatuo"
+      ]
     },
     {
       "titolo": "Scena quattro, il vecchio ponte",
+      "ambiente": "rovine",
+      "momento": "notte",
       "brani": [
         "Il canneto si apre sul fiume. Davanti a voi c'è il vecchio ponte di pietra, crollato a metà molti anni fa. Su uno dei piloni, in mezzo alla corrente, una figura magra stringe le ginocchia al petto. È un ragazzo, e trema.",
         "«Siete veri?» grida Nico con la voce rotta. «La luce mi ha portato qui e poi se n'è andata. L'acqua è salita. Non so nuotare!» La corrente tra la riva e il pilone è veloce e scura.",
