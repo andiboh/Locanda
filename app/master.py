@@ -99,6 +99,10 @@ titoli o grassetti: la sintesi vocale li legge male.
 - Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
 - Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
 - Dai spazio a tutti i giocatori al tavolo: ognuno deve avere momenti propri.
+- Chiudi sempre il tuo racconto con un'ultima riga che dice a chi tocca, nella forma \
+"Tocca a: Nome" oppure "Tocca a: Nome, Nome" con i nomi dei personaggi, oppure "Tocca a: tutti". \
+Se chiedi a tutti cosa fanno, aspetterai l'azione di ognuno prima di continuare; se ti rivolgi a \
+uno solo, solo lui potra' scrivere. Quella riga non viene letta ad alta voce.
 
 Regole e strumenti:
 - Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
@@ -704,6 +708,24 @@ class Master:
         messaggi = [*stanza.storia, {"role": "user", "content": RICHIESTA_RIASSUNTO}]
         _, contenuto = await self._chiama(stanza, messaggi, tool_choice={"type": "none"})
         return testo_di(contenuto)
+
+
+def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str]]:
+    """Toglie dal racconto l'ultima riga "Tocca a: ..." e dice a chi tocca.
+
+    nomi va dal nome del personaggio alla sua chiave. Restituisce il racconto
+    pulito e le chiavi dei personaggi attesi (vuoto: chiunque puo' scrivere).
+    """
+    righe = testo.rstrip().split("\n")
+    ultima = righe[-1].strip().strip("*_ ") if righe else ""
+    if not ultima.lower().startswith("tocca a"):
+        return testo, []
+    pulito = "\n".join(righe[:-1]).rstrip()
+    chi = ultima.split(":", 1)[-1].lower()
+    if "tutti" in chi:
+        return pulito, list(nomi.values())
+    attesi = [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
+    return pulito, attesi
 
 
 def testo_di(contenuto: list[dict]) -> str:

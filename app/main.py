@@ -41,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, campagne, creazione, dadi, mappa, preparazione, rete, su_misura, voce
-from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento
+from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
@@ -773,11 +773,21 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
     voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
     if voce is None:
         return
+    # Il master ha chiesto ad altri: l'azione di chi non e' di turno non conta.
+    if voce["tipo"] == "azione" and stanza.attesi:
+        if personaggio not in stanza.attesi or personaggio in stanza.hanno_scritto:
+            return
+        stanza.hanno_scritto.append(personaggio)
     stanza.annota(voce)
     await stanza.trasmetti({"tipo": "voce", "voce": voce})
     stanza.novita.append(descrivi(voce))
     stanza.salva()
     if voce["tipo"] == "azione" and master_di(stanza) is not None and stanza.iniziata:
+        # Se il master ha chiesto a piu' giocatori, parte solo quando hanno scritto tutti.
+        if stanza.attesi and len(stanza.hanno_scritto) < len(stanza.attesi):
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+            return
+        stanza.attesi, stanza.hanno_scritto = [], []
         avvia_in_sottofondo(turno_master(stanza))
 
 
@@ -941,6 +951,10 @@ async def turno_master(stanza: Stanza) -> None:
         await imposta_al_lavoro(stanza, True)
         try:
             testo = await master_di(stanza).turno(stanza, novita, stanza.trasmetti)
+            # L'ultima riga "Tocca a: ..." dice di chi e' il turno, e non si legge.
+            al_tavolo = {stanza.personaggi[k]["nome"]: k for k in stanza.chi_al_tavolo()}
+            testo, stanza.attesi = separa_turno(testo or "", al_tavolo)
+            stanza.hanno_scritto = []
             voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
         except TiroAnnullato:
             # La sessione si sta chiudendo mentre il master aspettava un dado.
@@ -972,8 +986,8 @@ async def turno_master(stanza: Stanza) -> None:
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
         if capitolo is not None:
             await stanza.trasmetti({"tipo": "voce", "voce": capitolo})
-        if titolo:
-            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        # Lo stato dice anche a chi tocca adesso: telefoni e TV si aggiornano.
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
 async def chiudi_sessione(stanza: Stanza) -> None:
@@ -1018,6 +1032,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
+        stanza.attesi, stanza.hanno_scritto = [], []
         # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
         stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, None
         if testo:

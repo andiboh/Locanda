@@ -31,16 +31,19 @@
         <p id="pronti" class="tenue"></p>
         <!-- Le impostazioni sono gia' state scelte creando la partita: qui si
              vedono in una riga, e si cambiano solo aprendo il pannello. -->
-        <button id="apri-impostazioni" class="secondario impostazioni-partita" aria-expanded="false" aria-controls="impostazioni-tv">
+        <button id="apri-impostazioni" class="secondario impostazioni-partita" aria-haspopup="dialog">
           <strong>Impostazioni della partita</strong>
           <span id="riassunto-impostazioni"></span>
         </button>
-        <div id="impostazioni-tv" class="impostazioni-tv" hidden>
+        <!-- Un pop-up sopra la pagina: cosi' si vede subito, anche su un portatile -->
+        <dialog id="impostazioni-tv" class="impostazioni-tv">
+          <h2>Impostazioni della partita</h2>
           <div id="master-tv" class="master-tv"></div>
           <div id="difficolta-tv" class="master-tv"></div>
           <div id="voce-tv" class="master-tv"></div>
           <div id="dadi-tv" class="master-tv"></div>
-        </div>
+          <button id="chiudi-impostazioni" type="button">Fatto</button>
+        </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -69,6 +72,7 @@
       </p>
       <p id="conclusa" class="conclusa" hidden>Avventura conclusa. Premete "Chiudi la sessione" per salvarla.</p>
       <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
+      <p id="turno" class="pensa" hidden></p>
       <p id="attiva-voce" class="attiva-voce" hidden>Toccate lo schermo per sentire la voce del master.</p>
     </div>
   </main>
@@ -202,6 +206,18 @@
       document.getElementById("pensa").hidden = !attivo || tiroInAttesa !== null;
     }
 
+    // A chi tocca: "Franco, Luna: scrivete le vostre azioni", e quanti hanno scritto.
+    const IN_PAROLE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei"];
+    function mostraTurno(stato) {
+      const attesi = stato.attesi || [], scritto = (stato.hanno_scritto || []).length;
+      const nomi = attesi.map((k) => stato.personaggi[k]?.nome || k).join(", ");
+      const riga = document.getElementById("turno");
+      riga.hidden = attesi.length === 0 || stato.master_al_lavoro;
+      riga.textContent = attesi.length > 1
+        ? `${nomi}: scrivete le vostre azioni. Hanno scritto ${IN_PAROLE[scritto] || scritto} su ${IN_PAROLE[attesi.length] || attesi.length}.`
+        : `Tocca a ${nomi}: scrivi la tua azione.`;
+    }
+
     // Prima di cominciare: i pulsanti da uno a cinque e chi ha gia' premuto Inizia.
     function disegnaAttesa(stato) {
       // Fino a cinque giocatori: chi non ha un personaggio lo crea dal telefono.
@@ -286,10 +302,12 @@
       const modi = Object.keys(stato.voci);
       angolo.dataset.prossima = modi[(modi.indexOf(stato.voce) + 1) % modi.length];
     }
-    document.getElementById("apri-impostazioni").addEventListener("click", (e) => {
-      const pannello = document.getElementById("impostazioni-tv");
-      pannello.hidden = !pannello.hidden;
-      e.currentTarget.setAttribute("aria-expanded", !pannello.hidden);
+    const finestraImpostazioni = document.getElementById("impostazioni-tv");
+    document.getElementById("apri-impostazioni").addEventListener("click", () => finestraImpostazioni.showModal());
+    document.getElementById("chiudi-impostazioni").addEventListener("click", () => finestraImpostazioni.close());
+    // Un clic fuori dalla finestra la chiude, come il pulsante Fatto.
+    finestraImpostazioni.addEventListener("click", (e) => {
+      if (e.target === finestraImpostazioni) finestraImpostazioni.close();
     });
 
     // I dadi: virtuali, oppure dadi veri sul tavolo (il giocatore scrive il numero uscito).
@@ -474,6 +492,7 @@
           inquadra();
         }
         mostraMasterAlLavoro(stato.master_al_lavoro);
+        mostraTurno(stato);
       } else if (messaggio.tipo === "voce") {
         // Si leggono ad alta voce solo i racconti nuovi del master, non quelli
         // che ricompaiono quando la pagina si ricarica.
@@ -481,6 +500,7 @@
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);
+        if (messaggio.al_lavoro) document.getElementById("turno").hidden = true;
       } else if (messaggio.tipo === "sessione_chiusa") {
         narratore.zitto();
         // Un saluto di qualche secondo, poi si torna alla pagina iniziale.

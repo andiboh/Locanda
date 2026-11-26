@@ -855,3 +855,48 @@ def test_campagna_in_corso_vuota_o_con_file_strani(con_master, client):
                                            "schede": [{"nome": "x.exe", "tipo": "application/x-msdownload", "dati": "AAAA"}]})
     assert r.status_code == 400 and "PDF o foto" in r.json()["detail"]
     assert finto.richieste == []
+
+
+def test_separa_turno():
+    nomi = {"Franco": "franco", "Luna Bianca": "luna"}
+    assert master_mod.separa_turno("Che fate?\nTocca a: tutti", nomi) == ("Che fate?", ["franco", "luna"])
+    assert master_mod.separa_turno("Luna, cosa vedi?\n**Tocca a: Luna**", nomi) == ("Luna, cosa vedi?", ["luna"])
+    assert master_mod.separa_turno("Nessuna riga finale.", nomi) == ("Nessuna riga finale.", [])
+
+
+def test_il_master_aspetta_le_azioni_di_tutti(con_master, client):
+    finto = con_master([
+        risposta("end_turn", blocco_testo("Il ponte trema. Che fate?\nTocca a: tutti")),
+        risposta("end_turn", blocco_testo("Pim, il ponte regge?\nTocca a: Pim")),
+        risposta("end_turn", blocco_testo("Regge.")),
+    ])
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    partita_iniziata(codice, "ilda", "pim")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=ilda") as uno, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=pim") as due:
+        for ws in (tv, uno, due):
+            ws.receive_json()
+        uno.send_json({"tipo": "azione", "testo": "Guardo il ponte"})
+        voce = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert voce["voce"]["testo"] == "Il ponte trema. Che fate?"  # la riga del turno non si legge
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
+        assert sorted(stato["attesi"]) == ["ilda", "pim"]
+
+        uno.send_json({"tipo": "azione", "testo": "Mi aggrappo alla corda"})
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
+        assert stato["hanno_scritto"] == ["ilda"]
+        assert len(finto.richieste) == 1  # il master aspetta Pim
+
+        due.send_json({"tipo": "azione", "testo": "Corro dall'altra parte"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
+        assert stato["attesi"] == ["pim"]
+        # Ora tocca solo a Pim: l'azione di Ilda non fa partire il master.
+        uno.send_json({"tipo": "azione", "testo": "Intervengo io"})
+        due.send_json({"tipo": "azione", "testo": "Salto"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+
+    secondo = finto.richieste[1]["messages"][-1]["content"]
+    assert "Mi aggrappo alla corda" in secondo and "Corro dall'altra parte" in secondo
+    assert "Intervengo io" not in finto.richieste[2]["messages"][-1]["content"]

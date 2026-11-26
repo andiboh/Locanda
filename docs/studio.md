@@ -2098,3 +2098,17 @@ Durante la prova sul portatile sono emersi due problemi, utili da capire perché
 **Secondo: lo scorrimento automatico combatteva con la mano.** Il diario scorre da solo seguendo la voce, impostando la posizione ogni cinquanta millisecondi. Se l'utente provava a scorrere, il programma lo riportava subito indietro. La soluzione è semplice: appena si usa la rotellina, si tocca lo schermo o si preme un tasto sul diario, lo scorrimento automatico si ferma. Regola generale: un automatismo deve sempre cedere il passo alla persona.
 
 In più, toccando un racconto del master lo si riascolta: comodo anche per verificare che l'audio funzioni.
+
+## Dopo la prima serata: il pop-up delle impostazioni e i turni dei giocatori
+
+La prima partita vera con due giocatori ha mostrato due cose da sistemare.
+
+**Le impostazioni che non si notavano.** Premendo "Impostazioni della partita", le righe comparivano sotto il pulsante, fuori dallo schermo del portatile: sembrava che non succedesse nulla. Ora si apre un pop-up sopra la pagina. In HTML esiste un elemento fatto apposta, dialog: con il comando showModal il browser lo mette in primo piano, scurisce il resto della pagina e lo chiude anche con il tasto Esc. Non serve costruire a mano lo sfondo scuro o il blocco dei clic: ci pensa il browser, ed è anche più accessibile per chi usa un lettore di schermo.
+
+**I turni.** Prima ogni azione scritta da un telefono faceva partire subito il master. Con due giocatori succedeva questo: il master chiedeva "che fate?", Franco rispondeva per primo e il master ripartiva senza aspettare Luna. La soluzione ha tre parti.
+
+1. **Il master dice a chi tocca.** Nelle istruzioni gli chiediamo di chiudere ogni racconto con una riga come "Tocca a: tutti" oppure "Tocca a: Luna". È un piccolo protocollo di testo tra il programma e il modello: costa pochissimo, perché è una riga sola, e il programma la toglie prima di mostrarla e leggerla ad alta voce. Si poteva usare uno strumento apposito, ma avrebbe richiesto una chiamata in più al modello a ogni turno.
+2. **Il server tiene il conto.** La stanza ricorda chi è atteso e chi ha già scritto. Un'azione di chi non è atteso viene ignorata, una seconda azione dello stesso giocatore pure. Il master riparte solo quando hanno scritto tutti gli attesi, e riceve le azioni insieme, in un unico turno. Il controllo sta sul server e non solo sul telefono: un telefono rimasto con la pagina vecchia non può aggirarlo.
+3. **Gli schermi lo mostrano.** La TV scrive per esempio "Franco, Luna: scrivete le vostre azioni. Hanno scritto uno su due." Sul telefono di chi non è di turno, o di chi ha già scritto, la casella dell'azione si blocca con un avviso.
+
+Se il master dimentica la riga finale, nessuno è bloccato e tutto funziona come prima: è una scelta prudente, perché un errore del modello non deve mai fermare la partita.
