@@ -778,3 +778,31 @@ def test_dal_qr_si_entra_senza_parola(client, monkeypatch):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/{codice}") as tv:
             tv.receive_json()
+
+
+def test_il_master_propone_un_personaggio_dall_idea(con_master, client):
+    codice = client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"}).json()["codice"]
+    # Senza Claude il modo "a parole" non c'e'.
+    r = client.post(f"/api/stanze/{codice}/proposta", json={"idea": "un vecchio marinaio guaritore"})
+    assert r.status_code == 503
+    proposta = {"specie": "umano", "classe": "druido", "origine": "guida",
+                "spiegazione": "Un druido parla con il mare.", "consiglio": "Oppure un chierico?"}
+    finto = con_master([risposta("end_turn", blocco_testo(json.dumps(proposta)))])
+    r = client.post(f"/api/stanze/{codice}/proposta", json={"nome": "Baldo", "idea": "un vecchio marinaio guaritore"})
+    assert r.json() == proposta
+    richiesta = finto.richieste[0]
+    # Lo schema permette solo le chiavi che la Locanda conosce.
+    schema = richiesta["output_config"]["format"]["schema"]
+    assert "druido" in schema["properties"]["classe"]["enum"]
+    assert "marinaio" in json.dumps(richiesta["messages"], ensure_ascii=False)
+    # La proposta non crea ancora nessun personaggio.
+    assert server.locanda.trova(codice).personaggi == {}
+
+
+def test_proposta_sbagliata_o_vuota(con_master, client):
+    codice = client.post("/api/campagne", json={"nome": "Nuova", "personaggi": "nuovi"}).json()["codice"]
+    con_master([risposta("end_turn", blocco_testo(json.dumps(
+        {"specie": "drago", "classe": "mago", "origine": "sapiente", "spiegazione": "", "consiglio": ""})))])
+    assert client.post(f"/api/stanze/{codice}/proposta", json={"idea": "  "}).status_code == 400
+    # Una specie che non esiste viene scartata, anche se lo schema non bastasse.
+    assert client.post(f"/api/stanze/{codice}/proposta", json={"idea": "un drago mago"}).status_code == 502

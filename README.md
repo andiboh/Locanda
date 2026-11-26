@@ -11,9 +11,11 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   Locanda. Le campagne si possono fissare in cima all'elenco con la puntina. La campagna si apre in una **stanza**, che
   mostra un codice di quattro lettere.
 - Ogni giocatore entra dal telefono con quel codice, o inquadrando il QR, e sceglie il
-  suo personaggio, oppure **lo crea da zero**: nome, specie, classe, origine e due righe
-  su com'e'. La Locanda fa i conti con le regole e il master scrive la scheda completa,
-  con magie, equipaggiamento e storia. Una campagna nuova puo' partire senza personaggi. La TV chiede in quanti giocate; quando tutti hanno premuto **Inizia**
+  suo personaggio, oppure **lo crea da zero** in due modi: passo passo (classe, specie,
+  origine e due righe su com'e'), oppure **a parole**, raccontando che personaggio vorrebbe:
+  il master propone classe, specie e origine, e il giocatore accetta o cambia. La Locanda
+  fa i conti con le regole e il master scrive la scheda completa, con magie,
+  equipaggiamento e storia. Una campagna nuova puo' partire senza personaggi. La TV chiede in quanti giocate; quando tutti hanno premuto **Inizia**
   sul telefono, il master apre la storia. Racconta solo per i personaggi al tavolo e
   calibra i nemici sul loro numero.
 - I dadi li tirano i giocatori: quando serve una prova, un attacco, un danno o un tiro

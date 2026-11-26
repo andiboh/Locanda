@@ -601,6 +601,20 @@ class Master:
             richiesta, creazione.SCHEMA_SCHEDA, max_tokens=8000)
         return creazione.unisci(base, dal_master)
 
+    async def proponi_personaggio(self, stanza: Stanza, nome: str, idea: str) -> dict:
+        """Dall'idea scritta dal giocatore, specie, classe e origine adatte.
+
+        Come per la scheda, una chiamata a parte e piccola, quindi il modello
+        economico quando il master della serata e' umano.
+        """
+        modello = MODELLI.get(stanza.master, MODELLI["economico"])
+        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:3000]
+        richiesta = f"Nome del personaggio: {nome or 'non ancora scelto'}\n\nCosa vorrebbe il giocatore:\n{idea}"
+        proposta = await self.risposta_json(
+            stanza, modello, f"{creazione.istruzioni_proposta()}\n\n# Ambientazione\n\n{ambientazione}",
+            richiesta, creazione.schema_proposta(), max_tokens=4000)
+        return creazione.controlla_proposta(proposta)
+
     async def riassunto(self, stanza: Stanza) -> str:
         """Chiede al master il riassunto della sessione, senza toccare la storia."""
         if not stanza.storia:

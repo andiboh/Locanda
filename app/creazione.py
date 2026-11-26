@@ -499,3 +499,64 @@ def unisci(base: dict, dal_master: dict) -> dict:
             scheda[campo] = [{"nome": v["nome"][:60], "descrizione": v["descrizione"][:400]}
                              for v in dal_master[campo][:20]]
     return scheda
+
+
+# Il primo modo di creare un personaggio: il giocatore lo racconta a parole e il
+# master propone specie, classe e origine che gli somigliano. Il giocatore poi
+# accetta o cambia: la proposta e' un punto di partenza, non una decisione.
+
+def schema_proposta() -> dict:
+    """Lo schema della risposta del master.
+
+    Con "enum" il master puo' scegliere solo tra le chiavi che la Locanda conosce:
+    una classe inventata, o scritta in un altro modo, non puo' arrivare.
+    """
+    return {
+        "type": "object",
+        "properties": {
+            "specie": {"type": "string", "enum": list(SPECIE)},
+            "classe": {"type": "string", "enum": list(CLASSI)},
+            "origine": {"type": "string", "enum": list(ORIGINI)},
+            "spiegazione": {"type": "string"},
+            "consiglio": {"type": "string"},
+        },
+        "required": ["specie", "classe", "origine", "spiegazione", "consiglio"],
+        "additionalProperties": False,
+    }
+
+
+def istruzioni_proposta() -> str:
+    elenco = lambda d: "\n".join(f"- {k}: {v['nome']}, {v['frase']}" for k, v in d.items())
+    return f"""Sei il master di una partita di Dungeons and Dragons quinta edizione, regole \
+2024, in italiano. Un giocatore descrive a parole il personaggio che vorrebbe giocare. Il tuo \
+compito e' tradurre il suo desiderio nelle scelte delle regole: una specie, una classe e \
+un'origine tra quelle qui sotto, usando le chiavi esatte.
+
+- Segui il giocatore: se nomina una classe o una specie, o qualcosa che ci somiglia molto, \
+sceglila. Dove non dice nulla, scegli quello che rende meglio l'idea.
+- spiegazione: due o tre frasi rivolte al giocatore, con il tu, che dicono perche' queste \
+scelte rendono il personaggio che ha in mente.
+- consiglio: una frase sola, con un'alternativa da valutare se l'idea si poteva leggere in \
+un altro modo, oppure una domanda per arricchire la storia.
+- Italiano pulito, numeri in parole, niente abbreviazioni.
+
+# Specie
+{elenco(SPECIE)}
+
+# Classi
+{elenco(CLASSI)}
+
+# Origini
+{elenco(ORIGINI)}"""
+
+
+def controlla_proposta(proposta: dict) -> dict:
+    """Una seconda rete: lo schema gia' lo impone, ma i dati di un modello si controllano."""
+    for campo, elenco in (("specie", SPECIE), ("classe", CLASSI), ("origine", ORIGINI)):
+        if proposta.get(campo) not in elenco:
+            raise ValueError(f"Il master ha proposto una {campo} che non esiste")
+    return {
+        "specie": proposta["specie"], "classe": proposta["classe"], "origine": proposta["origine"],
+        "spiegazione": (proposta.get("spiegazione") or "").strip()[:800],
+        "consiglio": (proposta.get("consiglio") or "").strip()[:400],
+    }

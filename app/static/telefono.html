@@ -16,7 +16,7 @@
       <h1>Scegli il tuo personaggio</h1>
       <p id="nessun-personaggio" class="tenue" hidden>Non ci sono ancora personaggi: crea il tuo.</p>
       <div id="elenco-personaggi" class="scelta"></div>
-      <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span>Scegli specie e classe, il master scrive la scheda</span></button>
+      <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span id="apri-creazione-frase">Scegli classe, specie e origine, una cosa alla volta</span></button>
     </section>
 
     <!-- Creare un personaggio da zero, un passo alla volta -->
@@ -155,6 +155,9 @@
       const apri = document.getElementById("apri-creazione");
       apri.hidden = !dati.creazione_aperta;
       apri.onclick = () => apriCreazione(dati.master_crea_schede);
+      if (dati.master_crea_schede) {
+        document.getElementById("apri-creazione-frase").textContent = "Raccontalo al master, o scegli tu passo passo";
+      }
       for (const [chiave, p] of Object.entries(dati.personaggi)) {
         // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
         // telefono resta selezionabile (magari e' il tuo, ricaricato), ma si vede.
@@ -183,15 +186,22 @@
     let creato = null;       // la chiave dell'ultimo personaggio creato, per rifarlo
     let conClaude = false;
 
-    const PASSI = [
-      { titolo: "Come si chiama?", disegna: (corpo) => {
-          corpo.append(campo("nome", "Il nome del personaggio", "Per esempio: Brina"),
-                       campo("giocatore", "E tu come ti chiami?", "Il tuo nome"));
-        }, pronto: () => bozza.nome.trim() !== "" },
-      { titolo: "Di che specie è?", disegna: (corpo) => corpo.append(elencoScelte("specie", catalogo.specie)),
-        pronto: () => bozza.specie !== null },
+    // Due modi di creare il personaggio, con gli stessi primi e ultimi passi:
+    // - passo passo: si sceglie la classe, poi la specie, poi l'origine;
+    // - a parole: il giocatore racconta cosa vorrebbe e il master propone le
+    //   scelte, che si possono accettare o cambiare.
+    const PASSO_NOME = { titolo: "Come si chiama?", disegna: (corpo) => {
+        corpo.append(campo("nome", "Il nome del personaggio", "Per esempio: Brina"),
+                     campo("giocatore", "E tu come ti chiami?", "Il tuo nome"));
+      }, pronto: () => bozza.nome.trim() !== "" };
+    let proposta = null;     // la proposta del master, nel modo a parole
+
+    const PASSI_PASSO = [
+      PASSO_NOME,
       { titolo: "Che cosa sa fare?", disegna: (corpo) => corpo.append(elencoScelte("classe", catalogo.classi)),
         pronto: () => bozza.classe !== null },
+      { titolo: "Di che specie è?", disegna: (corpo) => corpo.append(elencoScelte("specie", catalogo.specie)),
+        pronto: () => bozza.specie !== null },
       { titolo: "Da dove viene?", disegna: (corpo) => corpo.append(elencoScelte("origine", catalogo.origini)),
         pronto: () => bozza.origine !== null },
       { titolo: "Com'è?", disegna: (corpo) => {
@@ -220,6 +230,112 @@
           corpo.append(p, nota);
         }, pronto: () => true },
     ];
+    const PASSO_RIEPILOGO = PASSI_PASSO[PASSI_PASSO.length - 1];
+
+    const PASSI_RACCONTO = [
+      PASSO_NOME,
+      { titolo: "Che personaggio vorresti?", disegna: (corpo) => {
+          const etichetta = document.createElement("label");
+          etichetta.textContent = "Raccontalo con parole tue: cosa sa fare, com'è, da dove viene. Il master ti propone la classe, la specie e l'origine giuste.";
+          const area = document.createElement("textarea");
+          area.maxLength = 1500;
+          area.value = bozza.storia;
+          area.placeholder = "Per esempio: un vecchio marinaio che parla con il mare e sa curare le ferite";
+          area.addEventListener("input", () => { bozza.storia = area.value; aggiornaAvanti(); });
+          etichetta.append(area);
+          corpo.append(etichetta);
+        }, pronto: () => bozza.storia.trim().length >= 3, avanti: chiediProposta },
+      { titolo: "La proposta del master", disegna: (corpo) => {
+          const scelte = document.createElement("div");
+          scelte.className = "proposta";
+          for (const [chiave, elenco, etichetta] of [["classe", "classi", "Classe"], ["specie", "specie", "Specie"], ["origine", "origini", "Origine"]]) {
+            const riga = document.createElement("p");
+            riga.innerHTML = "<span class='tenue'></span> <strong></strong>";
+            riga.querySelector("span").textContent = etichetta;
+            riga.querySelector("strong").textContent = catalogo[elenco][bozza[chiave]].nome;
+            scelte.append(riga);
+          }
+          const spiegazione = document.createElement("p");
+          spiegazione.textContent = proposta.spiegazione;
+          corpo.append(scelte, spiegazione);
+          if (proposta.consiglio) {
+            const consiglio = document.createElement("p");
+            consiglio.className = "tenue";
+            consiglio.textContent = proposta.consiglio;
+            corpo.append(consiglio);
+          }
+          // Per cambiare si passa al modo passo passo, con le scelte del master
+          // gia' segnate: si tocca solo quello che non convince.
+          const cambia = document.createElement("button");
+          cambia.type = "button";
+          cambia.className = "secondario";
+          cambia.textContent = "Cambia qualcosa";
+          cambia.addEventListener("click", () => { passi = PASSI_PASSO; vaiAlPasso(1); });
+          corpo.append(cambia);
+        }, pronto: () => true },
+      PASSO_RIEPILOGO,
+    ];
+    let passi = PASSI_PASSO;
+
+    async function chiediProposta() {
+      const corpo = document.getElementById("crea-corpo");
+      const attesa = document.createElement("p");
+      attesa.className = "pensa";
+      attesa.textContent = "Il master pensa al tuo personaggio...";
+      corpo.replaceChildren(attesa);
+      document.getElementById("crea-pulsanti").hidden = true;
+      const risposta = await fetch(`/api/stanze/${codice}/proposta`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: bozza.nome, idea: bozza.storia }),
+      });
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        vaiAlPasso(passo);
+        document.getElementById("crea-errore").textContent = dati.detail || "Il master non ha risposto. Riprova.";
+        return;
+      }
+      proposta = dati;
+      Object.assign(bozza, { classe: dati.classe, specie: dati.specie, origine: dati.origine });
+      vaiAlPasso(passo + 1);
+    }
+
+    // Il primo schermo, quando c'e' Claude: come vuoi creare il personaggio?
+    function sceltaModo() {
+      const corpo = document.getElementById("crea-corpo");
+      const titolo = document.createElement("h2");
+      titolo.className = "sottotitolo";
+      titolo.textContent = "Come vuoi crearlo?";
+      const gruppo = document.createElement("div");
+      gruppo.className = "scelta-master";
+      for (const [testo, frase, elenco] of [
+        ["Lo racconto a parole", "Scrivi che personaggio vorresti, il master ti propone le scelte", PASSI_RACCONTO],
+        ["Scelgo passo passo", "Classe, specie e origine, una cosa alla volta", PASSI_PASSO],
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondario";
+        b.innerHTML = "<strong></strong><span></span>";
+        b.querySelector("strong").textContent = testo;
+        b.querySelector("span").textContent = frase;
+        b.addEventListener("click", () => { passi = elenco; vaiAlPasso(0); });
+        gruppo.append(b);
+      }
+      const annulla = document.createElement("button");
+      annulla.type = "button";
+      annulla.className = "secondario";
+      annulla.textContent = "Annulla";
+      annulla.addEventListener("click", chiudiCreazione);
+      corpo.replaceChildren(titolo, gruppo, annulla);
+      document.getElementById("crea-passo").textContent = "";
+      document.getElementById("crea-errore").textContent = "";
+      document.getElementById("crea-pulsanti").hidden = true;
+    }
+
+    function chiudiCreazione() {
+      document.getElementById("crea").hidden = true;
+      document.getElementById("scelta").hidden = false;
+    }
 
     function campo(chiave, etichettaTesto, segnaposto) {
       const etichetta = document.createElement("label");
@@ -259,7 +375,7 @@
     }
 
     function aggiornaAvanti() {
-      document.getElementById("crea-avanti").disabled = !PASSI[passo].pronto();
+      document.getElementById("crea-avanti").disabled = !passi[passo].pronto();
     }
 
     function vaiAlPasso(numero) {
@@ -267,14 +383,14 @@
       const corpo = document.getElementById("crea-corpo");
       const titolo = document.createElement("h2");
       titolo.className = "sottotitolo";
-      titolo.textContent = PASSI[passo].titolo;
+      titolo.textContent = passi[passo].titolo;
       corpo.replaceChildren(titolo);
-      PASSI[passo].disegna(corpo);
-      document.getElementById("crea-passo").textContent = `Passo ${NUMERI[passo]} di ${NUMERI[PASSI.length - 1]}`;
+      passi[passo].disegna(corpo);
+      document.getElementById("crea-passo").textContent = `Passo ${NUMERI[passo]} di ${NUMERI[passi.length - 1]}`;
       document.getElementById("crea-errore").textContent = "";
       document.getElementById("crea-pulsanti").hidden = false;
-      document.getElementById("crea-indietro").textContent = passo === 0 ? "Annulla" : "Indietro";
-      document.getElementById("crea-avanti").textContent = passo === PASSI.length - 1 ? "Crea il personaggio" : "Avanti";
+      document.getElementById("crea-indietro").textContent = passo === 0 && !conClaude ? "Annulla" : "Indietro";
+      document.getElementById("crea-avanti").textContent = passo === passi.length - 1 ? "Crea il personaggio" : "Avanti";
       aggiornaAvanti();
       window.scrollTo(0, 0);
     }
@@ -284,19 +400,22 @@
       if (!catalogo) catalogo = await (await fetch("/api/creazione")).json();
       document.getElementById("scelta").hidden = true;
       document.getElementById("crea").hidden = false;
-      vaiAlPasso(0);
+      if (claude) sceltaModo();
+      else { passi = PASSI_PASSO; vaiAlPasso(0); }
     }
 
     document.getElementById("crea-indietro").addEventListener("click", () => {
       if (passo === 0) {
-        document.getElementById("crea").hidden = true;
-        document.getElementById("scelta").hidden = false;
+        // Con Claude si torna alla scelta del modo, senza si chiude.
+        if (conClaude) sceltaModo();
+        else chiudiCreazione();
       } else {
         vaiAlPasso(passo - 1);
       }
     });
     document.getElementById("crea-avanti").addEventListener("click", () => {
-      if (passo < PASSI.length - 1) vaiAlPasso(passo + 1);
+      if (passi[passo].avanti) passi[passo].avanti();
+      else if (passo < passi.length - 1) vaiAlPasso(passo + 1);
       else creaPersonaggio();
     });
 
@@ -315,7 +434,7 @@
       });
       const dati = await risposta.json().catch(() => ({}));
       if (!risposta.ok) {
-        vaiAlPasso(PASSI.length - 1);
+        vaiAlPasso(passi.length - 1);
         document.getElementById("crea-errore").textContent = dati.detail || "Qualcosa non ha funzionato. Riprova.";
         return;
       }
