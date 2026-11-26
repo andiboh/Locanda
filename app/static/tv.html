@@ -27,9 +27,18 @@
         <p>In quanti giocate stasera?</p>
         <div id="numero-giocatori" class="numero-giocatori"></div>
         <p id="pronti" class="tenue"></p>
-        <div id="master-tv" class="master-tv"></div>
-        <div id="difficolta-tv" class="master-tv"></div>
-        <div id="voce-tv" class="master-tv"></div>
+        <!-- Le impostazioni sono gia' state scelte creando la partita: qui si
+             vedono in una riga, e si cambiano solo aprendo il pannello. -->
+        <button id="apri-impostazioni" class="secondario impostazioni-partita" aria-expanded="false" aria-controls="impostazioni-tv">
+          <strong>Impostazioni della partita</strong>
+          <span id="riassunto-impostazioni"></span>
+        </button>
+        <div id="impostazioni-tv" class="impostazioni-tv" hidden>
+          <div id="master-tv" class="master-tv"></div>
+          <div id="difficolta-tv" class="master-tv"></div>
+          <div id="voce-tv" class="master-tv"></div>
+          <div id="dadi-tv" class="master-tv"></div>
+        </div>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -253,10 +262,45 @@
       const angolo = document.getElementById("voce-angolo");
       const nome = stato.voci[stato.voce];
       angolo.textContent = stato.voce === "nessuna" ? "Voce spenta" : nome[0].toUpperCase() + nome.slice(1);
+      // Prima di cominciare la voce si sceglie nelle impostazioni: il pulsante in
+      // basso serve solo durante la partita.
+      angolo.hidden = !stato.iniziata;
       // Un tocco passa al modo successivo: senza voce, gratis, a consumo.
       const modi = Object.keys(stato.voci);
       angolo.dataset.prossima = modi[(modi.indexOf(stato.voce) + 1) % modi.length];
     }
+    document.getElementById("apri-impostazioni").addEventListener("click", (e) => {
+      const pannello = document.getElementById("impostazioni-tv");
+      pannello.hidden = !pannello.hidden;
+      e.currentTarget.setAttribute("aria-expanded", !pannello.hidden);
+    });
+
+    // I dadi: virtuali, oppure dadi veri sul tavolo (il giocatore scrive il numero uscito).
+    const NOMI_DADI = { virtuali: "virtuali", fisici: "veri, sul tavolo" };
+    function disegnaDadi(stato) {
+      const etichetta = document.createElement("span");
+      etichetta.textContent = "Dadi:";
+      document.getElementById("dadi-tv").replaceChildren(etichetta,
+        ...Object.entries(NOMI_DADI).map(([chiave, nome]) => {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = nome;
+          b.setAttribute("aria-pressed", stato.dadi === chiave);
+          b.addEventListener("click", () => canale.invia({ tipo: "scegli_dadi", dadi: chiave }));
+          return b;
+        }));
+    }
+
+    // La riga sotto il pulsante: le scelte attuali, in breve.
+    function riassumiImpostazioni(stato) {
+      const NOMI = { pieno: "master pieno", economico: "master economico", umano: "master umano" };
+      const DIFF = { facile: "facile", media: "media", difficile: "difficile", molto_difficile: "molto difficile" };
+      const parti = [NOMI[stato.master] || stato.master, `difficoltà ${DIFF[stato.difficolta] || stato.difficolta}`,
+                     stato.voce === "nessuna" ? "senza voce" : stato.voci[stato.voce],
+                     stato.dadi === "fisici" ? "dadi veri" : "dadi virtuali"];
+      document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
+    }
+
     document.getElementById("voce-angolo").addEventListener("click", (e) => {
       canale.invia({ tipo: "scegli_voce", voce: e.currentTarget.dataset.prossima });
     });
@@ -383,6 +427,8 @@
         disegnaTiro(stato);
         disegnaNemici(stato.nemici || []);
         disegnaVoce(stato);
+        disegnaDadi(stato);
+        riassumiImpostazioni(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso

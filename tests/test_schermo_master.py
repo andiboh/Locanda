@@ -103,3 +103,25 @@ def test_con_claude_lo_schermo_del_master_e_spento(client):
         master.send_json({"tipo": "racconta", "testo": "Ciao"})
         assert master.receive_json()["tipo"] == "errore"
     assert not any(v["tipo"] == "master" for v in stanza.diario)
+
+
+def test_dadi_veri_il_giocatore_scrive_il_numero(client):
+    codice, stanza = stanza_umana(client)
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?m={stanza.chiave_master}") as master, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        master.receive_json()
+        telefono.receive_json()
+        tv.send_json({"tipo": "scegli_dadi", "dadi": "fisici"})
+        assert ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato")["stato"]["dadi"] == "fisici"
+        master.send_json({"tipo": "chiedi_tiro", "personaggio": "brina", "facce": 20, "numero": 1,
+                          "modificatore": 3, "cd": 15, "motivo": "Prova di Atletica"})
+        ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        # Un numero impossibile per un d20 non conta: il tiro resta aperto.
+        telefono.send_json({"tipo": "dado", "valore": 25})
+        telefono.send_json({"tipo": "dado", "valore": "tanto"})
+        telefono.send_json({"tipo": "dado", "valore": 14})
+        voce = ricevi_fino_a(telefono, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")["voce"]
+        assert voce["risultato"]["tiri"] == [14] and voce["risultato"]["totale"] == 17
+    assert stanza.tiro_atteso is None and stanza.dadi == "fisici"

@@ -80,6 +80,9 @@ class Stanza:
     scena: str = "La Locanda dei Viandanti"
     tema: str = "locanda"
     voce: str = "gratis"
+    # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
+    # il giocatore scrive il numero uscito e la Locanda aggiunge i bonus).
+    dadi: str = "virtuali"
     connessioni: set = field(default_factory=set)
     # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
@@ -133,6 +136,7 @@ class Stanza:
             scena=s.get("scena", "La Locanda dei Viandanti"),
             tema=s.get("tema", "locanda"),
             voce=s.get("voce", "gratis"),
+            dadi=s.get("dadi", "virtuali"),
             storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
@@ -158,7 +162,7 @@ class Stanza:
         telefoni restano collegati e ricevono subito lo stato nuovo.
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
-        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema", "voce",
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
@@ -184,7 +188,7 @@ class Stanza:
         self.attesa_tiro = asyncio.get_running_loop().create_future()
         return self.attesa_tiro
 
-    def chiudi_tiro(self, tutti: bool = False) -> dict | None:
+    def chiudi_tiro(self, tutti: bool = False, valore: int | None = None) -> dict | None:
         """Tira un dado del tiro richiesto; all'ultimo dado sveglia il master.
 
         Se il master chiede piu' dadi (per esempio tre d4 per il dardo
@@ -200,7 +204,11 @@ class Stanza:
             return None
         fatti = richiesta.setdefault("tiri_fatti", [])
         mancano = richiesta["numero"] - len(fatti)
-        fatti.extend(dadi.tira(richiesta["facce"], numero=mancano if tutti else 1)["tiri"])
+        if valore is not None and not tutti:
+            # Un dado vero: il numero lo ha scritto il giocatore, gia' controllato.
+            fatti.append(valore)
+        else:
+            fatti.extend(dadi.tira(richiesta["facce"], numero=mancano if tutti else 1)["tiri"])
         if len(fatti) < richiesta["numero"]:
             return None
         risultato = {
@@ -227,6 +235,7 @@ class Stanza:
             "scena": self.scena,
             "tema": self.tema,
             "voce": self.voce,
+            "dadi": self.dadi,
             "personaggi": self.personaggi,
             "diario": self.diario,
             "storia": self.storia,
@@ -264,6 +273,7 @@ class Stanza:
             "tema": self.tema,
             "temi": TEMI,
             "voce": self.voce,
+            "dadi": self.dadi,
             "voci": voci_disponibili(),
         }
 

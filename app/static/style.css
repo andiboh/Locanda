@@ -247,14 +247,22 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 /* Il QR resta nero su bianco con ogni tema: le fotocamere lo leggono meglio. */
 .qr { background: #fff; border-radius: 8px; display: block; }
 .qr-piccolo { width: 6vw; min-width: 64px; height: auto; }
-.qr-grande { width: min(30vh, 22vw); height: auto; margin: 1.5vh auto; }
+.qr-grande { width: min(26vh, 22vw); height: auto; margin: 0.5vh auto; }
 .tv .attesa {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4vw;
   align-items: center;
   text-align: center;
+  /* Resta dentro la sua riga: non finisce sotto i pulsanti in basso. */
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 0.85em;
 }
+.impostazioni-partita { display: grid; gap: 0.1em; margin: 0.6em auto 0; font-size: 0.75em; padding: 0.5em 1.2em; }
+.impostazioni-partita span { font-size: 0.8em; opacity: 0.85; }
+.impostazioni-tv { display: grid; gap: 0.5em; margin-top: 0.6em; }
 .tv .attesa p { margin: 0.4em 0; }
 .tv .attesa .titolo-attesa { font-size: 1.3em; color: var(--accento); }
 .tv .attesa .piccolo { font-size: 0.7em; }
@@ -496,7 +504,7 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 /* Il QR del master umano, sulla TV, accanto a quello dei giocatori */
 .blocco-qr-master { display: flex; align-items: center; gap: 1.2vw; margin-top: 1.5vh; text-align: left; }
 .blocco-qr-master[hidden] { display: none; }
-.qr-master { width: min(16vh, 12vw); height: auto; flex: none; }
+.qr-master { width: min(14vh, 10vw); height: auto; flex: none; }
 
 /* Lo schermo del master umano */
 .schermo-master header h1 { margin-bottom: 0.1em; }
@@ -525,3 +533,11 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .testo-storia { display: block; }
 .testo-storia h2, .testo-storia h3, .testo-storia h4 { margin: 1em 0 0.3em; }
 .testo-storia ul { padding-left: 1.2em; }
+
+/* Nuova campagna a passi, nella pagina iniziale */
+.gruppo-titolo { font-size: 0.8em; color: var(--testo-tenue); text-transform: uppercase; letter-spacing: 0.08em; margin: 1em 0 0.4em; }
+.pulsanti-nuova { display: grid; grid-template-columns: 1fr 2fr; gap: 0.6em; margin-top: 1em; }
+.pulsanti-nuova > button[hidden] + button { grid-column: 1 / -1; }
+.dado-fisico { display: grid; gap: 0.3em; font-size: 0.9em; margin: 0.5em 0; }
+.dado-fisico[hidden] { display: none; }
+.dado-fisico input { font-size: 1.6em; text-align: center; }

@@ -47,6 +47,8 @@ from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_d
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
 MAX_GIOCATORI = 5
+# Come si tirano i dadi: li tira la Locanda, oppure dadi veri sul tavolo.
+DADI = {"virtuali": "dadi virtuali", "fisici": "dadi veri"}
 
 app = FastAPI(title="La Locanda dei Viandanti")
 app.mount("/static", StaticFiles(directory=CARTELLA_STATIC), name="static")
@@ -637,6 +639,10 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         stanza.voce = messaggio["voce"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "scegli_dadi" and messaggio.get("dadi") in DADI:
+        stanza.dadi = messaggio["dadi"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "giocatori" and not stanza.iniziata:
         numero = messaggio.get("numero")
         # Fino a cinque: chi non ha ancora un personaggio puo' crearlo dal telefono.
@@ -668,8 +674,18 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
         await giocatore_pronto(stanza, personaggio)
         return
     if tipo == "dado" and stanza.tiro_atteso and stanza.tiro_atteso["personaggio"] == personaggio:
-        # Il master (Claude o umano) ha chiesto un tiro proprio a lui.
-        await risolvi_tiro(stanza)
+        # Il master (Claude o umano) ha chiesto un tiro proprio a lui. Con i dadi
+        # fisici il telefono manda il numero uscito: lo accettiamo solo se e'
+        # un numero possibile per quel dado.
+        valore = None
+        if stanza.dadi == "fisici":
+            try:
+                valore = int(messaggio.get("valore"))
+            except (TypeError, ValueError):
+                return
+            if not 1 <= valore <= stanza.tiro_atteso["facce"]:
+                return
+        await risolvi_tiro(stanza, valore=valore)
         return
     if tipo == "dado" and master_di(stanza) is not None:
         # Con Claude, i dadi si tirano solo quando li chiede il master.
@@ -782,10 +798,10 @@ async def avvia_sessione(stanza: Stanza) -> None:
         avvia_in_sottofondo(turno_master(stanza))
 
 
-async def risolvi_tiro(stanza: Stanza, tutti: bool = False) -> None:
+async def risolvi_tiro(stanza: Stanza, tutti: bool = False, valore: int | None = None) -> None:
     if stanza.tiro_atteso is None:
         return
-    voce = stanza.chiudi_tiro(tutti)
+    voce = stanza.chiudi_tiro(tutti, valore)
     if voce is None:
         # Un dado tirato, ma ne mancano altri: telefono e TV mostrano i progressi.
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})

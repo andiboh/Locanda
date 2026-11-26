@@ -1736,3 +1736,40 @@ Per provarlo nel browser automatico abbiamo "spento" il telefono a mano: uno scr
 sostituisce `WebSocket` con una versione che tiene da parte i canali aperti, cosi' la
 prova puo' chiuderli e impedire i ricollegamenti per qualche secondo, come fa un
 telefono in standby.
+## Passo ventisette: meno cose in vista, e i dadi veri
+
+Dopo le prime prove Andrea ha notato che le pagine si stavano riempiendo. Tre ritocchi.
+
+### Nuova campagna a passi
+
+La pagina iniziale aveva un unico lungo modulo: luogo, dettagli, nome, personaggi,
+master, difficolta'. Ora e' un percorso a passi, come la creazione del personaggio: una
+domanda per schermata, con Avanti e Indietro. Le ambientazioni pronte stanno in un gruppo
+a se', separate dalle avventure che scrive il master. Il passo dei dettagli compare solo
+quando serve: e' un elenco di passi calcolato a ogni giro (`passiNuova()`), non fisso.
+Toccato il luogo si va avanti da soli, e Invio nel campo del nome porta al passo dopo
+invece di creare la campagna a meta'.
+
+### Le impostazioni della partita sotto un pulsante
+
+Sulla TV, prima di cominciare, master, difficolta', voce e dadi erano tutti in vista. Sono
+gia' stati scelti creando la partita, quindi ora c'e' un solo pulsante con una riga di
+riassunto ("master umano, difficolta' media, voce gratis, dadi virtuali"), che apre il
+pannello per cambiarli. Il pulsante della voce in basso compare solo a partita iniziata.
+
+La scritta del QR del master finiva sopra i pulsanti in basso. Il motivo e' un classico
+delle griglie CSS: la riga della sala d'attesa ha un'altezza limitata
+(`minmax(0, 1fr)`), ma il contenuto in piu' **trabocca** fuori dalla riga, sopra quello
+che c'e' sotto. La cura e' dire alla sala d'attesa di restare nella sua riga e, se non ci
+sta, di scorrere (`overflow-y: auto`), e poi stringere un po' caratteri e QR perche' ci
+stia davvero.
+
+### Dadi virtuali o dadi veri
+
+Molti giocatori amano tirare i dadi veri. Nelle impostazioni ora si sceglie: con i dadi
+**veri**, quando il master chiede un tiro, sul telefono compare un campo dove scrivere il
+numero uscito; la Locanda aggiunge il bonus e confronta con la soglia, come sempre.
+
+Il server non si fida del numero: per un d20 accetta solo da uno a venti, e solo se nelle
+impostazioni ci sono i dadi veri. Altrimenti un telefono potrebbe mandare "venti" a ogni
+tiro. E' la stessa regola di sempre: quello che arriva da fuori si controlla.
