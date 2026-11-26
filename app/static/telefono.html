@@ -15,6 +15,13 @@
       <h1>Scegli il tuo personaggio</h1>
     </section>
 
+    <!-- Alla fine della serata -->
+    <section id="fine-sessione" class="pannello fine-telefono" hidden>
+      <h1>Sessione chiusa</h1>
+      <p>Grazie per aver giocato. La partita è salvata.</p>
+      <p class="tenue">Torniamo alla pagina iniziale...</p>
+    </section>
+
     <!-- Secondo momento: scheda e azioni -->
     <section id="gioco" hidden>
       <div class="pannello">
@@ -95,6 +102,10 @@
         } else if (messaggio.tipo === "stato") {
           applicaTema(messaggio.stato.tema);
           disegnaScheda(messaggio.stato.personaggi[chiave]);
+        } else if (messaggio.tipo === "sessione_chiusa") {
+          document.getElementById("gioco").hidden = true;
+          document.getElementById("fine-sessione").hidden = false;
+          setTimeout(() => { window.location.href = "/"; }, 5000);
         } else if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
                    && messaggio.voce.autore === document.getElementById("nome").textContent) {
           document.getElementById("ultimo-dado").textContent = testoDado(messaggio.voce);

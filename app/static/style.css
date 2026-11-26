@@ -196,7 +196,26 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
   justify-content: space-between;
   align-items: baseline;
 }
+.tv .entrata { display: flex; align-items: center; gap: 1vw; }
 .tv .codice { color: var(--testo-tenue); text-align: right; }
+/* Il QR resta nero su bianco con ogni tema: le fotocamere lo leggono meglio. */
+.qr { background: #fff; border-radius: 8px; display: block; }
+.qr-piccolo { width: 6vw; min-width: 64px; height: auto; }
+.qr-grande { width: min(30vh, 22vw); height: auto; margin: 1.5vh auto; }
+.tv .benvenuto .piccolo { font-size: 0.7em; }
+.fine-sessione {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: var(--sfondo);
+  font-size: 3vw;
+  z-index: 10;
+}
+.fine-sessione p { margin: 0.3em 0; }
+.fine-sessione .piccolo { font-size: 0.6em; }
+.fine-telefono { text-align: center; }
 .tv .campagna { display: block; font-size: 0.6em; }
 .tv .codice strong { color: var(--accento); letter-spacing: 0.15em; font-size: 1.4em; }
 .tv .diario {

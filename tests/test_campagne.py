@@ -114,6 +114,9 @@ def test_chiudere_la_sessione(client, monkeypatch):
         stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
         assert stato["sessione"] == 2
         assert stato["diario"][0]["testo"].startswith("Brina e' entrata nel mulino")
+        # Subito dopo, TV e telefoni ricevono l'avviso per tornare alla pagina iniziale.
+        assert tv.receive_json() == {"tipo": "sessione_chiusa", "sessione": 2}
+        ricevi_fino_a(telefono, lambda m: m["tipo"] == "sessione_chiusa")
 
     # La richiesta di riassunto non puo' usare strumenti e non entra nella storia.
     assert finto.richieste[1]["tool_choice"] == {"type": "none"}

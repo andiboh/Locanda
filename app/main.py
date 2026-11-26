@@ -12,11 +12,13 @@ Indirizzi:
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
     /api/demo              apre la demo, o la ricomincia da capo
     /api/stanze/CODICE/costi   token usati e costo stimato del master
+    /api/stanze/CODICE/qr      il codice QR per entrare dal telefono (immagine SVG)
 
 Il master si accende da solo se nel file .env c'e' ANTHROPIC_API_KEY.
 """
 
 import asyncio
+import io
 import logging
 from pathlib import Path
 
@@ -26,12 +28,13 @@ from dotenv import load_dotenv
 # impostazioni del master sono gia' disponibili quando servono.
 load_dotenv()
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+import segno
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, dadi
+from app import campagne, dadi, rete
 from app.master import crea_master
 from app.stanze import TEMI, Locanda, Stanza
 
@@ -140,14 +143,25 @@ def apri_stanza(richiesta: AperturaStanza):
     return {"codice": locanda.apri(richiesta.campagna).codice}
 
 
-@app.get("/api/stanze/{codice}")
-def leggi_stanza(codice: str):
+def trova_o_404(codice: str) -> Stanza:
     stanza = locanda.trova(codice)
     if stanza is None:
         raise HTTPException(status_code=404, detail="Stanza non trovata")
+    return stanza
+
+
+def indirizzo_telefono(richiesta: Request, stanza: Stanza) -> str:
+    return rete.indirizzo_per_telefono(
+        richiesta.url.hostname, richiesta.url.port, f"/telefono/{stanza.codice}")
+
+
+@app.get("/api/stanze/{codice}")
+def leggi_stanza(codice: str, richiesta: Request):
+    stanza = trova_o_404(codice)
     return {
         "codice": stanza.codice,
         "campagna": stanza.nome_campagna,
+        "indirizzo_telefono": indirizzo_telefono(richiesta, stanza),
         # Per la scelta dal telefono: nome, descrizione e se qualcuno lo sta gia' usando.
         "personaggi": {
             chiave: {"nome": p["nome"], "descrizione": p["descrizione"],
@@ -160,10 +174,20 @@ def leggi_stanza(codice: str):
 
 @app.get("/api/stanze/{codice}/costi")
 def costi_stanza(codice: str):
-    stanza = locanda.trova(codice)
-    if stanza is None:
-        raise HTTPException(status_code=404, detail="Stanza non trovata")
-    return stanza.costi
+    return trova_o_404(codice).costi
+
+
+@app.get("/api/stanze/{codice}/qr")
+def qr_stanza(codice: str, richiesta: Request):
+    """Il codice QR che porta il telefono dritto alla stanza, come immagine SVG.
+
+    Lo generiamo noi con la libreria segno, senza servizi esterni: la Locanda
+    funziona anche senza internet, basta il Wi-Fi di casa.
+    """
+    qr = segno.make(indirizzo_telefono(richiesta, trova_o_404(codice)), error="m")
+    immagine = io.BytesIO()
+    qr.save(immagine, kind="svg", scale=10, border=2, dark="#000", light="#fff", omitsize=True, xmldecl=False)
+    return Response(immagine.getvalue(), media_type="image/svg+xml")
 
 
 # Tempo reale ---------------------------------------------------------------
@@ -313,6 +337,8 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.salva()
         await imposta_al_lavoro(stanza, False)
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        # Gli schermi tornano alla pagina iniziale: la serata e' finita.
+        await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:
