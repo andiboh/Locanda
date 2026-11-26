@@ -1,0 +1,156 @@
+/* Colori e misure comuni a tutte le pagine della Locanda. */
+:root {
+  --sfondo: #1d1712;
+  --pannello: #2b221a;
+  --bordo: #4a3a2b;
+  --testo: #f3e9dc;
+  --testo-tenue: #bfae98;
+  --oro: #e0a84f;
+  --rosso: #c8553d;
+  --verde: #6fa36b;
+  --raggio: 14px;
+  font-family: Georgia, "Times New Roman", serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+h1, h2, h3 { color: var(--oro); font-weight: normal; margin: 0 0 0.5em; }
+
+button, input, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--oro);
+  color: #1d1712;
+  border: none;
+  border-radius: var(--raggio);
+  padding: 0.7em 1.2em;
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+button.secondario {
+  background: transparent;
+  color: var(--oro);
+  border: 2px solid var(--oro);
+}
+
+button:disabled { opacity: 0.5; cursor: default; }
+
+input, textarea {
+  width: 100%;
+  background: var(--pannello);
+  border: 2px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: 0.6em 0.8em;
+}
+
+.pannello {
+  background: var(--pannello);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: 1.2em;
+}
+
+.tenue { color: var(--testo-tenue); }
+
+.stato-connessione {
+  position: fixed;
+  top: 0.6em;
+  right: 0.8em;
+  font-size: 0.8em;
+  color: var(--testo-tenue);
+}
+.stato-connessione.assente { color: var(--rosso); }
+body:has(.telefono) .stato-connessione { position: static; display: block; text-align: center; padding-top: 0.4em; }
+
+/* Pagina iniziale ------------------------------------------------------- */
+
+.home {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 2em 16px;
+  display: grid;
+  gap: 1.5em;
+}
+.home header { text-align: center; }
+.home .riga { display: flex; gap: 0.6em; }
+.home .riga input { text-transform: uppercase; letter-spacing: 0.2em; }
+.errore { color: var(--rosso); min-height: 1.5em; margin: 0.5em 0 0; }
+
+/* Vista TV -------------------------------------------------------------- */
+
+.tv {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 2vw 3vw;
+  gap: 2vw;
+  font-size: 2.4vw;
+}
+.tv header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.tv .codice { color: var(--testo-tenue); }
+.tv .codice strong { color: var(--oro); letter-spacing: 0.15em; font-size: 1.4em; }
+.tv .diario {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1vw;
+  overflow: hidden;
+}
+.tv .voce { margin: 0; }
+.tv .voce .autore { color: var(--oro); }
+.tv .voce.dado { color: var(--testo-tenue); font-style: italic; }
+.tv .benvenuto { text-align: center; align-self: center; }
+
+/* Vista telefono -------------------------------------------------------- */
+
+.telefono {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1em 16px 2em;
+  display: grid;
+  gap: 1em;
+}
+.telefono .scelta, .telefono #gioco { display: grid; gap: 0.8em; }
+.telefono .scelta button { font-size: 1.4em; padding: 1em; }
+
+.pf .barra {
+  height: 18px;
+  background: var(--bordo);
+  border-radius: 9px;
+  overflow: hidden;
+  margin-top: 0.3em;
+}
+.pf .riempimento { height: 100%; background: var(--verde); transition: width 0.3s; }
+
+.numeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; text-align: center; }
+.numeri div { background: var(--sfondo); border-radius: 10px; padding: 0.4em; }
+.numeri strong { display: block; font-size: 1.3em; color: var(--oro); }
+.numeri span { font-size: 0.75em; color: var(--testo-tenue); }
+
+.modulo-azione { display: grid; gap: 0.6em; }
+.modulo-azione textarea { min-height: 4.5em; resize: vertical; }
+.pulsanti { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; }
+.pulsanti button { padding: 0.7em 0.4em; }
+.ultimo-dado { text-align: center; font-size: 1.2em; min-height: 1.5em; }
+
+details summary { cursor: pointer; color: var(--oro); }
+ul { margin: 0.5em 0 0; padding-left: 1.2em; }

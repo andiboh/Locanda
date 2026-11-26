@@ -1,2 +1,50 @@
 # Locanda
-La Locanda dei Viandanti, webapp per giocare di ruolo con un master Claude
+
+La Locanda dei Viandanti: una webapp per giocare di ruolo attorno a un tavolo,
+con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
+
+## Come funziona
+
+- Sulla TV si apre una **stanza**, che mostra un codice di quattro lettere.
+- Ogni giocatore entra dal telefono con quel codice e sceglie il suo personaggio.
+- Dal telefono si scrive l'azione o si tira il dado; tutto compare sulla TV in tempo reale.
+
+## Avvio in locale
+
+Serve Python 3.11 o successivo.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Poi:
+
+- sul portatile o sulla TV apri `http://localhost:8000` e premi "Apri una stanza";
+- sul telefono, collegato allo stesso Wi-Fi, apri `http://INDIRIZZO-DEL-PORTATILE:8000`
+  e scrivi il codice. L'indirizzo del portatile si trova con `ipconfig` su Windows
+  o `ipconfig getifaddr en0` su Mac.
+
+## Test
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+## Struttura
+
+```
+app/
+  main.py        server FastAPI: pagine, API e canale WebSocket
+  stanze.py      stanze, stato del gioco e invio dei messaggi agli schermi
+  dadi.py        tiro dei dadi (diventera' uno strumento del master)
+  static/        pagine HTML, stile e JavaScript (home, TV, telefono)
+data/
+  personaggi.json  schede dei personaggi
+docs/
+  studio.md      documento di studio: decisioni, concetti, errori
+tests/           test automatici
+```

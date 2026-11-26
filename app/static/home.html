@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="home">
+    <header>
+      <h1>La Locanda dei Viandanti</h1>
+      <p class="tenue">Un tavolo, un fuoco acceso e una storia da raccontare insieme.</p>
+    </header>
+
+    <section class="pannello">
+      <h2>Sulla TV</h2>
+      <p>Apri una nuova stanza: comparira' un codice da usare sui telefoni.</p>
+      <button id="crea">Apri una stanza</button>
+    </section>
+
+    <section class="pannello">
+      <h2>Sul telefono</h2>
+      <p>Scrivi il codice che vedi sulla TV.</p>
+      <form id="entra" class="riga">
+        <input id="codice" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Codice della stanza">
+        <button type="submit">Entra</button>
+      </form>
+      <p id="errore" class="errore"></p>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById("crea").addEventListener("click", async () => {
+      const risposta = await fetch("/api/stanze", { method: "POST" });
+      const dati = await risposta.json();
+      window.location.href = `/tv/${dati.codice}`;
+    });
+
+    document.getElementById("entra").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const codice = document.getElementById("codice").value.trim().toUpperCase();
+      const risposta = await fetch(`/api/stanze/${codice}`);
+      if (!risposta.ok) {
+        document.getElementById("errore").textContent = "Nessuna stanza con questo codice.";
+        return;
+      }
+      window.location.href = `/telefono/${codice}`;
+    });
+  </script>
+</body>
+</html>

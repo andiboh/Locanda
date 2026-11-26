@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <span id="connessione" class="stato-connessione"></span>
+  <main class="telefono">
+
+    <!-- Primo momento: scegli il tuo personaggio -->
+    <section id="scelta" class="scelta" hidden>
+      <h1>Chi sei?</h1>
+    </section>
+
+    <!-- Secondo momento: scheda e azioni -->
+    <section id="gioco" hidden>
+      <div class="pannello">
+        <h1 id="nome"></h1>
+        <p id="descrizione" class="tenue"></p>
+        <div class="pf">
+          Punti ferita <strong id="pf"></strong>
+          <div class="barra"><div id="barra-pf" class="riempimento"></div></div>
+        </div>
+      </div>
+
+      <div class="pannello numeri" id="numeri"></div>
+
+      <form id="azione" class="pannello modulo-azione">
+        <label for="testo">Cosa fai?</label>
+        <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
+        <div class="pulsanti">
+          <button type="submit">Invia</button>
+          <button type="button" id="dado" class="secondario">Tira il d20</button>
+        </div>
+        <p id="ultimo-dado" class="ultimo-dado"></p>
+      </form>
+
+      <details class="pannello">
+        <summary>Inventario e oro</summary>
+        <p>Oro: <strong id="oro"></strong> monete</p>
+        <ul id="inventario"></ul>
+      </details>
+    </section>
+  </main>
+
+  <script src="/static/comune.js"></script>
+  <script>
+    const codice = codiceDallIndirizzo();
+    const parametri = new URLSearchParams(window.location.search);
+    const personaggio = parametri.get("personaggio");
+
+    if (!personaggio) {
+      mostraScelta();
+    } else {
+      avviaGioco(personaggio);
+    }
+
+    // Mostra un pulsante grande per ogni personaggio della stanza.
+    async function mostraScelta() {
+      const risposta = await fetch(`/api/stanze/${codice}`);
+      if (!risposta.ok) {
+        window.location.href = "/";
+        return;
+      }
+      const dati = await risposta.json();
+      const scelta = document.getElementById("scelta");
+      for (const [chiave, nome] of Object.entries(dati.personaggi)) {
+        const pulsante = document.createElement("button");
+        pulsante.textContent = nome;
+        pulsante.addEventListener("click", () => {
+          window.location.search = `?personaggio=${chiave}`;
+        });
+        scelta.append(pulsante);
+      }
+      scelta.hidden = false;
+    }
+
+    function avviaGioco(chiave) {
+      document.getElementById("gioco").hidden = false;
+
+      const canale = apriCanale(codice, { personaggio: chiave }, (messaggio) => {
+        if (messaggio.tipo === "stato") {
+          disegnaScheda(messaggio.stato.personaggi[chiave]);
+        } else if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
+                   && messaggio.voce.autore === document.getElementById("nome").textContent) {
+          document.getElementById("ultimo-dado").textContent = testoDado(messaggio.voce);
+        }
+      });
+
+      document.getElementById("azione").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const campo = document.getElementById("testo");
+        const testo = campo.value.trim();
+        if (testo && canale.invia({ tipo: "azione", testo })) {
+          campo.value = "";
+        }
+      });
+
+      document.getElementById("dado").addEventListener("click", () => {
+        canale.invia({ tipo: "dado", facce: 20 });
+      });
+    }
+
+    function disegnaScheda(p) {
+      document.getElementById("nome").textContent = p.nome;
+      document.getElementById("descrizione").textContent = p.descrizione;
+      document.getElementById("pf").textContent = `${p.pf} su ${p.pf_max}`;
+      document.getElementById("barra-pf").style.width = `${(100 * p.pf) / p.pf_max}%`;
+      document.getElementById("oro").textContent = p.oro;
+
+      const numeri = document.getElementById("numeri");
+      numeri.replaceChildren();
+      const voci = [["CA", p.ca], ["Iniziativa", `+${p.iniziativa}`], ...Object.entries(p.caratteristiche)];
+      for (const [etichetta, valore] of voci) {
+        const box = document.createElement("div");
+        box.innerHTML = `<strong></strong><span></span>`;
+        box.querySelector("strong").textContent = valore;
+        box.querySelector("span").textContent = etichetta;
+        numeri.append(box);
+      }
+
+      const inventario = document.getElementById("inventario");
+      inventario.replaceChildren(...p.inventario.map((oggetto) => {
+        const li = document.createElement("li");
+        li.textContent = oggetto;
+        return li;
+      }));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <span id="connessione" class="stato-connessione">collegamento...</span>
+  <main class="tv">
+    <header>
+      <h1 id="scena">Locanda</h1>
+      <div class="codice">Codice stanza <strong id="codice"></strong></div>
+    </header>
+    <section id="diario" class="diario">
+      <div id="benvenuto" class="benvenuto">
+        <p>Benvenuti alla Locanda dei Viandanti.</p>
+        <p class="tenue">Entrate con il telefono usando il codice in alto.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/comune.js"></script>
+  <script>
+    const codice = codiceDallIndirizzo();
+    const diario = document.getElementById("diario");
+    const VOCI_VISIBILI = 8;
+    document.getElementById("codice").textContent = codice;
+
+    function mostraVoce(voce) {
+      document.getElementById("benvenuto")?.remove();
+      const p = document.createElement("p");
+      p.className = `voce ${voce.tipo}`;
+      if (voce.tipo === "dado") {
+        p.textContent = testoDado(voce);
+      } else {
+        const autore = document.createElement("span");
+        autore.className = "autore";
+        autore.textContent = `${voce.autore}: `;
+        p.append(autore, voce.testo);
+      }
+      diario.append(p);
+      // Sulla TV teniamo solo le ultime voci, grandi e leggibili.
+      while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
+    }
+
+    apriCanale(codice, {}, (messaggio) => {
+      if (messaggio.tipo === "stato") {
+        document.getElementById("scena").textContent = messaggio.stato.scena;
+        messaggio.stato.diario.slice(-VOCI_VISIBILI).forEach(mostraVoce);
+      } else if (messaggio.tipo === "voce") {
+        mostraVoce(messaggio.voce);
+      }
+    });
+  </script>
+</body>
+</html>
