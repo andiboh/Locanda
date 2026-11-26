@@ -163,7 +163,8 @@ def test_inizio_della_sessione(con_master, client):
     assert primo.startswith("[Inizio della partita] Al tavolo ci sono: Ilda, Pim.")
 
 
-def test_un_dado_non_richiesto_non_conta(client):
+def test_un_dado_non_richiesto_non_conta(con_master, client):
+    con_master([])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
     with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
         telefono.receive_json()
@@ -263,3 +264,60 @@ def test_strumento_sconosciuto_restituisce_errore(con_master, client):
     stanza = server.locanda.trova(codice)
     risultato = stanza.storia[2]["content"][0]
     assert risultato["is_error"] is True
+
+
+def test_master_economico_e_costi(con_master, client):
+    finto = con_master([risposta("end_turn", blocco_testo("Benvenuti."))])
+    codice = client.post("/api/demo", json={"master": "economico"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=serena") as telefono:
+        assert tv.receive_json()["stato"]["master"] == "economico"
+        telefono.receive_json()
+        tv.send_json({"tipo": "giocatori", "numero": 1})
+        telefono.send_json({"tipo": "pronto"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+    richiesta = finto.richieste[0]
+    assert richiesta["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in richiesta  # Haiku non ha il paracadute lato server
+    # Mille token in ingresso, duecento in uscita, cinquecento letti dalla cache, ai prezzi di Haiku.
+    costi = client.get(f"/api/stanze/{codice}/costi").json()
+    assert costi["dollari"] == round((1000 * 0.10 + 500 * 0.01 + 200 * 0.50) / 1_000_000, 4)
+
+
+def test_master_umano(con_master, client):
+    finto = con_master([])
+    codice = client.post("/api/campagne", json={"nome": "Prova", "master": "umano"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        tv.send_json({"tipo": "giocatori", "numero": 1})
+        telefono.send_json({"tipo": "pronto"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["iniziata"])
+        # Nessuna chiamata a Claude; i dadi si tirano liberamente dal telefono.
+        telefono.send_json({"tipo": "azione", "testo": "Apro la porta"})
+        telefono.send_json({"tipo": "dado", "facce": 8})
+        dado = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")
+        assert dado["voce"]["risultato"]["facce"] == 8
+        tv.send_json({"tipo": "chiudi_sessione"})
+        fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
+        assert fine["costo"] == 0
+    assert finto.richieste == []
+
+
+def test_la_tv_cambia_master_prima_di_iniziare(con_master, client):
+    con_master([])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        assert tv.receive_json()["stato"]["master"] == "pieno"
+        tv.send_json({"tipo": "scegli_master", "master": "economico"})
+        assert tv.receive_json()["stato"]["master"] == "economico"
+        tv.send_json({"tipo": "scegli_master", "master": "inventato"})  # ignorato
+        tv.send_json({"tipo": "scegli_master", "master": "umano"})
+        assert tv.receive_json()["stato"]["master"] == "umano"
+
+
+def test_senza_chiave_resta_solo_il_master_umano(client):
+    codice = client.post("/api/campagne", json={"nome": "Prova", "master": "pieno"}).json()["codice"]
+    assert client.get(f"/api/stanze/{codice}").json()["master"] == "umano"
+    assert client.get("/api/campagne").json()["master_disponibile"] is False

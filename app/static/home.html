@@ -23,9 +23,11 @@
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
         <p>Come si chiama la vostra campagna? Partirà dall'ambientazione di esempio, il Guado delle Lucciole.</p>
-        <form id="nuova" class="riga">
+        <form id="nuova">
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
-          <button type="submit" id="crea" disabled>Crea</button>
+          <p>Chi fa il master?</p>
+          <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
+          <button type="submit" id="crea" disabled>Crea la campagna</button>
         </form>
         <p id="errore-campagna" class="errore"></p>
       </div>
@@ -106,9 +108,35 @@
     }
 
     // L'elenco: la demo sempre in cima, poi le campagne fissate, poi le altre.
+    // La scelta del master: tre pulsanti, uno per modalita'. Senza chiave API
+    // le due con Claude restano spente e si gioca con un master umano.
+    let masterScelto = "pieno";
+    const TITOLI_MASTER = { pieno: "Master pieno", economico: "Master economico", umano: "Master umano" };
+    function disegnaSceltaMaster(contenitore, modalita, disponibile, alClick) {
+      if (!disponibile) masterScelto = "umano";
+      contenitore.replaceChildren(...Object.entries(modalita).map(([chiave, descrizione]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondario";
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", chiave === masterScelto);
+        b.innerHTML = "<strong></strong><span></span>";
+        b.querySelector("strong").textContent = TITOLI_MASTER[chiave] || chiave;
+        b.querySelector("span").textContent = descrizione;
+        b.disabled = !disponibile && chiave !== "umano";
+        b.addEventListener("click", () => {
+          masterScelto = chiave;
+          contenitore.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
+          if (alClick) alClick(chiave);
+        });
+        return b;
+      }));
+    }
+
     async function mostraCampagne() {
-      const { demo, campagne } = await (await fetch("/api/campagne")).json();
+      const { demo, campagne, modalita_master, master_disponibile } = await (await fetch("/api/campagne")).json();
       const elenco = document.getElementById("elenco-campagne");
+      disegnaSceltaMaster(document.getElementById("master-nuova"), modalita_master, master_disponibile);
 
       const daCapo = async () => vaiAllaTv((await invia("/api/demo", { da_capo: true })).dati);
       // Demo finita: il pulsante grande la fa ripartire da capo.
@@ -117,8 +145,17 @@
         : [];
       const dettaglioDemo = demo.conclusa ? "conclusa, gioca di nuovo"
         : demo.in_corso ? "in corso" : "mezz'ora, da uno a cinque giocatori";
-      const rigaDemo = riga(demo.nome, dettaglioDemo,
-        demo.conclusa ? daCapo : async () => vaiAllaTv((await invia("/api/demo", {})).dati), extraDemo);
+      // Demo nuova: prima si sceglie il master, poi si parte.
+      const sceltaDemo = document.createElement("div");
+      sceltaDemo.className = "scelta-master scelta-demo";
+      sceltaDemo.hidden = true;
+      disegnaSceltaMaster(sceltaDemo, modalita_master, master_disponibile, async (chiave) => {
+        vaiAllaTv((await invia("/api/demo", { master: chiave, da_capo: demo.conclusa })).dati);
+      });
+      const apriDemo = demo.in_corso && !demo.conclusa
+        ? async () => vaiAllaTv((await invia("/api/demo", {})).dati)
+        : () => { sceltaDemo.hidden = !sceltaDemo.hidden; };
+      const rigaDemo = riga(demo.nome, dettaglioDemo, apriDemo, extraDemo);
       rigaDemo.classList.add("demo");
 
       const righe = campagne.map((c) => {
@@ -131,7 +168,7 @@
           async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id })).dati), [puntina]);
       });
 
-      elenco.replaceChildren(rigaDemo, ...righe);
+      elenco.replaceChildren(rigaDemo, sceltaDemo, ...righe);
     }
     mostraCampagne();
 
@@ -146,7 +183,7 @@
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
-      const { ok, dati } = await invia("/api/campagne", { nome });
+      const { ok, dati } = await invia("/api/campagne", { nome, master: masterScelto });
       if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;

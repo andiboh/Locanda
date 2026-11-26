@@ -1,10 +1,11 @@
 """Le campagne e i loro salvataggi.
 
-Una campagna e' una cartella dentro campagne/ con quattro file:
+Una campagna e' una cartella dentro campagne/ con questi file:
 
     campagna.md        ambientazione, mistero, personaggi, prossima scena
     personaggi.json    le schede iniziali dei personaggi
     riassunti.md       i riassunti delle sessioni passate, scritti dal master
+    costi.md           quanto e' costato il master, una riga per serata
     salvataggio.json   lo stato della partita: scena, tema, diario, punti ferita,
                        conversazione con il master, costi
 
@@ -150,3 +151,17 @@ def aggiungi_riassunto(id_campagna: str, sessione: int, testo: str) -> None:
     precedente = leggi_testo(id_campagna, "riassunti.md").rstrip()
     blocco = f"## Sessione {sessione} ({date.today().strftime('%d/%m/%Y')})\n\n{testo.strip()}\n"
     percorso.write_text((precedente + "\n\n" if precedente else "") + blocco, encoding="utf-8")
+
+
+def registra_costo_serata(id_campagna: str, sessione: int, master: str, costi: dict) -> None:
+    """Aggiunge una riga a costi.md: data, sessione, master, chiamate e dollari."""
+    percorso = cartella(id_campagna) / "costi.md"
+    testo = leggi_testo(id_campagna, "costi.md")
+    if not testo:
+        testo = ("# Quanto costa il master\n\n"
+                 "| Data | Sessione | Master | Chiamate | Dollari |\n"
+                 "|---|---|---|---|---|\n")
+    riga = (f"| {date.today().strftime('%d/%m/%Y')} | {sessione} | {master} | "
+            f"{costi.get('chiamate', 0)} | {costi.get('dollari', 0):.4f} |\n")
+    percorso.write_text(testo + riga, encoding="utf-8")
+

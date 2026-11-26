@@ -27,13 +27,32 @@ from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
 
-MODELLO = os.environ.get("LOCANDA_MODELLO", "claude-opus-5-5")
 EFFORT = os.environ.get("LOCANDA_EFFORT", "medium")
 MAX_GIRI_STRUMENTI = 10
 
-# Prezzi in dollari per milione di token (Claude Opus 5.5, novembre 2026).
-# Servono solo a stimare quanto costa una sessione.
-PREZZI = {"input": 4.00, "scrittura_cache": 5.00, "lettura_cache": 0.20, "output": 20.00}
+# Le modalita' del master, scelte all'inizio della partita. "umano" non chiama
+# nessun modello: racconta uno di voi, e costa zero.
+MODALITA = {
+    "pieno": "Claude Opus: il master migliore, a consumo pieno",
+    "economico": "Claude Haiku: molto piu' economico, racconta in modo piu' semplice",
+    "umano": "Master umano: racconta uno di voi, gratis",
+}
+MODELLI = {
+    "pieno": os.environ.get("LOCANDA_MODELLO", "claude-opus-5-5"),
+    "economico": os.environ.get("LOCANDA_MODELLO_ECONOMICO", "claude-haiku-5-5"),
+}
+
+# Prezzi in dollari per milione di token (novembre 2026): input, scrittura e
+# lettura della cache, output. Servono solo a stimare quanto costa una serata.
+# Haiku ha questi prezzi finche' la richiesta resta sotto i centomila token,
+# come succede sempre alla Locanda.
+PREZZI = {
+    "claude-opus-5-5": {"input": 4.00, "scrittura_cache": 5.00, "lettura_cache": 0.20, "output": 20.00},
+    "claude-sonnet-5-5": {"input": 2.00, "scrittura_cache": 2.50, "lettura_cache": 0.10, "output": 10.00},
+    "claude-haiku-5-5": {"input": 0.10, "scrittura_cache": 0.125, "lettura_cache": 0.01, "output": 0.50},
+}
+# I modelli che accettano il "paracadute" lato server in caso di rifiuto.
+CON_FALLBACK = {"claude-opus-5-5", "claude-sonnet-5-5"}
 
 ISTRUZIONI = """Sei il master di una partita di Dungeons and Dragons quinta edizione, regole 2024, \
 giocata attorno a un tavolo di casa. La tua narrazione compare su una TV e viene letta ad alta voce \
@@ -289,8 +308,13 @@ class Master:
             raise
 
     async def _chiama(self, stanza: Stanza, messaggi: list, **altro):
+        modello = MODELLI.get(stanza.master, MODELLI["pieno"])
+        # Se Claude rifiuta di rispondere, il server riprova con un altro modello.
+        # Non tutti i modelli lo supportano: per gli altri non lo chiediamo.
+        paracadute = ({"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+                      if modello in CON_FALLBACK else {})
         risposta = await self.client.beta.messages.create(
-            model=MODELLO,
+            model=modello,
             max_tokens=16000,
             system=sistema(stanza),
             tools=strumenti(stanza),
@@ -298,11 +322,10 @@ class Master:
             thinking={"type": "adaptive"},
             output_config={"effort": EFFORT},
             cache_control={"type": "ephemeral"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **paracadute,
             **altro,
         )
-        registra_costi(stanza, risposta.usage)
+        registra_costi(stanza, risposta.usage, modello)
         return risposta.stop_reason, [a_dizionario(b) for b in risposta.content]
 
     async def _giri(self, stanza: Stanza, notifica: Notifica) -> str:
@@ -359,13 +382,22 @@ def testo_di(contenuto: list[dict]) -> str:
     return "\n\n".join(b["text"] for b in contenuto if b["type"] == "text").strip()
 
 
-def registra_costi(stanza: Stanza, usage) -> None:
-    """Somma i token usati e stima il costo, per sapere quanto costa una sessione."""
+def registra_costi(stanza: Stanza, usage, modello: str) -> None:
+    """Somma i token usati e stima il costo della serata.
+
+    Il costo si calcola chiamata per chiamata, con i prezzi del modello usato:
+    cosi' resta giusto anche se a meta' serata si cambia master.
+    """
+    token = {
+        "input": usage.input_tokens or 0,
+        "scrittura_cache": getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        "lettura_cache": getattr(usage, "cache_read_input_tokens", 0) or 0,
+        "output": usage.output_tokens or 0,
+    }
+    prezzi = PREZZI.get(modello, PREZZI["claude-opus-5-5"])
     c = stanza.costi
-    c["input"] += usage.input_tokens or 0
-    c["scrittura_cache"] += getattr(usage, "cache_creation_input_tokens", 0) or 0
-    c["lettura_cache"] += getattr(usage, "cache_read_input_tokens", 0) or 0
-    c["output"] += usage.output_tokens or 0
+    for voce, quanti in token.items():
+        c[voce] += quanti
     c["chiamate"] += 1
-    c["dollari"] = round(sum(c[k] * PREZZI[k] for k in PREZZI) / 1_000_000, 4)
+    c["dollari"] = round(c["dollari"] + sum(token[k] * prezzi[k] for k in prezzi) / 1_000_000, 4)
     log.info("Costi stanza %s: %s", stanza.codice, c)
