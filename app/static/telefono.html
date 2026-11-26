@@ -482,18 +482,33 @@
     function avviaGioco(chiave) {
       document.getElementById("gioco").hidden = false;
 
+      // La sessione in cui il telefono e' entrato. Se il telefono era spento (o
+      // in standby) quando la TV ha chiuso la serata, il messaggio di chiusura
+      // e' andato perso: ce ne accorgiamo al ricollegamento, perche' lo stato
+      // arriva con il numero di sessione gia' cresciuto.
+      let sessioneIniziale = null;
+      let finita = false;
+      function fineSerata() {
+        if (finita) return;
+        finita = true;
+        narratore.zitto();
+        document.getElementById("gioco").hidden = true;
+        document.getElementById("fine-sessione").hidden = false;
+        setTimeout(() => { window.location.href = "/"; }, 5000);
+      }
+
       const canale = apriCanale(codice, { personaggio: chiave }, (messaggio) => {
         if (messaggio.tipo === "tema") {
           applicaTema(messaggio.tema);
         } else if (messaggio.tipo === "stato") {
+          if (sessioneIniziale === null) sessioneIniziale = messaggio.stato.sessione;
+          if (messaggio.stato.sessione > sessioneIniziale) { fineSerata(); return; }
           applicaTema(messaggio.stato.tema);
           disegnaScheda(messaggio.stato.personaggi[chiave]);
           disegnaMomento(messaggio.stato);
           disegnaRacconto(messaggio.stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
-          document.getElementById("gioco").hidden = true;
-          document.getElementById("fine-sessione").hidden = false;
-          setTimeout(() => { window.location.href = "/"; }, 5000);
+          fineSerata();
         } else if (messaggio.tipo === "voce") {
           aggiungiAlRacconto(messaggio.voce, true);
         }
