@@ -2088,3 +2088,13 @@ testo (pensato per uno sfondo chiaro) perde contrasto. La correzione: nei temi c
 velo copre quasi tutto, e dell'immagine resta solo un'ombra. Lezione: quando si
 sovrappongono colori semitrasparenti, il risultato dipende da tutti e due gli strati, e
 va provato con ogni tema.
+
+## La voce che non si sente e il testo che non si lascia scorrere
+
+Durante la prova sul portatile sono emersi due problemi, utili da capire perché capitano in molte app web.
+
+**Primo: la voce di Google veniva generata ma non si sentiva.** Il server chiedeva l'audio a Google (e Google lo contava nei caratteri consumati), ma il browser non lo suonava. Il motivo è la regola dell'autoplay: i browser non lasciano partire un suono finché la persona non ha toccato la pagina, e alcuni sono più severi, perché accettano solo un elemento audio "nato" da un gesto. Prima creavamo un elemento audio nuovo per ogni pezzo di racconto, molti secondi dopo l'ultimo tocco. Ora la pagina crea un solo lettore audio e, al primo tocco, gli fa suonare un istante di silenzio: da quel momento il browser lo considera autorizzato e lo riusiamo per tutta la serata. Se il browser blocca comunque il suono (l'errore si chiama NotAllowedError), il racconto resta in attesa e compare l'avviso "tocca per attivare la voce", invece di tacere.
+
+**Secondo: lo scorrimento automatico combatteva con la mano.** Il diario scorre da solo seguendo la voce, impostando la posizione ogni cinquanta millisecondi. Se l'utente provava a scorrere, il programma lo riportava subito indietro. La soluzione è semplice: appena si usa la rotellina, si tocca lo schermo o si preme un tasto sul diario, lo scorrimento automatico si ferma. Regola generale: un automatismo deve sempre cedere il passo alla persona.
+
+In più, toccando un racconto del master lo si riascolta: comodo anche per verificare che l'audio funzioni.

@@ -22,6 +22,11 @@ const narratore = (() => {
   let modo = "nessuna";
   let codiceStanza = null;
   let audio = null;       // il pezzo di voce Google che sta suonando
+  // Un solo lettore audio per tutta la serata, "sbloccato" al primo tocco:
+  // alcuni browser lasciano suonare solo l'elemento audio nato da un gesto.
+  const lettore = typeof Audio !== "undefined" ? new Audio() : null;
+  let sbloccato = false;
+  const SILENZIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
   let voceScelta = null;
   let inSospeso = null;   // { testo } da leggere al primo tocco
   let avanzamento = 0;    // quanto del racconto in corso e' stato letto
@@ -57,6 +62,10 @@ const narratore = (() => {
   }
 
   function puoParlare() {
+    // In console si vede perche' la voce non parte (F12, scheda Console).
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      console.info("Voce in attesa: la pagina non e' ancora stata toccata.");
+    }
     // Dove il browser non sa dirlo, proviamo comunque.
     return !navigator.userActivation || navigator.userActivation.hasBeenActive;
   }
@@ -115,10 +124,12 @@ const narratore = (() => {
   // scarichiamo il successivo, cosi' tra un pezzo e l'altro non c'e' silenzio.
   async function leggiConGoogle(testo, mia) {
     const scarica = async (pezzo) => {
+      // Se Google non risponde entro venti secondi, si passa alla voce del browser.
       const risposta = await fetch(`/api/stanze/${codiceStanza}/voce`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ testo, pezzo }),
+        signal: AbortSignal.timeout(20000),
       });
       if (!risposta.ok) throw new Error(`voce: ${risposta.status}`);
       const lunghezze = (risposta.headers.get("X-Pezzi") || "").split(",").map(Number);
@@ -134,7 +145,8 @@ const narratore = (() => {
         lunghezze = l;
         const totale = lunghezze.reduce((a, b) => a + b, 0) || 1;
         if (pezzo + 1 < lunghezze.length) prossimo = scarica(pezzo + 1);
-        audio = new Audio(url);
+        audio = lettore || new Audio();
+        audio.src = url;
         window.audioNarratore = audio;  // la musica lo guarda per abbassarsi
         const inizio = letti;
         audio.ontimeupdate = () => {
@@ -150,6 +162,16 @@ const narratore = (() => {
       }
       if (mia === generazione) avanzamento = 1;
     } catch (errore) {
+      // Il browser non lascia suonare: aspettiamo un tocco invece di tacere.
+      if (errore && errore.name === "NotAllowedError") {
+        console.warn("Il browser ha bloccato l'audio: tocca la pagina per sentire la voce.");
+        if (mia === generazione) {
+          inSospeso = testo;
+          const avviso = document.getElementById("attiva-voce");
+          if (avviso) avviso.hidden = false;
+        }
+        return;
+      }
       // Google non risponde, o la chiave non va: leggiamo con la voce gratis.
       console.warn("Voce a consumo non disponibile, uso quella del browser.", errore);
       if (mia === generazione) leggiColBrowser(testo, mia);
@@ -158,7 +180,7 @@ const narratore = (() => {
 
   function fermaTutto() {
     if (sintesi) sintesi.cancel();
-    if (audio) { audio.pause(); audio = null; }
+    if (audio) { audio.pause(); audio.onended = audio.onerror = audio.ontimeupdate = null; audio = null; }
   }
 
   function zitto() {
@@ -172,6 +194,11 @@ const narratore = (() => {
 
   // Al primo tocco sulla pagina parte il racconto rimasto in sospeso.
   document.addEventListener("pointerdown", () => {
+    if (lettore && !sbloccato && !audio) {
+      sbloccato = true;
+      lettore.src = SILENZIO;
+      lettore.play().catch(() => { sbloccato = false; });
+    }
     const avviso = document.getElementById("attiva-voce");
     if (avviso) avviso.hidden = true;
     if (inSospeso && modo !== "nessuna") {

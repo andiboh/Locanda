@@ -126,6 +126,9 @@
         p.textContent = testoDado(voce);
       } else if (voce.tipo === "master") {
         p.textContent = voce.testo;
+        // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
+        p.title = "Tocca per riascoltare";
+        p.addEventListener("click", () => narratore.leggi(voce.testo));
       } else {
         const autore = document.createElement("span");
         autore.className = "autore";
@@ -167,6 +170,11 @@
     // poi scorre alla sua velocita'. Cosi' un testo lungo non corre via.
     const PAROLE_AL_SECONDO = 2.5;
     let scorrimento = null;
+    // Se qualcuno scorre a mano (rotella, dito, tasti), lo scorrimento automatico
+    // si ferma e lascia fare: riparte solo con il prossimo racconto.
+    for (const evento of ["wheel", "touchstart", "mousedown", "keydown"]) {
+      diario.addEventListener(evento, () => clearInterval(scorrimento), { passive: true });
+    }
     // Se la voce sta leggendo proprio questo racconto, il lettore immaginario
     // diventa la voce vera: il testo scorre insieme a quello che si sente.
     function scorriLeggendo(racconto) {
