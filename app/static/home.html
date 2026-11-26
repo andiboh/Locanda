@@ -28,8 +28,16 @@
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
         <form id="nuova">
+          <!-- Una domanda per schermata, come la creazione del personaggio -->
+          <p id="passo-nuova" class="tenue piccolo"></p>
+          <section class="passo-nuova" data-passo="luogo">
           <p>Dove si gioca?</p>
-          <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazione"></div>
+          <p class="gruppo-titolo">Ambientazioni pronte</p>
+          <div id="ambientazioni" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Ambientazioni pronte"></div>
+          <p class="gruppo-titolo">Oppure un'avventura vostra</p>
+          <div id="ambientazioni-altre" class="scelta-master scelta-ambientazione" role="radiogroup" aria-label="Avventure scritte dal master"></div>
+          </section>
+          <section class="passo-nuova" data-passo="dettagli" hidden>
           <!-- Su misura: gli spunti per il master -->
           <div id="dettagli-su_misura" class="dettagli-avventura" hidden>
             <label for="spunti">Che avventura volete? Luoghi, atmosfera, cosa vi piace fare. Il resto lo inventa il master.</label>
@@ -58,15 +66,24 @@
             <input id="note-in_corso" maxlength="2000" autocomplete="off" placeholder="Per esempio: siamo al quinto livello, Luca gioca il nano">
             <p class="tenue piccolo">Il master Claude legge tutto una volta e prepara la storia, i riassunti e le schede. Poi potete giocare anche con il master umano.</p>
           </div>
+          </section>
+          <section class="passo-nuova" data-passo="nome" hidden>
           <p>Come si chiama la vostra campagna?</p>
           <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
           <p id="domanda-personaggi">I personaggi?</p>
           <div id="personaggi-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Personaggi"></div>
+          </section>
+          <section class="passo-nuova" data-passo="master" hidden>
           <p>Chi fa il master?</p>
           <div id="master-nuova" class="scelta-master" role="radiogroup" aria-label="Chi fa il master"></div>
           <p>Quanto è difficile?</p>
           <div id="difficolta-nuova" class="scelta-master scelta-difficolta" role="radiogroup" aria-label="Difficoltà"></div>
-          <button type="submit" id="crea" disabled>Crea la campagna</button>
+          <button type="submit" id="crea">Crea la campagna</button>
+          </section>
+          <div class="pulsanti-nuova">
+            <button type="button" id="nuova-indietro" class="secondario">Indietro</button>
+            <button type="button" id="nuova-avanti">Avanti</button>
+          </div>
           <p id="attesa-campagna" class="pensa" hidden>Il master sta scrivendo la vostra avventura: ci vuole un minuto o due...</p>
         </form>
         <p id="errore-campagna" class="errore"></p>
@@ -182,7 +199,13 @@
         b.querySelector("strong").textContent = TITOLI[tipo][chiave] || chiave;
         b.querySelector("span").textContent = descrizione;
         b.disabled = spenta(chiave);
-        b.addEventListener("click", () => { scelte[tipo] = chiave; segnaScelte(); mostraDettagli(); });
+        b.addEventListener("click", () => {
+          scelte[tipo] = chiave;
+          segnaScelte();
+          mostraDettagli();
+          // Scelto il luogo, si passa da soli alla domanda dopo: un tocco in meno.
+          if (tipo === "ambientazione") setTimeout(() => vaiAlPassoNuova(passoNuova + 1), 250);
+        });
         return b;
       }));
       segnaScelte();
@@ -245,8 +268,12 @@
       const scritte = Object.fromEntries(Object.entries(ambientazioni_scritte).map(([k, v]) =>
         [k, master_disponibile ? v : "Serve il master Claude, cioè la chiave API."]));
       disegnaScelta(document.getElementById("ambientazioni"), "ambientazione",
-        { ...Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])), ...scritte },
-        (chiave) => chiave in ambientazioni_scritte && !master_disponibile);
+        Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])));
+      disegnaScelta(document.getElementById("ambientazioni-altre"), "ambientazione", scritte,
+        () => !master_disponibile);
+      scritteDalMaster = Object.keys(ambientazioni_scritte);
+      // Il catalogo e' arrivato: il primo luogo e' gia' scelto, quindi Avanti si accende.
+      aggiornaAvantiNuova();
       if (!master_disponibile) scelte.master = "umano";
       const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
       gruppi.master = [];
@@ -280,12 +307,53 @@
     }
     mostraCampagne();
 
-    // "Crea" si accende solo quando c'e' un nome: niente errori per un campo vuoto.
+    // Nuova campagna, un passo alla volta. Il passo "dettagli" c'e' solo per le
+    // avventure che scrive il master (spunti, file, campagna in corso).
     const campoNome = document.getElementById("nome-campagna");
+    const NUMERI_PASSO = ["uno", "due", "tre", "quattro"];
+    let passoNuova = 0;
+    let scritteDalMaster = [];
+
+    function passiNuova() {
+      const tutti = ["luogo", "dettagli", "nome", "master"];
+      return scritteDalMaster.includes(scelte.ambientazione) ? tutti : tutti.filter((p) => p !== "dettagli");
+    }
+
+    function vaiAlPassoNuova(numero) {
+      const passi = passiNuova();
+      passoNuova = Math.max(0, Math.min(numero, passi.length - 1));
+      document.querySelectorAll(".passo-nuova").forEach((sezione) => {
+        sezione.hidden = sezione.dataset.passo !== passi[passoNuova];
+      });
+      document.getElementById("passo-nuova").textContent =
+        `Passo ${NUMERI_PASSO[passoNuova]} di ${NUMERI_PASSO[passi.length - 1]}`;
+      document.getElementById("nuova-indietro").hidden = passoNuova === 0;
+      // All'ultimo passo c'e' "Crea la campagna" al posto di Avanti.
+      document.getElementById("nuova-avanti").hidden = passoNuova === passi.length - 1;
+      aggiornaAvantiNuova();
+      document.getElementById("errore-campagna").textContent = "";
+    }
+
+    function aggiornaAvantiNuova() {
+      const passo = passiNuova()[passoNuova];
+      document.getElementById("nuova-avanti").disabled =
+        (passo === "luogo" && !scelte.ambientazione) || (passo === "nome" && campoNome.value.trim() === "");
+    }
+
+    document.getElementById("nuova-avanti").addEventListener("click", () => vaiAlPassoNuova(passoNuova + 1));
+    document.getElementById("nuova-indietro").addEventListener("click", () => vaiAlPassoNuova(passoNuova - 1));
     campoNome.addEventListener("input", () => {
-      document.getElementById("crea").disabled = campoNome.value.trim() === "";
+      aggiornaAvantiNuova();
       document.getElementById("errore-campagna").textContent = "";
     });
+    // Invio nel campo del nome porta avanti, invece di creare la campagna a meta'.
+    campoNome.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!document.getElementById("nuova-avanti").disabled) vaiAlPassoNuova(passoNuova + 1);
+      }
+    });
+    vaiAlPassoNuova(0);
 
     document.getElementById("nuova").addEventListener("submit", async (evento) => {
       evento.preventDefault();

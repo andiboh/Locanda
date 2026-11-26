@@ -115,6 +115,10 @@
       <p id="dado-soglia" class="soglia"></p>
       <div id="dado-faccia" class="faccia-dado" aria-live="polite"></div>
       <p id="dado-dettaglio" class="tenue"></p>
+      <!-- Con i dadi veri: il giocatore tira sul tavolo e scrive qui il numero -->
+      <label id="dado-fisico" class="dado-fisico" hidden>Il numero uscito sul dado
+        <input type="number" id="dado-valore" inputmode="numeric" min="1">
+      </label>
       <p id="dado-esito" class="esito"></p>
       <button type="button" id="dado-tira">Tira!</button>
       <button type="button" id="dado-ok">OK</button>
@@ -549,6 +553,7 @@
       let tiroRichiesto = null;   // l'ultimo tiro chiesto a me dal master
       let inizioLancio = 0;
       let animazione = null;
+      let dadiFisici = false;
       const finestra = document.getElementById("finestra-dado");
       const faccia = document.getElementById("dado-faccia");
       const pulsanteTira = document.getElementById("dado-tira");
@@ -560,7 +565,8 @@
         finestra.dataset.fase = fase;
         pulsanteTira.hidden = fase !== "richiesta";
         pulsanteOk.hidden = fase !== "risultato";
-        if (fase === "richiesta") pulsanteTira.focus();
+        document.getElementById("dado-fisico").hidden = !(fase === "richiesta" && dadiFisici);
+        if (fase === "richiesta") (dadiFisici ? document.getElementById("dado-valore") : pulsanteTira).focus();
         if (fase === "risultato") pulsanteOk.focus();
       }
 
@@ -587,6 +593,14 @@
           faccia.textContent = `d${tiro.facce}`;
           document.getElementById("dado-dettaglio").textContent = `Tiri un d${tiro.facce}${bonus ? `, ${bonus}` : ""}.`;
           pulsanteTira.textContent = "Tira!";
+        }
+        if (dadiFisici) {
+          // Niente animazione: il dado rotola sul tavolo, qui si scrive il risultato.
+          const campo = document.getElementById("dado-valore");
+          campo.value = "";
+          campo.max = tiro.facce;
+          pulsanteTira.textContent = "Conferma il numero";
+          document.getElementById("dado-dettaglio").textContent += " Tira il dado vero e scrivi il numero uscito: il bonus lo aggiunge la Locanda.";
         }
         mostraFase("richiesta");
         if (navigator.vibrate) navigator.vibrate(fatti.length ? 60 : 200);
@@ -659,7 +673,27 @@
       }
 
       pulsanteTira.addEventListener("click", () => {
-        if (tiroRichiesto) lancia(tiroRichiesto.facce, { tipo: "dado" });
+        if (!tiroRichiesto) return;
+        if (!dadiFisici) return lancia(tiroRichiesto.facce, { tipo: "dado" });
+        const valore = parseInt(document.getElementById("dado-valore").value, 10);
+        if (!(valore >= 1 && valore <= tiroRichiesto.facce)) {
+          document.getElementById("dado-esito").textContent = `Scrivi un numero da 1 a ${tiroRichiesto.facce}.`;
+          return;
+        }
+        fattiAlLancio = (tiroRichiesto.tiri_fatti || []).length;
+        // Come se il lancio fosse gia' finito: il risultato si mostra appena arriva.
+        inizioLancio = Date.now() - DURATA_LANCIO;
+        faccia.textContent = valore;
+        document.getElementById("dado-titolo").textContent = "Un attimo...";
+        mostraFase("rotola");
+        if (!canale.invia({ tipo: "dado", valore })) {
+          document.getElementById("dado-titolo").textContent = "Connessione persa";
+          document.getElementById("dado-dettaglio").textContent = "Il numero non è partito. Riprova tra un attimo.";
+          mostraFase("risultato");
+        }
+      });
+      document.getElementById("dado-valore").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") pulsanteTira.click();
       });
       pulsanteOk.addEventListener("click", () => {
         // Se intanto il master ha chiesto un altro tiro (per esempio i danni), eccolo.
@@ -679,10 +713,14 @@
         document.getElementById("aspetta").hidden = !seduto || stato.iniziata;
         document.getElementById("azione").hidden = !seduto || !stato.iniziata;
         const umano = stato.master === "umano";
-        document.getElementById("dadi-liberi").hidden = !umano;
-        document.getElementById("nota-dadi").textContent = umano
-          ? "Stasera il master è uno di voi: tira il dado che ti chiede."
-          : "I dadi li tiri quando te lo chiede il master: compare una finestra con il dado.";
+        dadiFisici = stato.dadi === "fisici";
+        // Con i dadi veri i dadi liberi del telefono non servono: si tira sul tavolo.
+        document.getElementById("dadi-liberi").hidden = !umano || dadiFisici;
+        document.getElementById("nota-dadi").textContent = dadiFisici
+          ? "Stasera si tirano i dadi veri: quando il master chiede un tiro, scrivi qui il numero uscito."
+          : umano
+            ? "Stasera il master è uno di voi: tira il dado che ti chiede."
+            : "I dadi li tiri quando te lo chiede il master: compare una finestra con il dado.";
 
         // Il tiro chiesto a me. Durante il lancio o mentre guardo il risultato
         // non cambiamo la finestra: la richiesta nuova compare dopo OK.
