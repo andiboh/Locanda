@@ -135,6 +135,7 @@ const narratore = (() => {
         const totale = lunghezze.reduce((a, b) => a + b, 0) || 1;
         if (pezzo + 1 < lunghezze.length) prossimo = scarica(pezzo + 1);
         audio = new Audio(url);
+        window.audioNarratore = audio;  // la musica lo guarda per abbassarsi
         const inizio = letti;
         audio.ontimeupdate = () => {
           if (mia === generazione && audio.duration) {

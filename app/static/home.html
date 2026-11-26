@@ -9,6 +9,7 @@
 </head>
 <body>
   <div id="sfondo-scena" class="sfondo-scena" aria-hidden="true"></div>
+  <div class="pulsanti-angolo angolo-home"><button class="secondario" data-musica>Musica</button></div>
   <main class="home">
     <header>
       <h1>La Locanda dei Viandanti</h1>
@@ -131,7 +132,9 @@
 
   <script src="/static/comune.js"></script>
   <script src="/static/sfondi.js"></script>
+  <script src="/static/musica.js"></script>
   <script>
+    Musica.collegaPulsanti();
     mostraSfondo(document.getElementById("sfondo-scena"), "locanda", "notte", "");
     function vaiAllaTv(dati) {
       window.location.href = `/tv/${dati.codice}`;

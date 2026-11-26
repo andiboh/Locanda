@@ -82,6 +82,7 @@
   <div class="scelta-tema">
     <div id="elenco-temi" class="elenco-temi" hidden></div>
     <div class="pulsanti-angolo">
+      <button class="secondario" data-musica>Musica</button>
       <button id="voce-angolo" class="secondario">Voce</button>
       <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
     </div>
@@ -90,6 +91,7 @@
   <script src="/static/comune.js"></script>
   <script src="/static/narratore.js"></script>
   <script src="/static/sfondi.js"></script>
+  <script src="/static/musica.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
@@ -424,6 +426,9 @@
         mostraSfondo(document.getElementById("sfondo-scena"),
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "");
+        // La musica segue la scena; con i nemici in campo diventa battaglia.
+        Musica.seguiScena(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
+          messaggio.stato.momento, (messaggio.stato.nemici || []).length > 0);
         document.getElementById("campagna").textContent =
           `${messaggio.stato.campagna}, sessione ${messaggio.stato.sessione}`;
         const stato = messaggio.stato;
@@ -483,6 +488,7 @@
         setTimeout(() => { window.location.href = "/"; }, 8000);
       }
     });
+    Musica.collegaPulsanti();
   </script>
 </body>
 </html>
