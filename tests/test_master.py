@@ -98,10 +98,13 @@ def test_turno_con_strumenti(con_master, client):
         finale = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
         assert finale["voce"]["testo"] == "Una lama scatta dal legno del molo. Cosa fate?"
 
-    # La prima richiesta contiene l'azione e lo stato dei personaggi.
+    # La prima richiesta contiene l'azione e lo stato dei personaggi al tavolo:
+    # solo Brina ha scelto il personaggio dal telefono, quindi Tobia non gioca.
     primo = finto.richieste[0]["messages"][0]["content"]
     assert "Brina: Guardo il molo" in primo
-    assert "Tobia: 11 punti ferita su 11" in primo
+    assert "Al tavolo: Brina." in primo
+    assert "Brina: 10 punti ferita su 10" in primo
+    assert "Tobia" not in primo
     # La seconda richiesta restituisce il risultato con lo stesso id della richiesta.
     risultati = finto.richieste[1]["messages"][-1]["content"]
     assert risultati[0]["tool_use_id"] == "t1"

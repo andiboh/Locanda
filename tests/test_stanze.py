@@ -39,7 +39,18 @@ def test_stanza_inesistente(client):
 def test_personaggi_nella_stanza(client):
     codice = crea_stanza(client)
     dati = client.get(f"/api/stanze/{codice.lower()}").json()
-    assert dati["personaggi"] == {"brina": "Brina", "tobia": "Tobia"}
+    assert {k: p["nome"] for k, p in dati["personaggi"].items()} == {"brina": "Brina", "tobia": "Tobia"}
+    assert not dati["personaggi"]["brina"]["occupato"]
+
+    # Quando un telefono sceglie Brina, gli altri vedono che e' gia' presa.
+    with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        assert telefono.receive_json()["stato"]["al_tavolo"] == ["brina"]
+        dati = client.get(f"/api/stanze/{codice}").json()
+        assert dati["personaggi"]["brina"]["occupato"]
+        assert not dati["personaggi"]["tobia"]["occupato"]
+    # Spento il telefono, il posto si libera ma Brina resta tra chi gioca.
+    dati = client.get(f"/api/stanze/{codice}").json()
+    assert not dati["personaggi"]["brina"]["occupato"]
 
 
 def test_azione_dal_telefono_arriva_alla_tv(client):

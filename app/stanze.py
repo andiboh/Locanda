@@ -41,6 +41,10 @@ class Stanza:
     scena: str = "La Locanda dei Viandanti"
     tema: str = "locanda"
     connessioni: set = field(default_factory=set)
+    # Quale personaggio usa ogni telefono collegato adesso, e chi si e' seduto
+    # al tavolo in questa partita (anche se ora ha il telefono spento).
+    telefoni: dict = field(default_factory=dict)
+    partecipanti: list = field(default_factory=list)
     # Per il master: la conversazione con Claude, le novita' non ancora
     # raccontate, il turno in corso e i costi accumulati.
     storia: list = field(default_factory=list)
@@ -64,11 +68,32 @@ class Stanza:
             tema=s.get("tema", "locanda"),
             storia=s.get("storia", []),
             novita=s.get("novita", []),
+            partecipanti=s.get("partecipanti", []),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
             stanza.tema = "locanda"
         return stanza
+
+    def ricarica(self) -> None:
+        """Rilegge la partita dalla cartella, tenendo codice e schermi collegati.
+
+        Serve a ricominciare la demo da capo senza cambiare codice: la TV e i
+        telefoni restano collegati e ricevono subito lo stato nuovo.
+        """
+        nuova = Stanza.da_campagna(self.codice, self.campagna)
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
+                      "storia", "novita", "partecipanti", "costi"):
+            setattr(self, campo, getattr(nuova, campo))
+        # Chi ha il telefono acceso resta seduto al tavolo anche nella partita nuova.
+        self.partecipanti = sorted(set(self.telefoni.values()))
+
+    def siede(self, personaggio: str) -> bool:
+        """Segna che un personaggio gioca. Restituisce True se e' la prima volta."""
+        if personaggio in self.partecipanti:
+            return False
+        self.partecipanti.append(personaggio)
+        return True
 
     def salva(self) -> None:
         campagne.scrivi_salvataggio(self.campagna, {
@@ -80,6 +105,7 @@ class Stanza:
             "diario": self.diario,
             "storia": self.storia,
             "novita": self.novita,
+            "partecipanti": self.partecipanti,
             "costi": self.costi,
         })
 
@@ -91,6 +117,7 @@ class Stanza:
             "sessione": self.sessione,
             "scena": self.scena,
             "personaggi": self.personaggi,
+            "al_tavolo": self.partecipanti,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
             "tema": self.tema,

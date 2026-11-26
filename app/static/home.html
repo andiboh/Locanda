@@ -15,16 +15,24 @@
 
     <section class="pannello">
       <h2>Sulla TV</h2>
-      <div id="continua" hidden>
-        <p>Continua una campagna:</p>
+      <p>Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.</p>
+      <div class="scelte">
+        <button type="button" id="apri-nuova" aria-controls="pannello-nuova" aria-expanded="false">Nuova campagna</button>
+        <button type="button" id="apri-continua" aria-controls="pannello-continua" aria-expanded="false">Continua una campagna</button>
+      </div>
+
+      <div id="pannello-nuova" class="sotto-pannello" hidden>
+        <p>Come si chiama la vostra campagna? Partirà dall'ambientazione di esempio, il Guado delle Lucciole.</p>
+        <form id="nuova" class="riga">
+          <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Per esempio: Le Terre del Nord" aria-label="Nome della nuova campagna">
+          <button type="submit" id="crea" disabled>Crea</button>
+        </form>
+        <p id="errore-campagna" class="errore"></p>
+      </div>
+
+      <div id="pannello-continua" class="sotto-pannello" hidden>
         <div id="elenco-campagne" class="elenco-campagne"></div>
       </div>
-      <p>Oppure iniziane una nuova, partendo dalla campagna di esempio:</p>
-      <form id="nuova" class="riga">
-        <input id="nome-campagna" maxlength="40" autocomplete="off" placeholder="Nome della campagna" aria-label="Nome della nuova campagna">
-        <button type="submit">Inizia</button>
-      </form>
-      <p id="errore-campagna" class="errore"></p>
     </section>
 
     <section class="pannello">
@@ -44,40 +52,100 @@
       window.location.href = `/tv/${dati.codice}`;
     }
 
-    // Le campagne gia' create, dalla piu' recente: un pulsante per ognuna.
+    async function invia(indirizzo, dati) {
+      const risposta = await fetch(indirizzo, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dati),
+      });
+      return { ok: risposta.ok, dati: await risposta.json() };
+    }
+
+    // I due pulsanti grandi aprono uno dei due pannelli, e chiudono l'altro.
+    const pannelli = { "apri-nuova": "pannello-nuova", "apri-continua": "pannello-continua" };
+    for (const [idPulsante, idPannello] of Object.entries(pannelli)) {
+      document.getElementById(idPulsante).addEventListener("click", () => {
+        for (const [altroPulsante, altroPannello] of Object.entries(pannelli)) {
+          const aperto = altroPulsante === idPulsante;
+          document.getElementById(altroPannello).hidden = !aperto;
+          document.getElementById(altroPulsante).setAttribute("aria-expanded", aperto);
+        }
+        if (idPulsante === "apri-nuova") {
+          document.getElementById("nome-campagna").focus();
+        }
+      });
+    }
+
+    // Un'icona a forma di puntina, disegnata in SVG: niente immagini esterne.
+    const PUNTINA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+      '<path fill="currentColor" d="M16 3l5 5-2 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z"/></svg>';
+
+    // Una riga dell'elenco: il pulsante grande per aprire e, a destra, quelli piccoli.
+    function riga(titolo, dettaglio, alClick, extra = []) {
+      const contenitore = document.createElement("div");
+      contenitore.className = "riga-campagna";
+      const pulsante = document.createElement("button");
+      pulsante.className = "secondario apri";
+      pulsante.innerHTML = "<strong></strong><span></span>";
+      pulsante.querySelector("strong").textContent = titolo;
+      pulsante.querySelector("span").textContent = dettaglio;
+      pulsante.addEventListener("click", alClick);
+      contenitore.append(pulsante, ...extra);
+      return contenitore;
+    }
+
+    function pulsantePiccolo(testo, etichetta, alClick) {
+      const pulsante = document.createElement("button");
+      pulsante.type = "button";
+      pulsante.className = "secondario piccolo";
+      pulsante.innerHTML = testo;
+      pulsante.title = etichetta;
+      pulsante.setAttribute("aria-label", etichetta);
+      pulsante.addEventListener("click", alClick);
+      return pulsante;
+    }
+
+    // L'elenco: la demo sempre in cima, poi le campagne fissate, poi le altre.
     async function mostraCampagne() {
-      const campagne = await (await fetch("/api/campagne")).json();
+      const { demo, campagne } = await (await fetch("/api/campagne")).json();
       const elenco = document.getElementById("elenco-campagne");
-      elenco.replaceChildren(...campagne.map((c) => {
-        const pulsante = document.createElement("button");
-        pulsante.className = "secondario";
-        pulsante.innerHTML = "<strong></strong><span></span>";
-        pulsante.querySelector("strong").textContent = c.nome;
-        pulsante.querySelector("span").textContent = `sessione ${c.sessione}`;
-        pulsante.addEventListener("click", async () => {
-          const risposta = await fetch("/api/stanze", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ campagna: c.id }),
-          });
-          vaiAllaTv(await risposta.json());
+
+      const extraDemo = demo.in_corso
+        ? [pulsantePiccolo("Da capo", "Ricomincia la demo da capo", async () => {
+            vaiAllaTv((await invia("/api/demo", { da_capo: true })).dati);
+          })]
+        : [];
+      const rigaDemo = riga(demo.nome, demo.in_corso ? "in corso" : "mezz'ora, da uno a cinque giocatori",
+        async () => vaiAllaTv((await invia("/api/demo", {})).dati), extraDemo);
+      rigaDemo.classList.add("demo");
+
+      const righe = campagne.map((c) => {
+        const puntina = pulsantePiccolo(PUNTINA, c.fissata ? "Togli dalla cima" : "Fissa in cima", async () => {
+          await invia(`/api/campagne/${c.id}/fissa`, { fissata: !c.fissata });
+          mostraCampagne();
         });
-        return pulsante;
-      }));
-      document.getElementById("continua").hidden = campagne.length === 0;
+        puntina.setAttribute("aria-pressed", c.fissata);
+        return riga(c.nome, `sessione ${c.sessione}`,
+          async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id })).dati), [puntina]);
+      });
+
+      elenco.replaceChildren(rigaDemo, ...righe);
     }
     mostraCampagne();
 
+    // "Crea" si accende solo quando c'e' un nome: niente errori per un campo vuoto.
+    const campoNome = document.getElementById("nome-campagna");
+    campoNome.addEventListener("input", () => {
+      document.getElementById("crea").disabled = campoNome.value.trim() === "";
+      document.getElementById("errore-campagna").textContent = "";
+    });
+
     document.getElementById("nuova").addEventListener("submit", async (evento) => {
       evento.preventDefault();
-      const nome = document.getElementById("nome-campagna").value.trim();
-      const risposta = await fetch("/api/campagne", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome }),
-      });
-      const dati = await risposta.json();
-      if (!risposta.ok) {
+      const nome = campoNome.value.trim();
+      if (!nome) return;
+      const { ok, dati } = await invia("/api/campagne", { nome });
+      if (!ok) {
         document.getElementById("errore-campagna").textContent = dati.detail;
         return;
       }

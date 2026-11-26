@@ -45,7 +45,7 @@ Come narri:
 titoli o grassetti: la sintesi vocale li legge male.
 - Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
 - Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
-- Dai spazio a entrambi i giocatori: ognuno deve avere momenti propri.
+- Dai spazio a tutti i giocatori al tavolo: ognuno deve avere momenti propri.
 
 Regole e strumenti:
 - Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
@@ -54,10 +54,11 @@ personaggi dei giocatori. Non inventare mai un risultato. Nella narrazione ripor
 modificatore e il totale a parole.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve.
-- Incontri bilanciati per due personaggi di primo livello: pochi nemici, rischio reale ma non \
+- Incontri bilanciati per il numero di personaggi al tavolo: pochi nemici, rischio reale ma non \
 punitivo, sempre piu' di una soluzione possibile.
 
-Ogni messaggio dei giocatori arriva con lo stato attuale dei personaggi: fidati di quello.
+Ogni messaggio dei giocatori arriva con lo stato attuale: la scena, chi e' al tavolo e i punti \
+ferita. Fidati di quello. Racconta solo per i personaggi al tavolo: gli altri non partecipano.
 """
 
 
@@ -194,8 +195,11 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
 
 
 def stato_per_il_master(stanza: Stanza) -> str:
-    righe = [f"Scena: {stanza.scena}."]
-    for p in stanza.personaggi.values():
+    # Al tavolo ci sono i personaggi scelti dai telefoni; se ancora nessuno, tutti.
+    al_tavolo = [stanza.personaggi[k] for k in stanza.partecipanti if k in stanza.personaggi]
+    al_tavolo = al_tavolo or list(stanza.personaggi.values())
+    righe = [f"Scena: {stanza.scena}.", "Al tavolo: " + ", ".join(p["nome"] for p in al_tavolo) + "."]
+    for p in al_tavolo:
         righe.append(f"{p['nome']}: {p['pf']} punti ferita su {p['pf_max']}.")
     return "\n".join(righe)
 

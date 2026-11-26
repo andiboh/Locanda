@@ -12,7 +12,7 @@
 
     <!-- Primo momento: scegli il tuo personaggio -->
     <section id="scelta" class="scelta" hidden>
-      <h1>Chi sei?</h1>
+      <h1>Scegli il tuo personaggio</h1>
     </section>
 
     <!-- Secondo momento: scheda e azioni -->
@@ -67,9 +67,17 @@
       }
       const dati = await risposta.json();
       const scelta = document.getElementById("scelta");
-      for (const [chiave, nome] of Object.entries(dati.personaggi)) {
+      for (const [chiave, p] of Object.entries(dati.personaggi)) {
+        // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
+        // telefono resta selezionabile (magari e' il tuo, ricaricato), ma si vede.
         const pulsante = document.createElement("button");
-        pulsante.textContent = nome;
+        pulsante.innerHTML = "<strong></strong><span></span>";
+        pulsante.querySelector("strong").textContent = p.nome;
+        pulsante.querySelector("span").textContent = p.descrizione;
+        if (p.occupato) {
+          pulsante.className = "secondario";
+          pulsante.insertAdjacentHTML("beforeend", "<em>Già al tavolo</em>");
+        }
         pulsante.addEventListener("click", () => {
           window.location.search = `?personaggio=${chiave}`;
         });

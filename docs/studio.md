@@ -600,3 +600,89 @@ scriverebbe sullo stesso salvataggio.
 
 La prima sessione vera con Miryam, misurando i costi di una serata. Poi voce e
 immagini, e piu' avanti la creazione dei personaggi guidata dal master.
+
+## Passo sei: una pagina iniziale chiara e una demo da giocare
+
+La prima prova sul portatile ha mostrato un problema di chiarezza: al primo avvio
+la pagina iniziale mostrava solo un campo "Nome della campagna" e, se si premeva
+"Inizia" senza scrivere nulla, un messaggio di errore rosso. Sembrava una pagina a
+meta'. Ne abbiamo approfittato per aggiungere una demo.
+
+### Concetto: progettare per la prima volta
+
+Chi sviluppa vede sempre la propria app "piena": dati di prova, campagne gia'
+create. Chi la apre per la prima volta la vede vuota. E' lo **stato vuoto**, ed e'
+il momento in cui si decide se l'app si capisce o no. Abbiamo valutato due strade:
+
+1. due pulsanti grandi, "Nuova campagna" e "Continua una campagna", che aprono
+   ciascuno il suo pannello;
+2. il campo per la campagna nuova a sinistra e l'elenco di quelle in corso a destra.
+
+Con la seconda, al primo avvio la colonna di destra e' vuota: il problema resta.
+Abbiamo scelto la prima, e l'elenco "Continua" non e' mai vuoto, perche' in cima
+c'e' sempre la demo. In piu', i due pulsanti sono il punto di partenza naturale per
+la futura creazione dei personaggi dentro l'app, che entrera' nel percorso "Nuova
+campagna".
+
+Altri due accorgimenti piccoli ma importanti:
+
+- **Prevenire invece di segnalare.** Il pulsante "Crea" resta spento finche' il
+  nome e' vuoto. Un errore che non puo' succedere e' meglio di un messaggio che lo
+  spiega.
+- **aria-expanded e aria-pressed.** Sono attributi che dicono ai lettori di schermo
+  se un pulsante ha aperto un pannello o se una puntina e' attiva. Li usiamo anche
+  nel CSS per lo stile, cosi' l'aspetto e lo stato non possono andare fuori sincrono.
+
+### La demo: dati, non codice
+
+La demo, "La Campana di Valfonda", e' una cartella in `esempi/demo` con gli stessi
+tre file di ogni campagna. Il server non ha bisogno di sapere niente della sua
+storia: legge `campagna.md` e lo passa al master. Anche il ritmo e' scritto li', in
+italiano, come indicazioni per il master: durata di mezz'ora, circa dieci risposte,
+nemici calibrati sul numero di giocatori, epilogo finale. E' un'idea centrale
+quando si costruiscono agenti: **molte regole di comportamento si scrivono nel
+prompt, non nel codice**. Per cambiare la demo basta modificare un file di testo.
+
+Due regole sono invece nel codice, perche' riguardano lo stato:
+
+- la demo si riprepara pulita ogni volta che si apre a server appena acceso: si
+  cancella la cartella `campagne/demo` e si ricopia l'esempio;
+- "Da capo" la riprepara anche a partita in corso, con lo stesso codice di stanza:
+  il metodo `Stanza.ricarica()` sostituisce i dati della partita ma tiene gli
+  schermi collegati, che ricevono subito lo stato nuovo. Prima di farlo aspetta
+  che il master finisca il turno in corso (`async with stanza.turno_master`),
+  altrimenti la sua risposta finirebbe nella partita nuova.
+
+### Concetto: chi e' al tavolo
+
+Con cinque personaggi e magari due giocatori, il master deve sapere chi gioca
+davvero. La stanza tiene due informazioni diverse:
+
+- `telefoni`: quale personaggio usa ogni telefono collegato **adesso**. Serve al
+  telefono per mostrare "Gia' al tavolo" accanto ai personaggi presi;
+- `partecipanti`: chi si e' seduto al tavolo **in questa partita**, anche se ora ha
+  il telefono spento. Viene salvato, e finisce nello stato che il master riceve a
+  ogni turno ("Al tavolo: Ilda, Pim").
+
+La distinzione conta: se un telefono si scarica per un minuto, il personaggio non
+deve sparire dalla storia. Un personaggio "occupato" resta comunque selezionabile,
+perche' potrebbe essere proprio il tuo telefono che ha ricaricato la pagina.
+
+Nota sulla cache dei prompt: chi e' al tavolo cambia durante la partita, quindi
+non va nel prompt di sistema (che deve restare identico per sfruttare la cache) ma
+nel messaggio di ogni turno, insieme ai punti ferita.
+
+### Concetto: dati che non stanno in un solo posto
+
+Le campagne fissate in cima sono scritte in un file a parte, `campagne/fissate.json`,
+e non dentro il salvataggio di ogni campagna. Il motivo: il salvataggio viene
+riscritto da intero dalla stanza aperta a ogni azione. Se la puntina fosse li'
+dentro, una stanza aperta prima di fissare la campagna la cancellerebbe al primo
+salvataggio. Tenere ogni informazione in un solo posto, scritto da un solo
+proprietario, evita questo tipo di conflitto.
+
+### Prossimo passo
+
+Provare la demo con piu' telefoni e misurarne il costo. Tra le cose segnate per
+dopo: un codice QR sulla TV per entrare dal telefono senza scrivere il codice.
+
