@@ -10,7 +10,7 @@ import asyncio
 import random
 from dataclasses import dataclass, field
 
-from app import campagne
+from app import campagne, dadi
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -24,6 +24,27 @@ TEMI = {
     "bosco": "Bosco fatato",
     "marea": "Marea",
 }
+
+
+class TiroAnnullato(Exception):
+    """Il tiro chiesto dal master non serve piu' (per esempio: sessione chiusa)."""
+
+
+def storia_coerente(storia: list) -> list:
+    """Taglia la storia all'ultima risposta completa del master.
+
+    La partita si salva anche a meta' di un turno (quando arriva un'azione mentre
+    il master aspetta un dado). Se il server si spegne in quel momento, la storia
+    salvata finisce con una richiesta di strumento senza risposta, che l'API
+    rifiuterebbe. Ripartiamo dall'ultimo punto sicuro.
+    """
+    for i in range(len(storia) - 1, -1, -1):
+        messaggio = storia[i]
+        contenuto = messaggio["content"]
+        usa_strumenti = isinstance(contenuto, list) and any(b.get("type") == "tool_use" for b in contenuto)
+        if messaggio["role"] == "assistant" and not usa_strumenti:
+            return storia[: i + 1]
+    return []
 
 
 def costi_vuoti() -> dict:
@@ -41,10 +62,19 @@ class Stanza:
     scena: str = "La Locanda dei Viandanti"
     tema: str = "locanda"
     connessioni: set = field(default_factory=set)
-    # Quale personaggio usa ogni telefono collegato adesso, e chi si e' seduto
-    # al tavolo in questa partita (anche se ora ha il telefono spento).
+    # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
+    # "Inizia" in questa sessione (anche se ora ha il telefono spento).
     telefoni: dict = field(default_factory=dict)
     partecipanti: list = field(default_factory=list)
+    # L'inizio della sessione: in quanti si gioca (lo sceglie la TV) e se il
+    # master ha gia' aperto la storia. E se l'avventura e' arrivata alla fine.
+    giocatori_attesi: int | None = None
+    iniziata: bool = False
+    conclusa: bool = False
+    # Il tiro che il master ha chiesto a un giocatore, e la "promessa" che il
+    # turno del master sta aspettando. Non si salvano: sono a meta' di un turno.
+    tiro_atteso: dict | None = None
+    attesa_tiro: asyncio.Future | None = None
     # Per il master: la conversazione con Claude, le novita' non ancora
     # raccontate, il turno in corso e i costi accumulati.
     storia: list = field(default_factory=list)
@@ -66,9 +96,12 @@ class Stanza:
             diario=s.get("diario", []),
             scena=s.get("scena", "La Locanda dei Viandanti"),
             tema=s.get("tema", "locanda"),
-            storia=s.get("storia", []),
+            storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
+            giocatori_attesi=s.get("giocatori_attesi"),
+            iniziata=s.get("iniziata", False),
+            conclusa=s.get("conclusa", False),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
@@ -83,17 +116,48 @@ class Stanza:
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
-                      "storia", "novita", "partecipanti", "costi"):
+                      "storia", "novita", "partecipanti", "giocatori_attesi", "iniziata",
+                      "conclusa", "costi"):
             setattr(self, campo, getattr(nuova, campo))
-        # Chi ha il telefono acceso resta seduto al tavolo anche nella partita nuova.
-        self.partecipanti = sorted(set(self.telefoni.values()))
 
     def siede(self, personaggio: str) -> bool:
-        """Segna che un personaggio gioca. Restituisce True se e' la prima volta."""
+        """Segna che un personaggio gioca (ha premuto Inizia). True se e' nuovo."""
         if personaggio in self.partecipanti:
             return False
         self.partecipanti.append(personaggio)
         return True
+
+    # I tiri chiesti ai giocatori ------------------------------------------
+
+    def apri_tiro(self, richiesta: dict) -> asyncio.Future:
+        """Il master chiede un tiro: restituisce una promessa da aspettare.
+
+        Un asyncio.Future e' un valore che arrivera' piu' tardi. Il turno del
+        master lo aspetta con await; quando il giocatore preme il pulsante,
+        chiudi_tiro() ci mette dentro il risultato e il turno riparte.
+        """
+        self.annulla_tiro()
+        self.tiro_atteso = richiesta
+        self.attesa_tiro = asyncio.get_running_loop().create_future()
+        return self.attesa_tiro
+
+    def chiudi_tiro(self) -> dict | None:
+        """Tira i dadi richiesti e sveglia il master. Restituisce la voce del diario."""
+        richiesta, attesa = self.tiro_atteso, self.attesa_tiro
+        if richiesta is None or attesa is None or attesa.done():
+            return None
+        risultato = dadi.tira(richiesta["facce"], richiesta["modificatore"], richiesta["numero"])
+        voce = {"tipo": "dado", "autore": richiesta["nome"], "motivo": richiesta["motivo"],
+                "risultato": risultato, "cd": richiesta["cd"]}
+        self.annota(voce)
+        self.tiro_atteso = self.attesa_tiro = None
+        attesa.set_result(risultato)
+        return voce
+
+    def annulla_tiro(self) -> None:
+        if self.attesa_tiro is not None and not self.attesa_tiro.done():
+            self.attesa_tiro.set_exception(TiroAnnullato())
+        self.tiro_atteso = self.attesa_tiro = None
 
     def salva(self) -> None:
         campagne.scrivi_salvataggio(self.campagna, {
@@ -106,6 +170,9 @@ class Stanza:
             "storia": self.storia,
             "novita": self.novita,
             "partecipanti": self.partecipanti,
+            "giocatori_attesi": self.giocatori_attesi,
+            "iniziata": self.iniziata,
+            "conclusa": self.conclusa,
             "costi": self.costi,
         })
 
@@ -118,6 +185,10 @@ class Stanza:
             "scena": self.scena,
             "personaggi": self.personaggi,
             "al_tavolo": self.partecipanti,
+            "giocatori_attesi": self.giocatori_attesi,
+            "iniziata": self.iniziata,
+            "conclusa": self.conclusa,
+            "tiro_atteso": self.tiro_atteso,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
             "tema": self.tema,

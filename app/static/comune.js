@@ -50,8 +50,12 @@ function testoDado(voce) {
   const r = voce.risultato;
   const motivo = voce.motivo ? ` (${voce.motivo})` : "";
   const mod = r.modificatore ? ` ${r.modificatore > 0 ? "+" : "-"} ${Math.abs(r.modificatore)}` : "";
-  const conto = mod ? `: ${r.tiro}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
-  return `${voce.autore} tira un d${r.facce}${motivo}${conto}.`;
+  const numero = r.numero || 1;
+  const dadi = numero > 1 ? `${numero}d${r.facce}` : `un d${r.facce}`;
+  const parti = numero > 1 ? `${r.tiri.join(" + ")}` : `${r.tiro}`;
+  const conto = mod || numero > 1 ? `: ${parti}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
+  const soglia = voce.cd ? ` (serviva ${voce.cd})` : "";
+  return `${voce.autore} tira ${dadi}${motivo}${conto}${soglia}.`;
 }
 
 // Temi grafici. Il tema della stanza arriva dal server; lo ricordiamo anche

@@ -110,13 +110,15 @@
       const { demo, campagne } = await (await fetch("/api/campagne")).json();
       const elenco = document.getElementById("elenco-campagne");
 
-      const extraDemo = demo.in_corso
-        ? [pulsantePiccolo("Da capo", "Ricomincia la demo da capo", async () => {
-            vaiAllaTv((await invia("/api/demo", { da_capo: true })).dati);
-          })]
+      const daCapo = async () => vaiAllaTv((await invia("/api/demo", { da_capo: true })).dati);
+      // Demo finita: il pulsante grande la fa ripartire da capo.
+      const extraDemo = demo.in_corso && !demo.conclusa
+        ? [pulsantePiccolo("Da capo", "Ricomincia la demo da capo", daCapo)]
         : [];
-      const rigaDemo = riga(demo.nome, demo.in_corso ? "in corso" : "mezz'ora, da uno a cinque giocatori",
-        async () => vaiAllaTv((await invia("/api/demo", {})).dati), extraDemo);
+      const dettaglioDemo = demo.conclusa ? "conclusa, gioca di nuovo"
+        : demo.in_corso ? "in corso" : "mezz'ora, da uno a cinque giocatori";
+      const rigaDemo = riga(demo.nome, dettaglioDemo,
+        demo.conclusa ? daCapo : async () => vaiAllaTv((await invia("/api/demo", {})).dati), extraDemo);
       rigaDemo.classList.add("demo");
 
       const righe = campagne.map((c) => {
@@ -125,7 +127,7 @@
           mostraCampagne();
         });
         puntina.setAttribute("aria-pressed", c.fissata);
-        return riga(c.nome, `sessione ${c.sessione}`,
+        return riga(c.nome, c.conclusa ? "conclusa" : `sessione ${c.sessione}`,
           async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id })).dati), [puntina]);
       });
 

@@ -5,6 +5,7 @@ risposte preparate in anticipo. Cosi' verifichiamo il ciclo agentico
 (richiesta di strumento, esecuzione, risposta finale) senza spendere nulla.
 """
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 
 import app.main as server
 from app.master import Master
+from tests.aiuti import partita_iniziata
 
 
 def blocco_testo(t):
@@ -73,14 +75,16 @@ def ricevi_fino_a(ws, condizione, massimo=20):
 def test_turno_con_strumenti(con_master, client):
     finto = con_master([
         risposta("tool_use",
-                 blocco_testo("Vediamo se Brina se ne accorge."),
-                 strumento("t1", "tira_dado", {"chi": "brina", "facce": 20, "modificatore": 1, "motivo": "Percezione"})),
+                 blocco_testo("Una lama scintilla tra le assi del molo."),
+                 strumento("t1", "chiedi_tiro", {"personaggio": "brina", "facce": 20, "numero": 1,
+                                                 "modificatore": 1, "motivo": "Percezione", "cd": 12})),
         risposta("tool_use",
                  strumento("t2", "modifica_pf", {"personaggio": "tobia", "variazione": -3, "motivo": "trappola"}),
                  strumento("t3", "cambia_scena", {"titolo": "Il molo dei Fanali"})),
-        risposta("end_turn", blocco_testo("Una lama scatta dal legno del molo. Cosa fate?")),
+        risposta("end_turn", blocco_testo("La lama scatta. Cosa fate?")),
     ])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
 
     with client.websocket_connect(f"/ws/{codice}") as tv, \
          client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
@@ -88,26 +92,39 @@ def test_turno_con_strumenti(con_master, client):
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Guardo il molo"})
 
+        # Il testo prima del tiro arriva subito sulla TV, poi il master si ferma.
+        prima = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert prima["voce"]["testo"] == "Una lama scintilla tra le assi del molo."
+        richiesta = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        tiro = richiesta["stato"]["tiro_atteso"]
+        assert (tiro["personaggio"], tiro["facce"], tiro["cd"]) == ("brina", 20, 12)
+        assert len(finto.richieste) == 1  # il master aspetta il dado
+
+        telefono.send_json({"tipo": "dado"})
         dado = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")
         assert dado["voce"]["autore"] == "Brina"
+        assert dado["voce"]["cd"] == 12
         assert dado["voce"]["risultato"]["modificatore"] == 1
 
         stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["scena"] == "Il molo dei Fanali")
         assert stato["stato"]["personaggi"]["tobia"]["pf"] == 8
 
         finale = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
-        assert finale["voce"]["testo"] == "Una lama scatta dal legno del molo. Cosa fate?"
+        assert finale["voce"]["testo"] == "La lama scatta. Cosa fate?"
 
     # La prima richiesta contiene l'azione e lo stato dei personaggi al tavolo:
-    # solo Brina ha scelto il personaggio dal telefono, quindi Tobia non gioca.
+    # solo Brina gioca, quindi Tobia non compare.
     primo = finto.richieste[0]["messages"][0]["content"]
     assert "Brina: Guardo il molo" in primo
     assert "Al tavolo: Brina." in primo
     assert "Brina: 10 punti ferita su 10" in primo
     assert "Tobia" not in primo
-    # La seconda richiesta restituisce il risultato con lo stesso id della richiesta.
-    risultati = finto.richieste[1]["messages"][-1]["content"]
-    assert risultati[0]["tool_use_id"] == "t1"
+    # Il risultato del tiro torna al master con lo stesso id della richiesta.
+    risultato = finto.richieste[1]["messages"][-1]["content"][0]
+    assert risultato["tool_use_id"] == "t1"
+    esito = json.loads(risultato["content"])
+    assert esito["totale"] == dado["voce"]["risultato"]["totale"]
+    assert esito["riuscito"] == (esito["totale"] >= 12)
     # Due strumenti nella stessa risposta: entrambi i risultati in un solo messaggio.
     risultati = finto.richieste[2]["messages"][-1]["content"]
     assert [r["tool_use_id"] for r in risultati] == ["t2", "t3"]
@@ -119,13 +136,95 @@ def test_turno_con_strumenti(con_master, client):
     assert costi["dollari"] > 0
 
 
+def test_inizio_della_sessione(con_master, client):
+    finto = con_master([risposta("end_turn", blocco_testo("Benvenuti a Valfonda."))])
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=ilda") as uno, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=pim") as due:
+        for ws in (tv, uno, due):
+            assert ws.receive_json()["stato"]["iniziata"] is False
+
+        tv.send_json({"tipo": "giocatori", "numero": 2})
+        uno.send_json({"tipo": "pronto"})
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["al_tavolo"] == ["ilda"])
+        assert stato["stato"]["iniziata"] is False  # manca ancora Pim
+        # Prima dell'inizio un'azione resta nel diario ma il master non parte.
+        uno.send_json({"tipo": "azione", "testo": "Mi guardo intorno"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce")
+        assert finto.richieste == []
+
+        due.send_json({"tipo": "pronto"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["iniziata"])
+        apertura = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert apertura["voce"]["testo"] == "Benvenuti a Valfonda."
+
+    primo = finto.richieste[0]["messages"][0]["content"]
+    assert primo.startswith("[Inizio della partita] Al tavolo ci sono: Ilda, Pim.")
+
+
+def test_un_dado_non_richiesto_non_conta(client):
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        telefono.receive_json()
+        telefono.send_json({"tipo": "dado"})
+        telefono.send_json({"tipo": "azione", "testo": "Aspetto"})
+        assert telefono.receive_json()["voce"]["tipo"] == "azione"
+
+
+def test_chiudere_la_sessione_mentre_si_aspetta_un_dado(con_master, client):
+    con_master([
+        risposta("tool_use", strumento("t1", "chiedi_tiro", {"personaggio": "tobia", "facce": 20, "numero": 1,
+                                                             "modificatore": 0, "motivo": "Atletica", "cd": 10})),
+        risposta("end_turn", blocco_testo("Tobia ha provato a saltare il fosso.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "tobia")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=tobia") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Salto il fosso"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        # Nessuno tira: si chiude lo stesso, senza restare bloccati.
+        tv.send_json({"tipo": "chiudi_sessione"})
+        fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
+        assert fine["sessione"] == 2
+    stanza = server.locanda.trova(codice)
+    assert stanza.tiro_atteso is None and stanza.iniziata is False
+
+
+def test_avventura_conclusa(con_master, client):
+    con_master([
+        risposta("tool_use", blocco_testo("E la campana tace per sempre."),
+                 strumento("t1", "concludi_avventura", {})),
+        risposta("end_turn"),
+        risposta("end_turn", blocco_testo("Riassunto: la campana tace.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Suono la campana"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["conclusa"])
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "master" and m["al_lavoro"] is False)
+        tv.send_json({"tipo": "chiudi_sessione"})
+        fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
+        assert fine["conclusa"] is True
+    elenco = client.get("/api/campagne").json()["campagne"]
+    assert elenco[0]["conclusa"] is True
+
+
 def test_errore_del_master_non_rompe_la_storia(con_master, client):
     finto = con_master([
-        risposta("tool_use", strumento("t1", "tira_dado", {"chi": "master", "facce": 20, "modificatore": 0, "motivo": "x"})),
+        risposta("tool_use", strumento("t1", "tira_dado", {"facce": 20, "numero": 1, "modificatore": 0, "motivo": "x"})),
         RuntimeError("rete caduta"),
         risposta("end_turn", blocco_testo("Eccomi di nuovo.")),
     ])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "tobia")
 
     with client.websocket_connect(f"/ws/{codice}?personaggio=tobia") as telefono:
         telefono.receive_json()
@@ -156,6 +255,7 @@ def test_strumento_sconosciuto_restituisce_errore(con_master, client):
         risposta("end_turn", blocco_testo("Niente ali, purtroppo.")),
     ])
     codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
     with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
         telefono.receive_json()
         telefono.send_json({"tipo": "azione", "testo": "Volo"})

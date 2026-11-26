@@ -68,6 +68,7 @@ def elenca() -> list[dict]:
             "id": c.name,
             "nome": salvataggio.get("nome", c.name),
             "sessione": salvataggio.get("sessione", 1),
+            "conclusa": salvataggio.get("conclusa", False),
             "fissata": c.name in fissate,
             "modificata": (c / "salvataggio.json").stat().st_mtime if (c / "salvataggio.json").exists() else 0,
         })

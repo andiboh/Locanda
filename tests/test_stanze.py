@@ -44,6 +44,8 @@ def test_personaggi_nella_stanza(client):
 
     # Quando un telefono sceglie Brina, gli altri vedono che e' gia' presa.
     with client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        assert telefono.receive_json()["stato"]["al_tavolo"] == []
+        telefono.send_json({"tipo": "pronto"})  # premuto Inizia: ora e' al tavolo
         assert telefono.receive_json()["stato"]["al_tavolo"] == ["brina"]
         dati = client.get(f"/api/stanze/{codice}").json()
         assert dati["personaggi"]["brina"]["occupato"]
@@ -65,10 +67,6 @@ def test_azione_dal_telefono_arriva_alla_tv(client):
             voce = tv.receive_json()["voce"]
             assert voce == {"tipo": "azione", "autore": "Brina", "testo": "Accendo una luce nel vicolo"}
 
-            telefono.send_json({"tipo": "dado", "facce": 20})
-            voce = tv.receive_json()["voce"]
-            assert voce["tipo"] == "dado"
-            assert 1 <= voce["risultato"]["totale"] <= 20
 
 
 def test_chi_entra_dopo_vede_il_diario(client):
@@ -96,8 +94,12 @@ def test_dado():
         r = dadi.tira(20, modificatore=3, rng=rng)
         assert 1 <= r["tiro"] <= 20
         assert r["totale"] == r["tiro"] + 3
+    r = dadi.tira(4, modificatore=1, numero=3, rng=rng)
+    assert len(r["tiri"]) == 3 and r["totale"] == sum(r["tiri"]) + 1
     with pytest.raises(ValueError):
         dadi.tira(7)
+    with pytest.raises(ValueError):
+        dadi.tira(6, numero=0)
 
 
 def test_la_tv_cambia_il_tema_per_tutta_la_stanza(client):

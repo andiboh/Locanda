@@ -24,6 +24,20 @@
 
     <!-- Secondo momento: scheda e azioni -->
     <section id="gioco" hidden>
+      <!-- Il tiro chiesto dal master: in cima, grande, impossibile da non vedere -->
+      <div id="tiro" class="pannello tiro-richiesto" hidden>
+        <p id="tiro-testo"></p>
+        <p id="tiro-soglia" class="soglia"></p>
+        <button type="button" id="tira">Tira!</button>
+      </div>
+
+      <!-- Prima di giocare: Inizia -->
+      <div id="pronto" class="pannello pronto" hidden>
+        <p id="pronto-testo">Questa è la tua scheda. Quando sei pronto, premi Inizia: il master comincia quando ci siete tutti.</p>
+        <button type="button" id="inizia">Inizia</button>
+      </div>
+      <p id="aspetta" class="pannello tenue aspetta" hidden>Sei pronto. Aspettiamo gli altri giocatori...</p>
+
       <div class="pannello">
         <h1 id="nome"></h1>
         <p id="descrizione" class="tenue"></p>
@@ -35,13 +49,13 @@
 
       <div class="pannello numeri" id="numeri"></div>
 
-      <form id="azione" class="pannello modulo-azione">
+      <form id="azione" class="pannello modulo-azione" hidden>
         <label for="testo">Cosa fai?</label>
         <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
         <div class="pulsanti">
           <button type="submit">Invia</button>
-          <button type="button" id="dado" class="secondario">Tira il d20</button>
         </div>
+        <p class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare un pulsante qui in alto.</p>
         <p id="ultimo-dado" class="ultimo-dado"></p>
       </form>
 
@@ -102,6 +116,7 @@
         } else if (messaggio.tipo === "stato") {
           applicaTema(messaggio.stato.tema);
           disegnaScheda(messaggio.stato.personaggi[chiave]);
+          disegnaMomento(messaggio.stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           document.getElementById("gioco").hidden = true;
           document.getElementById("fine-sessione").hidden = false;
@@ -121,9 +136,44 @@
         }
       });
 
-      document.getElementById("dado").addEventListener("click", () => {
-        canale.invia({ tipo: "dado", facce: 20 });
+      document.getElementById("inizia").addEventListener("click", () => {
+        canale.invia({ tipo: "pronto" });
       });
+
+      document.getElementById("tira").addEventListener("click", () => {
+        if (canale.invia({ tipo: "dado" })) {
+          document.getElementById("tira").disabled = true;
+        }
+      });
+
+      // Cosa mostrare adesso: il pulsante Inizia, l'attesa degli altri, il
+      // modulo delle azioni, e in cima il tiro se il master lo chiede a te.
+      function disegnaMomento(stato) {
+        const seduto = stato.al_tavolo.includes(chiave);
+        document.getElementById("pronto").hidden = seduto;
+        document.getElementById("pronto-testo").textContent = stato.iniziata
+          ? "La partita è già cominciata. Premi per unirti al tavolo."
+          : "Questa è la tua scheda. Quando sei pronto, premi Inizia: il master comincia quando ci siete tutti.";
+        document.getElementById("inizia").textContent = stato.iniziata ? "Unisciti alla partita" : "Inizia";
+        document.getElementById("aspetta").hidden = !seduto || stato.iniziata;
+        document.getElementById("azione").hidden = !seduto || !stato.iniziata;
+
+        const tiro = stato.tiro_atteso;
+        const mio = tiro && tiro.personaggio === chiave;
+        const pannello = document.getElementById("tiro");
+        const eraNascosto = pannello.hidden;
+        pannello.hidden = !mio;
+        if (mio) {
+          document.getElementById("tiro-testo").textContent =
+            `Tira ${tiro.numero > 1 ? tiro.numero : "il "}d${tiro.facce} per ${tiro.motivo}`;
+          document.getElementById("tiro-soglia").textContent = tiro.cd ? `Serve almeno ${tiro.cd}` : "";
+          document.getElementById("tira").disabled = false;
+          if (eraNascosto) {
+            pannello.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (navigator.vibrate) navigator.vibrate(200);
+          }
+        }
+      }
     }
 
     function disegnaScheda(p) {

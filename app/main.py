@@ -34,9 +34,9 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, dadi, rete
-from app.master import crea_master
-from app.stanze import TEMI, Locanda, Stanza
+from app import campagne, rete
+from app.master import apertura, crea_master
+from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -90,8 +90,13 @@ def stanza_aperta(id_campagna: str) -> Stanza | None:
 
 @app.get("/api/campagne")
 def elenco_campagne():
+    demo = stanza_aperta(campagne.ID_DEMO)
     return {
-        "demo": {"nome": campagne.NOME_DEMO, "in_corso": stanza_aperta(campagne.ID_DEMO) is not None},
+        "demo": {
+            "nome": campagne.NOME_DEMO,
+            "in_corso": demo is not None,
+            "conclusa": demo is not None and demo.conclusa,
+        },
         "campagne": campagne.elenca(),
     }
 
@@ -113,7 +118,9 @@ async def apri_demo(richiesta: AperturaDemo):
         campagne.prepara_demo()
         return {"codice": locanda.apri(campagne.ID_DEMO).codice}
     if richiesta.da_capo:
-        # Aspettiamo che il master finisca il turno in corso, poi azzeriamo tutto.
+        # Interrompiamo un eventuale tiro in attesa, aspettiamo che il master
+        # finisca il turno in corso, poi azzeriamo tutto.
+        stanza.annulla_tiro()
         async with stanza.turno_master:
             campagne.prepara_demo()
             stanza.ricarica()
@@ -205,10 +212,6 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
     await ws.accept()
     if personaggio is not None:
         stanza.telefoni[ws] = personaggio
-        if stanza.siede(personaggio):
-            # Un personaggio nuovo al tavolo: il master lo leggera' nello stato
-            # al prossimo turno, e da li' in poi racconta anche per lui.
-            stanza.salva()
     stanza.connessioni.add(ws)
     await ws.send_json({"tipo": "stato", "stato": stanza.stato()})
 
@@ -216,24 +219,9 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         while True:
             messaggio = await ws.receive_json()
             if personaggio is None:
-                # La TV non manda azioni, ma puo' scegliere il tema della stanza.
-                # E puo' chiudere la sessione.
-                if messaggio.get("tipo") == "tema" and messaggio.get("tema") in TEMI:
-                    stanza.tema = messaggio["tema"]
-                    stanza.salva()
-                    await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
-                elif messaggio.get("tipo") == "chiudi_sessione":
-                    avvia_in_sottofondo(chiudi_sessione(stanza))
-                continue
-            voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
-            if voce is None:
-                continue
-            stanza.annota(voce)
-            await stanza.trasmetti({"tipo": "voce", "voce": voce})
-            stanza.novita.append(descrivi(voce))
-            stanza.salva()
-            if voce["tipo"] == "azione" and master is not None:
-                avvia_in_sottofondo(turno_master(stanza))
+                await messaggio_dalla_tv(stanza, messaggio)
+            else:
+                await messaggio_dal_telefono(stanza, personaggio, messaggio)
     except WebSocketDisconnect:
         pass
     finally:
@@ -241,24 +229,101 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         stanza.telefoni.pop(ws, None)
 
 
+async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
+    """La TV non manda azioni: sceglie il tema, quanti giocatori, e chiude la sessione."""
+    tipo = messaggio.get("tipo")
+    if tipo == "tema" and messaggio.get("tema") in TEMI:
+        stanza.tema = messaggio["tema"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
+    elif tipo == "giocatori" and not stanza.iniziata:
+        numero = messaggio.get("numero")
+        if isinstance(numero, int) and 1 <= numero <= len(stanza.personaggi):
+            stanza.giocatori_attesi = numero
+            stanza.salva()
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+            await forse_si_comincia(stanza)
+    elif tipo == "inizia_ora" and not stanza.iniziata and stanza.partecipanti:
+        await avvia_sessione(stanza)
+    elif tipo == "tira_al_posto":
+        # Il telefono di chi doveva tirare e' spento: la TV tira al suo posto.
+        await risolvi_tiro(stanza)
+    elif tipo == "chiudi_sessione":
+        avvia_in_sottofondo(chiudi_sessione(stanza))
+
+
+async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: dict) -> None:
+    tipo = messaggio.get("tipo")
+    if tipo == "pronto":
+        await giocatore_pronto(stanza, personaggio)
+        return
+    if tipo == "dado":
+        # Il pulsante del dado conta solo se il master ha chiesto un tiro proprio a lui.
+        if stanza.tiro_atteso and stanza.tiro_atteso["personaggio"] == personaggio:
+            await risolvi_tiro(stanza)
+        return
+    voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
+    if voce is None:
+        return
+    stanza.annota(voce)
+    await stanza.trasmetti({"tipo": "voce", "voce": voce})
+    stanza.novita.append(descrivi(voce))
+    stanza.salva()
+    if master is not None and stanza.iniziata:
+        avvia_in_sottofondo(turno_master(stanza))
+
+
+# Inizio della sessione e tiri dei giocatori -------------------------------
+
+async def giocatore_pronto(stanza: Stanza, personaggio: str) -> None:
+    """Un giocatore ha premuto Inizia: si siede al tavolo."""
+    if not stanza.siede(personaggio):
+        return
+    if stanza.iniziata:
+        # Arriva a partita gia' cominciata: il master lo sapra' al prossimo turno.
+        stanza.novita.append(f"{stanza.personaggi[personaggio]['nome']} si unisce al tavolo.")
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    await forse_si_comincia(stanza)
+
+
+async def forse_si_comincia(stanza: Stanza) -> None:
+    attesi = stanza.giocatori_attesi
+    if not stanza.iniziata and attesi and len(stanza.partecipanti) >= attesi:
+        await avvia_sessione(stanza)
+
+
+async def avvia_sessione(stanza: Stanza) -> None:
+    """Tutti pronti: si comincia. Il master apre la storia senza aspettare azioni."""
+    stanza.iniziata = True
+    if master is not None:
+        stanza.novita.insert(0, apertura(stanza))
+    else:
+        stanza.annota({"tipo": "sistema", "autore": "Locanda",
+                       "testo": "Si comincia! Il master e' spento: raccontate voi la storia."})
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    if master is not None:
+        avvia_in_sottofondo(turno_master(stanza))
+
+
+async def risolvi_tiro(stanza: Stanza) -> None:
+    voce = stanza.chiudi_tiro()
+    if voce is None:
+        return
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "voce", "voce": voce})
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+
+
 def crea_voce(autore: str, messaggio: dict) -> dict | None:
     """Trasforma un messaggio del telefono in una voce del diario."""
-    tipo = messaggio.get("tipo")
-
-    if tipo == "azione":
-        testo = str(messaggio.get("testo", "")).strip()[:LUNGHEZZA_MAX_AZIONE]
-        if not testo:
-            return None
-        return {"tipo": "azione", "autore": autore, "testo": testo}
-
-    if tipo == "dado":
-        try:
-            risultato = dadi.tira(int(messaggio.get("facce", 20)))
-        except (TypeError, ValueError):
-            return None
-        return {"tipo": "dado", "autore": autore, "risultato": risultato}
-
-    return None
+    if messaggio.get("tipo") != "azione":
+        return None
+    testo = str(messaggio.get("testo", "")).strip()[:LUNGHEZZA_MAX_AZIONE]
+    if not testo:
+        return None
+    return {"tipo": "azione", "autore": autore, "testo": testo}
 
 
 def descrivi(voce: dict) -> str:
@@ -292,7 +357,11 @@ async def turno_master(stanza: Stanza) -> None:
         await imposta_al_lavoro(stanza, True)
         try:
             testo = await master.turno(stanza, novita, stanza.trasmetti)
-            voce = {"tipo": "master", "autore": "Master", "testo": testo}
+            voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
+        except TiroAnnullato:
+            # La sessione si sta chiudendo mentre il master aspettava un dado.
+            await imposta_al_lavoro(stanza, False)
+            return
         except Exception:
             log.exception("Il master non ha risposto")
             stanza.novita = novita + stanza.novita  # le riproviamo al prossimo turno
@@ -300,11 +369,12 @@ async def turno_master(stanza: Stanza) -> None:
                 "tipo": "sistema", "autore": "Locanda",
                 "testo": "Il master non risponde. Controllate la connessione e riprovate.",
             }
-        finally:
-            await imposta_al_lavoro(stanza, False)
-        stanza.annota(voce)
+        await imposta_al_lavoro(stanza, False)
+        if voce is not None:
+            stanza.annota(voce)
         stanza.salva()
-        await stanza.trasmetti({"tipo": "voce", "voce": voce})
+        if voce is not None:
+            await stanza.trasmetti({"tipo": "voce", "voce": voce})
 
 
 async def chiudi_sessione(stanza: Stanza) -> None:
@@ -314,6 +384,9 @@ async def chiudi_sessione(stanza: Stanza) -> None:
     con il master e il diario ripartono da zero, cosi' la sessione nuova costa
     meno e il master ricorda la storia grazie ai riassunti.
     """
+    # Se il master sta aspettando un dado, il turno si interrompe: altrimenti
+    # terrebbe occupato il turno per sempre e la sessione non si chiuderebbe.
+    stanza.annulla_tiro()
     async with stanza.turno_master:
         await imposta_al_lavoro(stanza, True)
         try:
@@ -330,15 +403,19 @@ async def chiudi_sessione(stanza: Stanza) -> None:
             stanza.campagna, stanza.sessione, testo or "Sessione chiusa senza riassunto del master.")
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
+        # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
+        stanza.partecipanti, stanza.iniziata = [], False
         if testo:
             stanza.annota({"tipo": "master", "autore": "Master", "testo": testo})
-        stanza.annota({"tipo": "sistema", "autore": "Locanda",
-                       "testo": f"Sessione chiusa e salvata. Alla prossima: sessione {stanza.sessione}."})
+        fine = ("L'avventura e' conclusa. Grazie per aver giocato!" if stanza.conclusa
+                else f"Sessione chiusa e salvata. Alla prossima: sessione {stanza.sessione}.")
+        stanza.annota({"tipo": "sistema", "autore": "Locanda", "testo": fine})
         stanza.salva()
         await imposta_al_lavoro(stanza, False)
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         # Gli schermi tornano alla pagina iniziale: la serata e' finita.
-        await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione})
+        await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
+                                "conclusa": stanza.conclusa})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:
