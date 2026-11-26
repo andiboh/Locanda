@@ -35,11 +35,11 @@ load_dotenv()
 
 import segno
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, creazione, dadi, rete, su_misura, voce
+from app import accesso, campagne, creazione, dadi, rete, su_misura, voce
 from app.master import DIFFICOLTA, MODALITA, MODELLI, apertura, crea_master
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -63,6 +63,38 @@ async def senza_copie_vecchie(richiesta, chiama):
     risposta = await chiama(richiesta)
     risposta.headers.setdefault("Cache-Control", "no-cache")
     return risposta
+@app.middleware("http")
+async def controlla_accesso(richiesta: Request, chiama):
+    """Con la parola d'ordine attiva, ogni richiesta deve avere il gettone.
+
+    Il gettone arriva nel cookie, oppure nell'indirizzo (?chiave=...) quando si
+    entra dal codice QR: in quel caso lo trasformiamo subito in cookie.
+    """
+    percorso = richiesta.url.path
+    if not accesso.attivo() or accesso.libero(percorso):
+        return await chiama(richiesta)
+    dal_qr = richiesta.query_params.get("chiave")
+    if accesso.gettone_valido(richiesta.cookies.get(accesso.NOME_COOKIE)):
+        return await chiama(richiesta)
+    if dal_qr and accesso.gettone_valido(dal_qr):
+        risposta = await chiama(richiesta)
+        imposta_cookie(risposta, richiesta)
+        return risposta
+    if percorso.startswith("/api/"):
+        return JSONResponse({"detail": "Serve la parola d'ordine"}, status_code=401)
+    return RedirectResponse(f"/accesso?dopo={percorso}", status_code=303)
+
+
+def imposta_cookie(risposta: Response, richiesta: Request) -> None:
+    risposta.set_cookie(
+        accesso.NOME_COOKIE, accesso.gettone(),
+        max_age=365 * 24 * 3600,        # un anno: non si riscrive a ogni serata
+        httponly=True,                  # il JavaScript della pagina non lo puo' leggere
+        samesite="lax",                 # non parte da siti di altri
+        secure=richiesta.url.scheme == "https",
+    )
+
+
 locanda = Locanda()
 master = crea_master()
 turni_in_corso: set[asyncio.Task] = set()
@@ -74,6 +106,29 @@ log = logging.getLogger("locanda")
 @app.get("/")
 def pagina_iniziale():
     return FileResponse(CARTELLA_STATIC / "home.html")
+
+
+@app.get("/accesso")
+def pagina_accesso():
+    return FileResponse(CARTELLA_STATIC / "accesso.html")
+
+
+class Accesso(BaseModel):
+    parola: str
+
+
+@app.post("/api/accesso")
+async def entra(richiesta_accesso: Accesso, richiesta: Request):
+    if not accesso.attivo():
+        return {"ok": True}
+    if not accesso.parola_giusta(richiesta_accesso.parola):
+        # Un secondo di attesa a ogni errore: provare migliaia di parole a caso
+        # diventa lentissimo.
+        await asyncio.sleep(1)
+        raise HTTPException(401, "Parola d'ordine sbagliata")
+    risposta = JSONResponse({"ok": True})
+    imposta_cookie(risposta, richiesta)
+    return risposta
 
 
 @app.get("/tv/{codice}")
@@ -287,9 +342,13 @@ def trova_o_404(codice: str) -> Stanza:
     return stanza
 
 
-def indirizzo_telefono(richiesta: Request, stanza: Stanza) -> str:
+def indirizzo_telefono(richiesta: Request, stanza: Stanza, con_chiave: bool = False) -> str:
+    percorso = f"/telefono/{stanza.codice}"
+    if con_chiave and accesso.attivo():
+        # Nel QR mettiamo anche il gettone: il telefono entra senza scrivere la parola d'ordine.
+        percorso += f"?chiave={accesso.gettone()}"
     return rete.indirizzo_per_telefono(
-        richiesta.url.hostname, richiesta.url.port, f"/telefono/{stanza.codice}")
+        richiesta.url.hostname, richiesta.url.port, percorso, richiesta.url.scheme)
 
 
 @app.get("/api/stanze/{codice}")
@@ -405,7 +464,7 @@ def qr_stanza(codice: str, richiesta: Request):
     Lo generiamo noi con la libreria segno, senza servizi esterni: la Locanda
     funziona anche senza internet, basta il Wi-Fi di casa.
     """
-    qr = segno.make(indirizzo_telefono(richiesta, trova_o_404(codice)), error="m")
+    qr = segno.make(indirizzo_telefono(richiesta, trova_o_404(codice), con_chiave=True), error="m")
     immagine = io.BytesIO()
     qr.save(immagine, kind="svg", scale=10, border=2, dark="#000", light="#fff", omitsize=True, xmldecl=False)
     return Response(immagine.getvalue(), media_type="image/svg+xml")
@@ -421,6 +480,10 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         return
     if personaggio is not None and personaggio not in stanza.personaggi:
         await ws.close(code=4400)
+        return
+    # I WebSocket non passano dal middleware http: il gettone si controlla qui.
+    if not accesso.gettone_valido(ws.cookies.get(accesso.NOME_COOKIE)):
+        await ws.close(code=4401)
         return
 
     await ws.accept()

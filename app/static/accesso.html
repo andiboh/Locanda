@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="home">
+    <header>
+      <h1>La Locanda dei Viandanti</h1>
+      <p class="tenue">La porta è chiusa. Chi conosce la parola d'ordine, entri.</p>
+    </header>
+    <section class="pannello">
+      <form id="accesso" class="riga">
+        <input id="parola" type="password" autocomplete="current-password" placeholder="Parola d'ordine" aria-label="Parola d'ordine">
+        <button type="submit">Entra</button>
+      </form>
+      <p id="errore" class="errore"></p>
+      <p class="tenue piccolo">Dal telefono basta inquadrare il codice QR sulla TV: si entra senza scrivere nulla.</p>
+    </section>
+  </main>
+  <script>
+    // Dopo l'accesso si torna alla pagina che si voleva aprire, ma solo se e'
+    // un percorso di questo sito: mai verso un indirizzo esterno.
+    const dopo = new URLSearchParams(window.location.search).get("dopo") || "/";
+    const destinazione = dopo.startsWith("/") && !dopo.startsWith("//") ? dopo : "/";
+    document.getElementById("accesso").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const errore = document.getElementById("errore");
+      errore.textContent = "";
+      const risposta = await fetch("/api/accesso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parola: document.getElementById("parola").value }),
+      });
+      if (risposta.ok) window.location.href = destinazione;
+      else errore.textContent = "Parola d'ordine sbagliata.";
+    });
+  </script>
+</body>
+</html>

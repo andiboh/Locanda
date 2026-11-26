@@ -739,3 +739,42 @@ def test_se_il_master_non_scrive_l_avventura(con_master, client):
     r = client.post("/api/campagne", json={"nome": "Faro", "ambientazione": "su_misura", "spunti": "un faro"})
     assert r.status_code == 400
     assert not campagne.cartella("faro").exists()
+
+
+def test_parola_d_ordine(client, monkeypatch):
+    # Senza parola d'ordine tutto e' aperto, come a casa.
+    assert client.get("/api/campagne").status_code == 200
+    monkeypatch.setenv("LOCANDA_PAROLA_DORDINE", "lanterna")
+    client.cookies.clear()
+    assert client.get("/api/campagne").status_code == 401
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/accesso?dopo=/"
+    assert client.get("/accesso").status_code == 200
+    assert client.get("/static/style.css").status_code == 200
+    assert client.post("/api/accesso", json={"parola": "sbagliata"}).status_code == 401
+    assert client.post("/api/accesso", json={"parola": "lanterna"}).status_code == 200
+    assert client.get("/api/campagne").status_code == 200  # il cookie ora c'e'
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        assert tv.receive_json()["tipo"] == "stato"
+
+
+def test_dal_qr_si_entra_senza_parola(client, monkeypatch):
+    from app import accesso
+    monkeypatch.setenv("LOCANDA_PAROLA_DORDINE", "lanterna")
+    client.post("/api/accesso", json={"parola": "lanterna"})
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    stanza = server.locanda.trova(codice)
+    indirizzo = server.indirizzo_telefono(SimpleNamespace(url=SimpleNamespace(
+        hostname="locanda.example", port=None, scheme="https")), stanza, con_chiave=True)
+    assert indirizzo == f"https://locanda.example/telefono/{codice}?chiave={accesso.gettone()}"
+    # Un telefono nuovo, senza cookie, entra con il gettone del QR.
+    client.cookies.clear()
+    r = client.get(f"/telefono/{codice}?chiave={accesso.gettone()}")
+    assert r.status_code == 200 and accesso.NOME_COOKIE in r.cookies
+    client.cookies.clear()
+    assert client.get(f"/telefono/{codice}?chiave=falsa", follow_redirects=False).status_code == 303
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/ws/{codice}") as tv:
+            tv.receive_json()

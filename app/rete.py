@@ -27,7 +27,7 @@ def indirizzo_locale() -> str | None:
     return None if ip.startswith("127.") else ip
 
 
-def indirizzo_per_telefono(host: str, porta: int | None, percorso: str) -> str:
+def indirizzo_per_telefono(host: str, porta: int | None, percorso: str, schema: str = "http") -> str:
     """L'indirizzo da mettere nel QR, partendo da come la TV ha aperto la pagina.
 
     Se la TV usa gia' l'indirizzo di rete (per esempio la smart TV), va bene
@@ -37,4 +37,5 @@ def indirizzo_per_telefono(host: str, porta: int | None, percorso: str) -> str:
     if host in NOMI_LOCALI:
         host = indirizzo_locale() or host
     porta_testo = f":{porta}" if porta and porta not in (80, 443) else ""
-    return f"http://{host}{porta_testo}{percorso}"
+    # Online la pagina arriva in https: il QR deve usare lo stesso schema.
+    return f"{schema}://{host}{porta_testo}{percorso}"
