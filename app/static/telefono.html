@@ -82,7 +82,10 @@
       document.getElementById("gioco").hidden = false;
 
       const canale = apriCanale(codice, { personaggio: chiave }, (messaggio) => {
-        if (messaggio.tipo === "stato") {
+        if (messaggio.tipo === "tema") {
+          applicaTema(messaggio.tema);
+        } else if (messaggio.tipo === "stato") {
+          applicaTema(messaggio.stato.tema);
           disegnaScheda(messaggio.stato.personaggi[chiave]);
         } else if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
                    && messaggio.voce.autore === document.getElementById("nome").textContent) {

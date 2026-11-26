@@ -17,6 +17,15 @@ ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
 FILE_PERSONAGGI = Path(__file__).resolve().parent.parent / "data" / "personaggi.json"
 MAX_DIARIO = 200
 
+# I temi grafici disponibili: chiave usata nel CSS e nome mostrato sulla TV.
+TEMI = {
+    "locanda": "La Locanda",
+    "pergamena": "Pergamena",
+    "luna": "Notte di luna",
+    "bosco": "Bosco fatato",
+    "marea": "Marea",
+}
+
 
 def carica_personaggi() -> dict:
     with FILE_PERSONAGGI.open(encoding="utf-8") as f:
@@ -29,6 +38,7 @@ class Stanza:
     personaggi: dict = field(default_factory=carica_personaggi)
     diario: list = field(default_factory=list)
     scena: str = "La Locanda dei Viandanti"
+    tema: str = "locanda"
     connessioni: set = field(default_factory=set)
     # Per il master: la conversazione con Claude, le novita' non ancora
     # raccontate, il turno in corso e i costi accumulati.
@@ -48,6 +58,8 @@ class Stanza:
             "personaggi": self.personaggi,
             "diario": self.diario,
             "master_al_lavoro": self.master_al_lavoro,
+            "tema": self.tema,
+            "temi": TEMI,
         }
 
     def annota(self, voce: dict) -> None:

@@ -22,6 +22,11 @@
     <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
   </main>
 
+  <div class="scelta-tema">
+    <div id="elenco-temi" class="elenco-temi" hidden></div>
+    <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
+  </div>
+
   <script src="/static/comune.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
@@ -81,8 +86,43 @@
       document.getElementById("pensa").hidden = !attivo;
     }
 
-    apriCanale(codice, {}, (messaggio) => {
-      if (messaggio.tipo === "stato") {
+    // Scelta del tema: un pulsante per tema, ognuno con i colori del suo tema.
+    let temaAttuale = null;
+    function disegnaTemi(temi) {
+      const elenco = document.getElementById("elenco-temi");
+      elenco.replaceChildren(...Object.entries(temi).map(([chiave, nome]) => {
+        const pulsante = document.createElement("button");
+        pulsante.dataset.tema = chiave;
+        pulsante.textContent = nome;
+        pulsante.setAttribute("aria-pressed", chiave === temaAttuale);
+        pulsante.addEventListener("click", () => {
+          canale.invia({ tipo: "tema", tema: chiave });
+          apriChiudiTemi(false);
+        });
+        return pulsante;
+      }));
+    }
+    function apriChiudiTemi(aperto) {
+      document.getElementById("elenco-temi").hidden = !aperto;
+      document.getElementById("apri-temi").setAttribute("aria-expanded", aperto);
+    }
+    document.getElementById("apri-temi").addEventListener("click", () => {
+      apriChiudiTemi(document.getElementById("elenco-temi").hidden);
+    });
+    function cambiaTema(nome) {
+      temaAttuale = nome;
+      applicaTema(nome);
+      document.querySelectorAll("#elenco-temi button").forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.tema === nome);
+      });
+    }
+
+    const canale = apriCanale(codice, {}, (messaggio) => {
+      if (messaggio.tipo === "tema") {
+        cambiaTema(messaggio.tema);
+      } else if (messaggio.tipo === "stato") {
+        cambiaTema(messaggio.stato.tema);
+        disegnaTemi(messaggio.stato.temi);
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
