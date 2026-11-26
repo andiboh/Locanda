@@ -115,12 +115,12 @@
       const racconti = diario.querySelectorAll(".voce.master");
       const ultimo = racconti[racconti.length - 1];
       clearInterval(scorrimento);
-      clearTimeout(partenzaScorrimento);
       if (ultimo && ultimo === diario.lastElementChild) {
+        diario.style.scrollBehavior = "auto";
         diario.scrollTop = ultimo.offsetTop;
-        // Se il racconto e' piu' lungo dello schermo, dopo qualche secondo
-        // scorre piano verso il basso, al ritmo di chi legge.
-        partenzaScorrimento = setTimeout(scorriPiano, 5000);
+        diario.style.scrollBehavior = "";
+        // Se il racconto e' piu' lungo dello schermo, scorre al ritmo di chi legge.
+        if (ultimo.offsetHeight > diario.clientHeight) scorriLeggendo(ultimo);
       } else {
         // Una riga breve (azione, dado): in fondo, senza animazione.
         diario.style.scrollBehavior = "auto";
@@ -129,17 +129,26 @@
       }
     }
 
+    // Lo scorrimento segue un "lettore immaginario" che legge a voce alta,
+    // circa due parole e mezza al secondo. Il punto in cui e' arrivato resta a un
+    // terzo dello schermo: finche' non supera quel punto il testo sta fermo,
+    // poi scorre alla sua velocita'. Cosi' un testo lungo non corre via.
+    const PAROLE_AL_SECONDO = 2.5;
     let scorrimento = null;
-    let partenzaScorrimento = null;
-    function scorriPiano() {
-      clearInterval(scorrimento);
+    function scorriLeggendo(racconto) {
+      const parole = racconto.textContent.split(/\s+/).length;
+      const durata = (parole / PAROLE_AL_SECONDO) * 1000;
+      const inizio = Date.now();
       scorrimento = setInterval(() => {
+        const letto = Math.min(1, (Date.now() - inizio) / durata);
+        const punto = racconto.offsetTop + letto * racconto.offsetHeight;
+        const obiettivo = Math.max(racconto.offsetTop, punto - diario.clientHeight / 3);
         const fine = diario.scrollHeight - diario.clientHeight;
-        if (diario.scrollTop >= fine - 1) return clearInterval(scorrimento);
         diario.style.scrollBehavior = "auto";
-        diario.scrollTop += 1;
+        diario.scrollTop = Math.min(obiettivo, fine);
         diario.style.scrollBehavior = "";
-      }, 40);
+        if (letto >= 1 || diario.scrollTop >= fine - 1) clearInterval(scorrimento);
+      }, 50);
     }
 
     let masterAlLavoro = false;
