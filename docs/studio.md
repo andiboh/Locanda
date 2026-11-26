@@ -2077,3 +2077,14 @@ quadretti; il programma non sa dove sono i muri disegnati, quindi lascia cammina
 ovunque e si fida del master. Il server consegna solo i file che conosce per nome
 (`mappe_caricate`): chiedere `../campagna.md` restituisce "non trovato". E' la difesa
 contro il **path traversal**, il trucco di uscire dalla cartella con `..`.
+
+### Una correzione dopo la prova: i temi chiari
+
+Provando sul televisore, Andrea ha notato che il tema "Diario di bordo" perdeva colore:
+tutto grigio e spento. Il motivo e' il velo sopra l'immagine. Nei temi scuri il velo e'
+scuro e copre per meta' un'immagine scura: tutto torna. Nei temi chiari il velo e'
+chiaro, ma l'immagine sotto e' scura: mescolati a meta' danno un **grigio medio**, e il
+testo (pensato per uno sfondo chiaro) perde contrasto. La correzione: nei temi chiari il
+velo copre quasi tutto, e dell'immagine resta solo un'ombra. Lezione: quando si
+sovrappongono colori semitrasparenti, il risultato dipende da tutti e due gli strati, e
+va provato con ogni tema.
