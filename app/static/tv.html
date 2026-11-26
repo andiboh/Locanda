@@ -11,19 +11,30 @@
   <main class="tv">
     <header>
       <h1 id="scena">Locanda</h1>
-      <div class="codice">
-        Codice stanza <strong id="codice"></strong>
-        <span id="campagna" class="campagna"></span>
+      <div class="entrata">
+        <div class="codice">
+          Codice stanza <strong id="codice"></strong>
+          <span id="campagna" class="campagna"></span>
+        </div>
+        <img class="qr qr-piccolo" alt="Codice QR per entrare dal telefono" hidden>
       </div>
     </header>
     <section id="diario" class="diario">
       <div id="benvenuto" class="benvenuto">
         <p>Benvenuti alla Locanda dei Viandanti.</p>
-        <p class="tenue">Entrate con il telefono usando il codice in alto.</p>
+        <img class="qr qr-grande" alt="Codice QR per entrare dal telefono" hidden>
+        <p class="tenue">Inquadrate il codice con la fotocamera del telefono per entrare.</p>
+        <p class="tenue piccolo">Oppure aprite <strong id="indirizzo"></strong> e scrivete il codice della stanza.</p>
       </div>
     </section>
     <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
   </main>
+
+  <div id="fine-sessione" class="fine-sessione" hidden>
+    <p>Sessione chiusa e salvata.</p>
+    <p class="tenue">Il master ha scritto il riassunto: la prossima volta si riparte da lì.</p>
+    <p class="tenue piccolo">Torniamo alla pagina iniziale...</p>
+  </div>
 
   <button id="chiudi" class="secondario chiudi-sessione">Chiudi la sessione</button>
 
@@ -38,6 +49,20 @@
     const diario = document.getElementById("diario");
     const VOCI_VISIBILI = 8;
     document.getElementById("codice").textContent = codice;
+
+    // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
+    // il server, che conosce il suo indirizzo nella rete di casa.
+    async function mostraQr() {
+      const risposta = await fetch(`/api/stanze/${codice}`);
+      if (!risposta.ok) return;
+      const dati = await risposta.json();
+      document.getElementById("indirizzo").textContent = dati.indirizzo_telefono.replace(/^http:\/\//, "");
+      document.querySelectorAll("img.qr").forEach((img) => {
+        img.src = `/api/stanze/${codice}/qr`;
+        img.hidden = false;
+      });
+    }
+    mostraQr();
 
     function mostraVoce(voce) {
       document.getElementById("benvenuto")?.remove();
@@ -161,6 +186,10 @@
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);
+      } else if (messaggio.tipo === "sessione_chiusa") {
+        // Un saluto di qualche secondo, poi si torna alla pagina iniziale.
+        document.getElementById("fine-sessione").hidden = false;
+        setTimeout(() => { window.location.href = "/"; }, 5000);
       }
     });
   </script>

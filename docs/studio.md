@@ -686,3 +686,58 @@ proprietario, evita questo tipo di conflitto.
 Provare la demo con piu' telefoni e misurarne il costo. Tra le cose segnate per
 dopo: un codice QR sulla TV per entrare dal telefono senza scrivere il codice.
 
+## Passo sette: il codice QR e la fine della serata
+
+Dopo la prima prova della demo, due richieste di Andrea: entrare dal telefono senza
+scrivere niente, e tornare alla pagina iniziale quando la sessione si chiude.
+
+### Concetto: localhost non e' un indirizzo da condividere
+
+`localhost` (o `127.0.0.1`) vuol dire "questo stesso computer". Sul portatile porta
+al server della Locanda; sul telefono porterebbe al telefono stesso, dove non c'e'
+nessun server. Per questo un QR con `http://localhost:8000` non funzionerebbe.
+
+Il QR deve contenere l'indirizzo del portatile nella **rete locale**, quello
+assegnato dal router di casa, di solito della forma `192.168.qualcosa`. Il modulo
+`app/rete.py` lo trova con un trucco classico: apre un socket UDP verso un
+indirizzo esterno e chiede al sistema operativo quale indirizzo userebbe come
+mittente. Con UDP "collegarsi" non manda nessun pacchetto: serve solo a far
+scegliere al sistema la scheda di rete giusta.
+
+La regola completa:
+
+- se la TV ha aperto la pagina con `localhost` (il portatile collegato alla TV con
+  il cavo), il QR usa l'indirizzo di rete del portatile;
+- se la TV ha gia' aperto la pagina con l'indirizzo di rete (la smart TV con il suo
+  browser), il QR usa quello stesso indirizzo, che di sicuro funziona.
+
+La TV mostra anche l'indirizzo scritto per esteso, per chi non riesce a inquadrare.
+
+### Concetto: generare il QR in casa
+
+Esistono servizi web che trasformano un testo in un'immagine QR, ma la Locanda deve
+funzionare anche senza internet, con il solo Wi-Fi di casa. Il QR lo genera il
+server con la libreria Python `segno`, piccola e senza altre dipendenze, in formato
+**SVG**. L'SVG e' un'immagine descritta come testo (rettangoli e linee), quindi
+resta nitida a qualsiasi dimensione, sia nell'angolo in alto sia al centro dello
+schermo. Il QR resta sempre nero su bianco con qualunque tema, perche' le fotocamere
+leggono meglio il contrasto pieno.
+
+### Concetto: un messaggio per ogni evento
+
+Prima, alla chiusura della sessione, il server mandava solo il nuovo stato, e la TV
+si ridisegnava restando sulla stessa pagina. Ora, dopo lo stato, il server manda un
+messaggio apposito, `sessione_chiusa`. TV e telefoni mostrano un saluto per cinque
+secondi e poi tornano alla pagina iniziale.
+
+Perche' un messaggio nuovo invece di dedurlo dallo stato ("se il numero di sessione
+e' cambiato, torna alla home")? Perche' lo stato descrive **com'e'** la partita, il
+messaggio dice **cosa e' appena successo**. Dedurre gli eventi confrontando gli
+stati e' fragile: una TV che si ricollega a meta' riceverebbe uno stato "nuovo" e
+potrebbe credere che la sessione sia appena finita.
+
+### Prossimo passo
+
+La prova in solitario della demo sul portatile, con il telefono vero che inquadra
+il QR.
+

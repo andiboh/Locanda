@@ -36,9 +36,10 @@ Poi:
 
 - sul portatile o sulla TV apri `http://localhost:8000` e scegli o crea una campagna;
 - quanto ha speso il master in una stanza si vede su `http://localhost:8000/api/stanze/CODICE/costi`;
-- sul telefono, collegato allo stesso Wi-Fi, apri `http://INDIRIZZO-DEL-PORTATILE:8000`
-  e scrivi il codice. L'indirizzo del portatile si trova con `ipconfig` su Windows
-  o `ipconfig getifaddr en0` su Mac.
+- sul telefono, collegato allo stesso Wi-Fi, inquadra il codice QR che compare sulla TV.
+  In alternativa apri `http://INDIRIZZO-DEL-PORTATILE:8000` e scrivi il codice: la TV
+  mostra anche l'indirizzo. A mano si trova con `ipconfig` su Windows o
+  `ipconfig getifaddr en0` su Mac.
 
 ## Test
 
@@ -56,6 +57,7 @@ app/
   dadi.py        tiro dei dadi, usato anche come strumento del master
   master.py      il master: agente Claude con strumenti e ciclo agentico
   campagne.py    creazione, salvataggio e riassunti delle campagne
+  rete.py        l'indirizzo del portatile nella rete di casa, per il codice QR
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   campagna-esempio/  modello copiato per ogni campagna nuova:
