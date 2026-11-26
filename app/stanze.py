@@ -10,7 +10,7 @@ import asyncio
 import random
 from dataclasses import dataclass, field
 
-from app import campagne, dadi
+from app import campagne, dadi, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -25,6 +25,21 @@ TEMI = {
     "marea": "Marea",
     "bordo": "Diario di bordo",
 }
+
+# Chi legge ad alta voce il racconto del master sulla TV: nessuno (si legge e
+# basta), la voce del browser (gratis) o quella di Google (a consumo, solo se
+# nel file .env c'e' la sua chiave). Ogni campagna ricorda la sua scelta.
+VOCI = {
+    "nessuna": "senza voce",
+    "gratis": "voce gratis",
+    "a_consumo": "voce Google",
+}
+
+
+def voci_disponibili() -> dict:
+    if voce_google.disponibile():
+        return VOCI
+    return {k: v for k, v in VOCI.items() if k != "a_consumo"}
 
 
 class TiroAnnullato(Exception):
@@ -49,7 +64,8 @@ def storia_coerente(storia: list) -> list:
 
 
 def costi_vuoti() -> dict:
-    return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0}
+    return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
+            "caratteri_voce": 0}
 
 
 @dataclass
@@ -62,6 +78,7 @@ class Stanza:
     diario: list = field(default_factory=list)
     scena: str = "La Locanda dei Viandanti"
     tema: str = "locanda"
+    voce: str = "gratis"
     connessioni: set = field(default_factory=set)
     # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
@@ -108,6 +125,7 @@ class Stanza:
             diario=s.get("diario", []),
             scena=s.get("scena", "La Locanda dei Viandanti"),
             tema=s.get("tema", "locanda"),
+            voce=s.get("voce", "gratis"),
             storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
@@ -122,6 +140,8 @@ class Stanza:
         )
         if stanza.tema not in TEMI:
             stanza.tema = "locanda"
+        if stanza.voce not in voci_disponibili():
+            stanza.voce = "gratis"
         return stanza
 
     def ricarica(self) -> None:
@@ -131,7 +151,7 @@ class Stanza:
         telefoni restano collegati e ricevono subito lo stato nuovo.
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
-        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema",
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "tema", "voce",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
@@ -199,6 +219,7 @@ class Stanza:
             "sessione": self.sessione,
             "scena": self.scena,
             "tema": self.tema,
+            "voce": self.voce,
             "personaggi": self.personaggi,
             "diario": self.diario,
             "storia": self.storia,
@@ -235,6 +256,8 @@ class Stanza:
             "master_al_lavoro": self.master_al_lavoro,
             "tema": self.tema,
             "temi": TEMI,
+            "voce": self.voce,
+            "voci": voci_disponibili(),
         }
 
     def annota(self, voce: dict) -> None:

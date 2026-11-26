@@ -1234,3 +1234,99 @@ geometriche (una zampa, un teschio, un occhio) colorate con `currentColor`, cioe
 il colore del testo del tema attivo. Niente file da scaricare, niente problemi di
 licenza, e cambiano colore da sole con il tema. Le illustrazioni vere restano
 un'idea per piu' avanti.
+
+## Passo diciotto: il master parla
+
+Fino a qui il racconto del master si leggeva sulla TV. Ora la TV puo' anche
+leggerlo ad alta voce, cosi' chi gioca guarda il tavolo e le schede invece dello
+schermo. Ogni campagna sceglie uno di tre modi, e lo ricorda come ricorda il tema.
+
+| Modo | Chi parla | Costo | Cosa serve |
+|---|---|---|---|
+| senza voce | nessuno, si legge e basta | niente | niente |
+| voce gratis | il browser della TV | niente | niente |
+| voce Google | Google Text-to-Speech | gratis fino a un milione di caratteri al mese | una chiave nel file .env |
+
+Si sceglie prima di cominciare, accanto a master e difficolta', e si cambia anche a
+partita in corso con il pulsante in basso a destra: ogni tocco passa al modo
+successivo. Il codice della voce sta in `app/static/narratore.js` (il browser) e
+in `app/voce.py` (il server, per Google).
+
+### La voce gratis: la sintesi vocale del browser
+
+Ogni browser moderno sa leggere un testo: si crea una "frase da pronunciare"
+(`SpeechSynthesisUtterance`) e la si passa a `speechSynthesis.speak()`. Le voci
+sono quelle installate nel sistema: su Windows, Edge ha voci italiane "naturali"
+molto buone, Chrome ha "Google italiano". Il narratore sceglie da solo la migliore:
+prima quelle con "Natural" o "Online" nel nome, poi quella di Google, poi una
+qualsiasi in italiano.
+
+Tre problemi incontrati, e come li abbiamo risolti:
+
+1. **Le letture lunghe si interrompono.** Chrome smette di parlare dopo circa
+   quindici secondi di un'unica frase. Soluzione: il testo si divide in frasi e
+   si mettono in coda una dopo l'altra. Il browser le legge di fila, senza pause
+   strane.
+2. **Il browser non lascia parlare una pagina appena aperta.** E' una regola dei
+   browser (la *autoplay policy*): una pagina puo' emettere suoni solo dopo che
+   qualcuno l'ha toccata almeno una volta. Di solito alla TV qualcuno ha gia'
+   premuto il numero dei giocatori, ma se la pagina si ricarica a meta' partita no.
+   Il narratore lo controlla con `navigator.userActivation.hasBeenActive`: se non
+   puo' parlare, tiene il racconto da parte, mostra "Toccate lo schermo per
+   sentire la voce del master" e parte al primo tocco.
+3. **Il testo deve scorrere insieme alla voce.** Nel passo dodici lo scorrimento
+   seguiva un "lettore immaginario" a due parole e mezza al secondo. Ora, se la
+   voce sta leggendo quel racconto, il lettore immaginario diventa la voce vera:
+   il browser segnala ogni parola pronunciata (l'evento `boundary`, con la
+   posizione del carattere) e il narratore calcola quanta parte del racconto ha
+   letto, da zero a uno. Se la voce si blocca, lo scorrimento torna a tempo.
+
+Si legge solo cio' che arriva come novita' (il messaggio `voce` del canale), mai
+il diario ridisegnato quando la pagina si ricarica: altrimenti a ogni
+ricaricamento il master ripeterebbe tutto da capo.
+
+### La voce a consumo: Google Text-to-Speech
+
+Per una voce piu' calda c'e' un servizio esterno. Abbiamo confrontato tre
+servizi a novembre 2026, stimando una serata in circa centomila caratteri:
+
+- **Google** (scelto): voci Chirp 3 HD e Neural2, il primo milione di caratteri
+  ogni mese e' gratis. Per due giocatori vuol dire, in pratica, gratis.
+- **ElevenLabs**: la voce piu' espressiva, ma circa quattro centesimi ogni mille
+  caratteri, quindi qualche dollaro a serata.
+- **OpenAI**: buona e guidabile a parole, si paga a token, circa un dollaro e
+  mezzo a serata.
+
+Come funziona il giro:
+
+1. Il master scrive il racconto, che finisce nel diario della stanza.
+2. La TV chiede al **nostro** server `POST /api/stanze/CODICE/voce` con il testo e
+   il numero del pezzo.
+3. Il server divide il racconto in pezzi di frasi intere sotto i novecento
+   caratteri (Google ne accetta al massimo cinquemila byte per volta, ma pezzi
+   piccoli fanno partire la voce prima), chiede a Google l'audio di quel pezzo e
+   lo rimanda alla TV come file MP3.
+4. Mentre un pezzo suona, la TV scarica il successivo: tra un pezzo e l'altro non
+   c'e' silenzio. Questa tecnica si chiama **prefetch**, scaricare in anticipo.
+
+Due scelte di sicurezza, importanti perche' la voce si paga a caratteri:
+
+- **La chiave non esce mai dal server.** Sta nel file `.env` come quella di Claude.
+  Se la TV chiamasse Google direttamente, la chiave dovrebbe stare nella pagina, e
+  chiunque potrebbe leggerla con "Visualizza sorgente".
+- **Il server legge solo racconti veri.** Accetta un testo solo se e' uno degli
+  ultimi racconti del master in quella stanza. Senza questo controllo, chiunque
+  conosca l'indirizzo potrebbe farsi leggere qualsiasi cosa a nostre spese.
+
+Se Google non risponde (chiave sbagliata, servizio non attivato, niente internet),
+la TV ripiega da sola sulla voce gratis e il server scrive l'errore nel terminale.
+A fine serata la TV dice quanti caratteri ha letto la voce di Google, per tenere
+d'occhio il tetto gratuito.
+
+### Provarlo senza spendere
+
+Nei test la funzione che chiama Google viene sostituita da una finta che restituisce
+un MP3 di un secondo (`monkeypatch` di pytest). Nel browser, durante lo sviluppo,
+anche la sintesi vocale e' stata sostituita da una finta che "pronuncia" una parola
+ogni venti millisecondi: cosi' si e' potuto verificare che il testo scorre insieme
+alla voce senza ascoltare nulla.

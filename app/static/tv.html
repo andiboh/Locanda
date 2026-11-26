@@ -29,6 +29,7 @@
         <p id="pronti" class="tenue"></p>
         <div id="master-tv" class="master-tv"></div>
         <div id="difficolta-tv" class="master-tv"></div>
+        <div id="voce-tv" class="master-tv"></div>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -49,6 +50,7 @@
       </p>
       <p id="conclusa" class="conclusa" hidden>Avventura conclusa. Premete "Chiudi la sessione" per salvarla.</p>
       <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
+      <p id="attiva-voce" class="attiva-voce" hidden>Toccate lo schermo per sentire la voce del master.</p>
     </div>
   </main>
 
@@ -63,10 +65,14 @@
 
   <div class="scelta-tema">
     <div id="elenco-temi" class="elenco-temi" hidden></div>
-    <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
+    <div class="pulsanti-angolo">
+      <button id="voce-angolo" class="secondario">Voce</button>
+      <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
+    </div>
   </div>
 
   <script src="/static/comune.js"></script>
+  <script src="/static/narratore.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
@@ -138,12 +144,15 @@
     // poi scorre alla sua velocita'. Cosi' un testo lungo non corre via.
     const PAROLE_AL_SECONDO = 2.5;
     let scorrimento = null;
+    // Se la voce sta leggendo proprio questo racconto, il lettore immaginario
+    // diventa la voce vera: il testo scorre insieme a quello che si sente.
     function scorriLeggendo(racconto) {
       const parole = racconto.textContent.split(/\s+/).length;
       const durata = (parole / PAROLE_AL_SECONDO) * 1000;
       const inizio = Date.now();
       scorrimento = setInterval(() => {
-        const letto = Math.min(1, (Date.now() - inizio) / durata);
+        const conLaVoce = narratore.staLeggendo(racconto.textContent);
+        const letto = conLaVoce ? narratore.avanzamento : Math.min(1, (Date.now() - inizio) / durata);
         const punto = racconto.offsetTop + letto * racconto.offsetHeight;
         const obiettivo = Math.max(racconto.offsetTop, punto - diario.clientHeight / 3);
         const fine = diario.scrollHeight - diario.clientHeight;
@@ -214,6 +223,32 @@
           return b;
         }));
     }
+
+    // La voce: si sceglie prima di cominciare insieme a master e difficolta',
+    // e si cambia anche durante la partita col pulsante in basso a destra.
+    function disegnaVoce(stato) {
+      narratore.imposta(stato.voce, codice);
+      const etichetta = document.createElement("span");
+      etichetta.textContent = "Voce:";
+      document.getElementById("voce-tv").replaceChildren(etichetta,
+        ...Object.entries(stato.voci).map(([chiave, nome]) => {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = nome;
+          b.setAttribute("aria-pressed", stato.voce === chiave);
+          b.addEventListener("click", () => canale.invia({ tipo: "scegli_voce", voce: chiave }));
+          return b;
+        }));
+      const angolo = document.getElementById("voce-angolo");
+      const nome = stato.voci[stato.voce];
+      angolo.textContent = stato.voce === "nessuna" ? "Voce spenta" : nome[0].toUpperCase() + nome.slice(1);
+      // Un tocco passa al modo successivo: senza voce, gratis, a consumo.
+      const modi = Object.keys(stato.voci);
+      angolo.dataset.prossima = modi[(modi.indexOf(stato.voce) + 1) % modi.length];
+    }
+    document.getElementById("voce-angolo").addEventListener("click", (e) => {
+      canale.invia({ tipo: "scegli_voce", voce: e.currentTarget.dataset.prossima });
+    });
 
     // I nemici: un'immagine per tipo, disegnata in SVG (niente file esterni),
     // e una barra che scende. Il numero esatto dei punti ferita non si vede:
@@ -336,6 +371,7 @@
         disegnaMasterTv(stato);
         disegnaTiro(stato);
         disegnaNemici(stato.nemici || []);
+        disegnaVoce(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
@@ -351,10 +387,14 @@
         }
         mostraMasterAlLavoro(stato.master_al_lavoro);
       } else if (messaggio.tipo === "voce") {
+        // Si leggono ad alta voce solo i racconti nuovi del master, non quelli
+        // che ricompaiono quando la pagina si ricarica.
+        if (messaggio.voce.tipo === "master") narratore.leggi(messaggio.voce.testo);
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);
       } else if (messaggio.tipo === "sessione_chiusa") {
+        narratore.zitto();
         // Un saluto di qualche secondo, poi si torna alla pagina iniziale.
         if (messaggio.giocata === false) {
           document.getElementById("fine-titolo").textContent = "Partita salvata.";
@@ -368,6 +408,11 @@
           const costo = messaggio.costo < 0.01 ? "meno di un centesimo"
             : `${messaggio.costo.toFixed(2).replace(".", ",")} dollari`;
           document.getElementById("fine-costo").textContent = `Il master stasera è costato ${costo}.`;
+        }
+        if (messaggio.caratteri_voce > 0) {
+          // La voce di Google e' gratis fino a un milione di caratteri al mese.
+          document.getElementById("fine-costo").textContent +=
+            ` La voce di Google ha letto ${messaggio.caratteri_voce.toLocaleString("it-IT")} caratteri.`;
         }
         document.getElementById("fine-sessione").hidden = false;
         setTimeout(() => { window.location.href = "/"; }, 8000);
