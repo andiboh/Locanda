@@ -620,3 +620,8 @@ body:has(.sfondo-scena) { background: transparent; }
 .mappa-tv .svg-mappa { max-height: 100%; box-shadow: 0 0 2vw rgba(0, 0, 0, 0.5); }
 .pedina text.nome-pedina { font-size: 2.6px; font-weight: normal; fill: #fff; paint-order: stroke; stroke: #000; stroke-width: 0.5px; }
 .sezione-mappa { max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }
+/* Nei temi chiari (pergamena, diario di bordo) l'immagine e' scura: il velo deve
+   essere quasi pieno, altrimenti il chiaro sopra lo scuro diventa un grigio spento
+   e il testo perde contrasto. Resta solo un'ombra dell'immagine. */
+html[data-tema="pergamena"] .sfondo-scena::after,
+html[data-tema="bordo"] .sfondo-scena::after { opacity: 0.9; }
