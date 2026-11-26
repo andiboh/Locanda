@@ -475,3 +475,9 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .crea-pulsanti[hidden] { display: none; }
 .crea-fine { display: grid; gap: 0.6em; margin-top: 1em; }
 .telefono #apri-creazione { margin-top: 0.6em; border-style: dashed; }
+
+/* Avventure scritte dal master, nella pagina iniziale ------------------- */
+
+.dettagli-avventura { display: grid; gap: 0.5em; margin-bottom: 1em; }
+.dettagli-avventura textarea { min-height: 6em; }
+.dettagli-avventura label { font-size: 0.9em; }

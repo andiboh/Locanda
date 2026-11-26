@@ -564,7 +564,7 @@ class Master:
         a uno strumento obbligatorio hanno un vantaggio: si possono usare insieme
         al ragionamento (thinking), e Opus 5.5 non accetta strumenti obbligatori.
         """
-        risposta = await self.client.beta.messages.create(
+        parametri = dict(
             model=modello,
             max_tokens=max_tokens,
             system=istruzioni,
@@ -572,6 +572,13 @@ class Master:
             thinking={"type": "adaptive"},
             output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": schema}},
         )
+        if max_tokens > 16000:
+            # Risposte lunghe (un'avventura intera): in streaming, cosi' la
+            # connessione resta viva anche se ci vogliono alcuni minuti.
+            async with self.client.beta.messages.stream(**parametri) as flusso:
+                risposta = await flusso.get_final_message()
+        else:
+            risposta = await self.client.beta.messages.create(**parametri)
         registra_costi(stanza, risposta.usage, modello)
         if risposta.stop_reason == "refusal":
             raise RuntimeError("Il modello ha rifiutato la richiesta.")
@@ -607,7 +614,7 @@ def testo_di(contenuto: list[dict]) -> str:
     return "\n\n".join(b["text"] for b in contenuto if b["type"] == "text").strip()
 
 
-def registra_costi(stanza: Stanza, usage, modello: str) -> None:
+def registra_costi(stanza, usage, modello: str) -> None:
     """Somma i token usati e stima il costo della serata.
 
     Il costo si calcola chiamata per chiamata, con i prezzi del modello usato:

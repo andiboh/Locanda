@@ -20,9 +20,12 @@ La voce a consumo compare tra le scelte se c'e' GOOGLE_TTS_API_KEY.
 """
 
 import asyncio
+import base64
+import binascii
 import io
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 
 from dotenv import load_dotenv
 
@@ -36,8 +39,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, creazione, dadi, rete, voce
-from app.master import DIFFICOLTA, MODALITA, apertura, crea_master
+from app import campagne, creazione, dadi, rete, su_misura, voce
+from app.master import DIFFICOLTA, MODALITA, MODELLI, apertura, crea_master
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
@@ -92,6 +95,12 @@ class NuovaCampagna(BaseModel):
     difficolta: str = "media"
     # "nuovi": ogni giocatore crea il suo dal telefono; "pronti": quelli dell'ambientazione.
     personaggi: str = "pronti"
+    # Per l'ambientazione "su_misura": gli spunti dei giocatori.
+    spunti: str = ""
+    # Per l'ambientazione "importata": il testo incollato e/o un PDF in base64.
+    testo: str = ""
+    pdf: str = ""
+    note: str = ""
 
 
 class NuovoPersonaggio(BaseModel):
@@ -152,6 +161,7 @@ def elenco_campagne():
         "master_disponibile": master is not None,
         "difficolta": DIFFICOLTA,
         "ambientazioni": campagne.elenca_ambientazioni(),
+        "ambientazioni_scritte": AMBIENTAZIONI_SCRITTE,
         "demo": {
             "nome": campagne.NOME_DEMO,
             "in_corso": demo is not None,
@@ -197,20 +207,67 @@ async def apri_demo(richiesta: AperturaDemo):
     return {"codice": stanza.codice}
 
 
+# Le due ambientazioni speciali: non stanno nel catalogo, le scrive il master.
+AMBIENTAZIONI_SCRITTE = {
+    "su_misura": "Date qualche spunto e il master scrive un'avventura tutta vostra.",
+    "importata": "Incollate o caricate un'avventura trovata: il master la adatta alla Locanda.",
+}
+
+
 @app.post("/api/campagne")
-def nuova_campagna(richiesta: NuovaCampagna):
+async def nuova_campagna(richiesta: NuovaCampagna):
+    pronti = richiesta.personaggi != "nuovi"
+    costi = costi_vuoti()
     try:
-        id_campagna = campagne.crea(richiesta.nome, richiesta.ambientazione,
-                                    personaggi_pronti=richiesta.personaggi != "nuovi")
+        if richiesta.ambientazione in AMBIENTAZIONI_SCRITTE:
+            id_campagna = await campagna_scritta(richiesta, pronti, costi)
+        else:
+            id_campagna = campagne.crea(richiesta.nome, richiesta.ambientazione, personaggi_pronti=pronti)
     except FileExistsError as errore:
         raise HTTPException(status_code=409, detail=str(errore))
     except ValueError as errore:
         raise HTTPException(status_code=400, detail=str(errore))
     stanza = locanda.apri(id_campagna)
+    # Quello che e' costato scrivere l'avventura va nel conto della prima serata.
+    stanza.costi = {k: stanza.costi.get(k, 0) + costi.get(k, 0) for k in stanza.costi}
     scegli_master(stanza, richiesta.master)
     scegli_difficolta(stanza, richiesta.difficolta)
     stanza.salva()
     return {"codice": stanza.codice}
+
+
+async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) -> str:
+    """Il master scrive il campagna.md: dagli spunti, o da un'avventura importata.
+
+    Controlliamo il nome prima di chiamare il master, cosi' non si paga una
+    scrittura che poi non si puo' salvare. Il modello e' quello del master
+    scelto, ma con il master umano usiamo quello pieno: e' una spesa sola e
+    l'avventura serve anche a chi racconta.
+    """
+    if master is None:
+        raise ValueError("Per scrivere un'avventura serve il master Claude: manca la chiave API")
+    campagne.controlla_nome_nuovo(richiesta.nome)
+    fonte = None
+    if richiesta.ambientazione == "su_misura":
+        contenuto = su_misura.contenuto_su_misura(richiesta.spunti)
+    else:
+        contenuto = su_misura.contenuto_importato(richiesta.testo, richiesta.pdf, richiesta.note)
+        if richiesta.pdf:
+            try:
+                fonte = ("originale.pdf", base64.b64decode(richiesta.pdf, validate=True))
+            except (binascii.Error, ValueError):
+                raise ValueError("Il PDF non si legge: provate a caricarlo di nuovo")
+        else:
+            fonte = ("originale.md", richiesta.testo.encode("utf-8"))
+    modello = MODELLI["economico"] if richiesta.master == "economico" else MODELLI["pieno"]
+    conto = SimpleNamespace(costi=costi, codice="nuova campagna")
+    try:
+        scritta = await master.risposta_json(conto, modello, su_misura.istruzioni(pronti), contenuto,
+                                             su_misura.SCHEMA_CAMPAGNA, max_tokens=32000)
+    except Exception as errore:
+        log.exception("Il master non ha scritto l'avventura")
+        raise ValueError("Il master non e' riuscito a scrivere l'avventura. Riprovate tra poco.") from errore
+    return campagne.crea_scritta(richiesta.nome, scritta["campagna"], personaggi_pronti=pronti, fonte=fonte)
 
 
 @app.post("/api/stanze")

@@ -38,7 +38,22 @@ class FintoClient:
     def __init__(self, risposte):
         self.risposte = list(risposte)
         self.richieste = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create, stream=self._stream))
+
+    def _stream(self, **parametri):
+        # Imita "async with client.beta.messages.stream(...) as flusso".
+        finto = self
+
+        class Flusso:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *errore):
+                return False
+
+            async def get_final_message(self):
+                return await finto._create(**parametri)
+        return Flusso()
 
     async def _create(self, **parametri):
         # Copiamo la lista: la storia vera continua a crescere dopo la chiamata.
@@ -668,3 +683,59 @@ def test_campagna_con_personaggi_nuovi_avvisa_il_master(client):
     assert "creato i loro personaggi da zero" in campagne.leggi_testo("nuova", "campagna.md")
     client.post("/api/campagne", json={"nome": "Pronta"})
     assert "creato i loro personaggi" not in campagne.leggi_testo("pronta", "campagna.md")
+
+
+def campagna_scritta(titolo="Il Faro Spento"):
+    return json.dumps({"titolo": titolo, "descrizione": "Un faro che non si accende piu'.",
+                       "per_chi": "Mistero.", "campagna": f"# Campagna: {titolo}\n\n## Ambientazione\n\nUn faro."})
+
+
+def test_avventura_su_misura(con_master, client):
+    finto = con_master([risposta("end_turn", blocco_testo(campagna_scritta()))])
+    r = client.post("/api/campagne", json={"nome": "Il Faro", "ambientazione": "su_misura", "personaggi": "nuovi",
+                                           "spunti": "un faro, una nave fantasma, pochi combattimenti"})
+    assert r.status_code == 200
+    testo = campagne.leggi_testo("il-faro", "campagna.md")
+    assert testo.startswith("# Campagna: Il Faro Spento")
+    assert "creato i loro personaggi da zero" in testo
+    assert campagne.leggi_personaggi("il-faro") == {}
+    richiesta = finto.richieste[0]
+    assert "nave fantasma" in richiesta["messages"][0]["content"]
+    assert "Le Miniere di Ferrobruno" in richiesta["system"]  # l'esempio del formato
+    assert richiesta["max_tokens"] > 16000  # in streaming
+    # Il costo della scrittura va nel conto della serata.
+    assert server.locanda.trova(r.json()["codice"]).costi["chiamate"] == 1
+
+
+def test_avventura_importata_da_pdf(con_master, client):
+    import base64
+    finto = con_master([risposta("end_turn", blocco_testo(campagna_scritta("La Torre")))])
+    pdf = base64.b64encode(b"%PDF-1.4 finto").decode()
+    r = client.post("/api/campagne", json={"nome": "Torre", "ambientazione": "importata", "personaggi": "pronti",
+                                           "pdf": pdf, "note": "Siamo in due."})
+    assert r.status_code == 200
+    blocchi = finto.richieste[0]["messages"][0]["content"]
+    assert blocchi[0]["type"] == "document" and blocchi[0]["source"]["data"] == pdf
+    assert "Siamo in due." in blocchi[-1]["text"]
+    assert (campagne.cartella("torre") / "originale.pdf").read_bytes() == b"%PDF-1.4 finto"
+    assert "Ilda" in finto.richieste[0]["system"]  # i personaggi pronti
+    assert len(campagne.leggi_personaggi("torre")) == 5
+
+
+def test_avventura_scritta_senza_master_o_con_nome_preso(con_master, client):
+    r = client.post("/api/campagne", json={"nome": "X", "ambientazione": "su_misura", "spunti": "un drago"})
+    assert r.status_code == 400  # senza master
+    finto = con_master([])
+    client.post("/api/campagne", json={"nome": "Presa"})
+    r = client.post("/api/campagne", json={"nome": "Presa", "ambientazione": "su_misura", "spunti": "un drago"})
+    assert r.status_code == 409
+    assert finto.richieste == []  # nessuna spesa per un nome gia' preso
+    r = client.post("/api/campagne", json={"nome": "Vuota", "ambientazione": "importata"})
+    assert r.status_code == 400 and finto.richieste == []
+
+
+def test_se_il_master_non_scrive_l_avventura(con_master, client):
+    con_master([RuntimeError("rete giu'")])
+    r = client.post("/api/campagne", json={"nome": "Faro", "ambientazione": "su_misura", "spunti": "un faro"})
+    assert r.status_code == 400
+    assert not campagne.cartella("faro").exists()
