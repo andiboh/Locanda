@@ -23,6 +23,10 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
 - La scheda sul telefono mostra i bonus da aggiungere al dado: caratteristiche, abilita',
   tiri salvezza, attacchi, e poi magie e capacita'. Il master legge le stesse schede.
 - Dal telefono si scrive l'azione; tutto compare sulla TV in tempo reale.
+- La TV puo' anche **leggere ad alta voce** il racconto del master, e il testo scorre
+  insieme alla voce. Tre modi, scelti sulla TV e ricordati da ogni campagna: senza voce,
+  voce gratis (quella del browser: su Windows le migliori sono in Edge) e voce Google
+  (a consumo, gratis fino a un milione di caratteri al mese).
 - Il master e' Claude: legge le azioni, tira i dadi, aggiorna i punti ferita e racconta
   la scena sulla TV. Senza chiave API il master resta spento e il resto funziona lo stesso.
 - All'inizio si sceglie **chi fa il master**: Claude pieno (il migliore), Claude economico
@@ -49,6 +53,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Per accendere il master, copia `.env.example` come `.env` e inserisci la tua chiave API
 di Anthropic. Il file `.env` resta solo sul tuo computer: non va mai su GitHub.
+Per la voce Google aggiungi nello stesso file `GOOGLE_TTS_API_KEY`, una chiave di un
+progetto Google Cloud con l'API Text-to-Speech attiva. Senza, restano la voce gratis e
+la scelta senza voce.
 
 Poi:
 

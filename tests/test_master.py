@@ -503,3 +503,59 @@ def test_nemici_in_scena(con_master, client):
         ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["testo"] == "Il topo scappa nel buio.")
         assert "Nemico in scena, Topo gigante 2: sconfitto." in finto.richieste[3]["messages"][-1]["content"]
         assert server.locanda.trova(codice).nemici == []
+
+
+def test_la_voce_si_sceglie_e_ogni_campagna_la_ricorda(client, monkeypatch):
+    monkeypatch.delenv("GOOGLE_TTS_API_KEY", raising=False)
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        stato = tv.receive_json()["stato"]
+        assert stato["voce"] == "gratis"
+        # Senza la chiave di Google, la voce a consumo non e' tra le scelte.
+        assert list(stato["voci"]) == ["nessuna", "gratis"]
+        tv.send_json({"tipo": "scegli_voce", "voce": "a_consumo"})
+        tv.send_json({"tipo": "scegli_voce", "voce": "nessuna"})
+        assert tv.receive_json()["stato"]["voce"] == "nessuna"
+    server.locanda.stanze.clear()
+    id_campagna = client.get("/api/campagne").json()["campagne"][0]["id"]
+    riaperta = client.post("/api/stanze", json={"campagna": id_campagna}).json()["codice"]
+    assert server.locanda.trova(riaperta).voce == "nessuna"
+
+
+def test_i_pezzi_della_voce_sono_frasi_intere():
+    from app import voce
+    testo = "Prima frase. " * 200
+    elenco = voce.pezzi(testo)
+    assert len(elenco) > 1
+    assert all(len(p) <= voce.LUNGHEZZA_PEZZO for p in elenco)
+    assert all(p.endswith(".") for p in elenco)
+    assert " ".join(elenco) == testo.strip()
+    # Una frase lunghissima senza punti si spezza comunque.
+    assert all(len(p) <= voce.LUNGHEZZA_PEZZO for p in voce.pezzi("parola " * 500))
+
+
+def test_la_voce_a_consumo_legge_solo_i_racconti_del_master(client, monkeypatch):
+    from app import voce
+    monkeypatch.setenv("GOOGLE_TTS_API_KEY", "finta")
+    letti = []
+
+    async def sintetizza_finto(testo):
+        letti.append(testo)
+        return b"mp3"
+    monkeypatch.setattr(voce, "sintetizza", sintetizza_finto)
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    stanza = server.locanda.trova(codice)
+    racconto = "La nebbia sale dal fiume. Una lanterna si accende."
+    stanza.annota({"tipo": "master", "autore": "Master", "testo": racconto})
+    # Finche' la stanza non sceglie la voce a consumo, niente audio.
+    assert client.post(f"/api/stanze/{codice}/voce", json={"testo": racconto}).status_code == 409
+    stanza.voce = "a_consumo"
+    # Un testo che il master non ha scritto non si legge.
+    assert client.post(f"/api/stanze/{codice}/voce", json={"testo": "Altro"}).status_code == 404
+    risposta = client.post(f"/api/stanze/{codice}/voce", json={"testo": racconto, "pezzo": 0})
+    assert risposta.status_code == 200
+    assert risposta.headers["content-type"] == "audio/mpeg"
+    assert risposta.headers["x-pezzi"] == str(len(racconto))
+    assert letti == [racconto]
+    assert stanza.costi["caratteri_voce"] == len(racconto)
+    assert client.post(f"/api/stanze/{codice}/voce", json={"testo": racconto, "pezzo": 1}).status_code == 404

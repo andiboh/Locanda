@@ -13,8 +13,10 @@ Indirizzi:
     /api/demo              apre la demo, o la ricomincia da capo
     /api/stanze/CODICE/costi   token usati e costo stimato del master
     /api/stanze/CODICE/qr      il codice QR per entrare dal telefono (immagine SVG)
+    /api/stanze/CODICE/voce    un pezzo del racconto letto dalla voce a consumo (MP3)
 
 Il master si accende da solo se nel file .env c'e' ANTHROPIC_API_KEY.
+La voce a consumo compare tra le scelte se c'e' GOOGLE_TTS_API_KEY.
 """
 
 import asyncio
@@ -34,9 +36,9 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import campagne, dadi, rete
+from app import campagne, dadi, rete, voce
 from app.master import DIFFICOLTA, MODALITA, apertura, crea_master
-from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti
+from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -245,6 +247,40 @@ def costi_stanza(codice: str):
     return trova_o_404(codice).costi
 
 
+class RichiestaVoce(BaseModel):
+    testo: str
+    pezzo: int = 0
+
+
+@app.post("/api/stanze/{codice}/voce")
+async def voce_stanza(codice: str, richiesta: RichiestaVoce):
+    """Un pezzo del racconto del master, letto dalla voce di Google (MP3).
+
+    La TV manda il testo e il numero del pezzo. Leggiamo solo i racconti che il
+    master ha davvero scritto in questa stanza: la voce si paga a caratteri, e
+    nessuno deve poterla usare per leggere altro a nostre spese.
+    L'intestazione X-Pezzi dice quanti caratteri ha ogni pezzo, cosi' la TV sa
+    quanti pezzi chiedere e a che punto del racconto e' arrivata la voce.
+    """
+    stanza = trova_o_404(codice)
+    if stanza.voce != "a_consumo" or not voce.disponibile():
+        raise HTTPException(409, "La voce a consumo non e' attiva in questa stanza.")
+    racconti = [v.get("testo") for v in stanza.diario[-20:] if v.get("tipo") == "master"]
+    if richiesta.testo not in racconti:
+        raise HTTPException(404, "Questo testo non e' un racconto del master.")
+    elenco = voce.pezzi(richiesta.testo)
+    if not 0 <= richiesta.pezzo < len(elenco):
+        raise HTTPException(404, "Pezzo inesistente.")
+    try:
+        audio = await voce.sintetizza(elenco[richiesta.pezzo])
+    except voce.VoceNonDisponibile as errore:
+        log.warning("Voce a consumo non disponibile: %s", errore)
+        raise HTTPException(502, "La voce di Google non risponde.") from errore
+    stanza.costi["caratteri_voce"] = stanza.costi.get("caratteri_voce", 0) + len(elenco[richiesta.pezzo])
+    return Response(audio, media_type="audio/mpeg",
+                    headers={"X-Pezzi": ",".join(str(len(p)) for p in elenco)})
+
+
 @app.get("/api/stanze/{codice}/qr")
 def qr_stanza(codice: str, richiesta: Request):
     """Il codice QR che porta il telefono dritto alla stanza, come immagine SVG.
@@ -297,6 +333,11 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         stanza.tema = messaggio["tema"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
+    elif tipo == "scegli_voce" and messaggio.get("voce") in voci_disponibili():
+        # La voce si puo' cambiare anche a partita in corso: solo la TV la usa.
+        stanza.voce = messaggio["voce"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "giocatori" and not stanza.iniziata:
         numero = messaggio.get("numero")
         if isinstance(numero, int) and 1 <= numero <= len(stanza.personaggi):
@@ -515,6 +556,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
             stanza.campagna, stanza.sessione, testo or "Sessione chiusa senza riassunto del master.")
         # Il costo della serata va in costi.md, poi il contatore riparte da zero.
         costo = round(stanza.costi["dollari"], 4)
+        caratteri_voce = stanza.costi.get("caratteri_voce", 0)
         campagne.registra_costo_serata(stanza.campagna, stanza.sessione, stanza.master, stanza.costi)
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
@@ -531,7 +573,8 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         # Gli schermi tornano alla pagina iniziale: la serata e' finita.
         await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
-                                "conclusa": stanza.conclusa, "costo": costo, "giocata": True})
+                                "conclusa": stanza.conclusa, "costo": costo, "giocata": True,
+                                "caratteri_voce": caratteri_voce})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:

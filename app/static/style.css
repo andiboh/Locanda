@@ -435,8 +435,9 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
   font-size: 16px;
   z-index: 10;
 }
-.scelta-tema > button { padding: 0.4em 0.9em; font-size: 1em; opacity: 0.6; }
-.scelta-tema > button:hover, .scelta-tema > button:focus-visible { opacity: 1; }
+.pulsanti-angolo { display: flex; gap: 0.5em; }
+.pulsanti-angolo > button { padding: 0.4em 0.9em; font-size: 1em; opacity: 0.6; }
+.pulsanti-angolo > button:hover, .pulsanti-angolo > button:focus-visible { opacity: 1; }
 .elenco-temi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5em; max-width: 70vw; }
 .elenco-temi button {
   /* ogni pulsante ha il suo data-tema, quindi mostra i colori del suo tema */
@@ -462,3 +463,6 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 }
 .chiudi-sessione:hover, .chiudi-sessione:focus-visible { opacity: 1; }
 .chiudi-sessione.conferma { opacity: 1; border-color: var(--rosso); color: var(--rosso); }
+
+/* Il browser non lascia parlare la pagina prima di un tocco: lo diciamo. */
+.attiva-voce { font-size: 0.6em; color: var(--accento); text-align: center; margin: 0.3em 0 0; }
