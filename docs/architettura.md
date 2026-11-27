@@ -1,0 +1,261 @@
+# Com'è fatta la Locanda
+
+La Locanda dei Viandanti è una webapp per giocare di ruolo attorno a un tavolo. La
+storia scorre sulla TV, ogni giocatore ha la sua scheda sul telefono, e il master può
+essere Claude oppure una persona. Questo documento descrive l'architettura e le scelte
+principali, con il motivo di ciascuna. Per installare e avviare il progetto si veda il
+[README](../README.md).
+
+## In breve
+
+| Parte | Scelta | Perché |
+|---|---|---|
+| Server | Python con FastAPI | asincrono, leggibile, adatto al tempo reale |
+| Tempo reale | un canale WebSocket per stanza | TV e telefoni si aggiornano appena qualcuno agisce |
+| Interfaccia | HTML, CSS e JavaScript semplici, senza framework | nessun passaggio di compilazione, codice leggibile |
+| Master | agente Claude con strumenti e ciclo agentico scritto a mano | ogni passaggio è visibile e aggiorna subito gli schermi |
+| Dati | file nella cartella della campagna | facili da leggere, correggere a mano e copiare |
+| Grafica, musica, mappe | generate dal programma | gratis, leggere, senza licenze da gestire |
+| Hosting | un portatile di casa, con un tunnel e una parola d'ordine | nessun costo fisso |
+
+## Gli schermi
+
+- **La TV** (o il portatile collegato alla TV) mostra la scena, il racconto, i tiri, i
+  nemici e la mappa. Da qui si crea o si sceglie una campagna e si apre una stanza.
+- **Il telefono** di ogni giocatore mostra la scheda del personaggio, il campo per
+  scrivere l'azione, la finestra del dado, la pedina sulla mappa e, per chi gioca a
+  distanza, il racconto.
+- **Lo schermo del master umano**, su telefono o tablet, mostra la storia con i suoi
+  segreti e i comandi per guidare la partita.
+
+Ogni partita vive in una **stanza** identificata da un codice di quattro lettere, scelte
+tra quelle che non si confondono a voce. Ai telefoni basta inquadrare il codice QR
+mostrato dalla TV.
+
+## Il server e il tempo reale
+
+Le pagine e le azioni puntuali (creare una stanza, caricare un'avventura, chiedere
+l'audio della voce) passano da normali richieste HTTP. Tutto il resto viaggia su un
+**WebSocket**, un canale che resta aperto e permette al server di inviare messaggi agli
+schermi appena qualcosa cambia.
+
+Il protocollo è fatto di messaggi JSON con un campo `tipo`. Appena uno schermo si
+collega riceve un messaggio `stato` con tutto quello che serve per disegnarsi da zero;
+poi riceve solo le novità. Così un telefono che torna dallo standby, o una TV che si
+ricarica, ritrova subito la partita completa.
+
+Lo stato di gioco vive nella stanza (`app/stanze.py`): personaggi, diario, scena, nemici,
+mappa, turni. Il server è l'unica fonte di verità: gli schermi mostrano, il server
+decide.
+
+## Il master Claude
+
+Il master è un **agente**: un modello linguistico con a disposizione degli strumenti e un
+ciclo che li esegue (`app/master.py`).
+
+1. Arriva l'azione dei giocatori.
+2. Il server manda a Claude le istruzioni, la campagna, la storia della serata e
+   l'elenco degli strumenti.
+3. Claude risponde con un racconto oppure chiede uno strumento: tirare un dado, chiedere
+   un tiro a un giocatore, togliere punti ferita, cambiare scena, mettere in campo o
+   muovere un nemico, chiudere l'avventura.
+4. Il server esegue lo strumento in Python, aggiorna subito gli schermi e rimanda il
+   risultato a Claude, finché il turno non è concluso.
+
+Il ciclo è scritto a mano, invece di affidarlo all'automatismo della libreria, perché ogni
+strumento eseguito deve comparire subito sulla TV. Un tetto al numero di giri evita che un
+turno confuso continui all'infinito.
+
+Alcuni principi guidano il disegno:
+
+- **Il modello decide, il codice calcola.** Dadi, somme, soglie, punti ferita, distanze e
+  percorsi sulla mappa sono calcolati dal programma. Al modello resta il racconto e la
+  scelta di cosa fare.
+- **L'essere umano dentro il ciclo.** Quando serve un tiro di un giocatore, lo strumento
+  apre un'attesa (un `asyncio.Future`) e il turno del master si sospende finché il
+  telefono non manda il dado. Il server intanto continua a servire tutti gli altri.
+- **Il testo prima del tiro.** Quello che Claude scrive prima di chiedere uno strumento
+  compare subito sulla TV, così il giocatore sa perché sta tirando e quale soglia deve
+  superare.
+- **I turni.** Il master chiude ogni racconto indicando a chi tocca. Il server tiene il
+  conto di chi ha già scritto e fa ripartire il master solo quando hanno agito tutti
+  quelli attesi. Se l'indicazione manca, nessuno resta bloccato.
+- **La storia si aggiunge solo in fondo.** I messaggi già inviati non si modificano mai,
+  lo stato che cambia viaggia in fondo a ogni messaggio e il prompt di sistema resta
+  identico per tutta la serata. Così la cache dei prompt funziona e i costi restano bassi.
+- **Un turno interrotto non corrompe la partita.** Se un turno si rompe a metà, viene
+  tolto per intero; al riavvio, la storia salvata viene tagliata all'ultima risposta
+  completa del master.
+
+### Tre modi di fare il master
+
+All'inizio della partita si sceglie chi racconta:
+
+- **pieno**: il modello più capace;
+- **economico**: un modello più piccolo, molto meno caro;
+- **umano**: nessun modello, costo zero.
+
+Il master è uno solo nel codice: la stanza sceglie il modello, e una funzione restituisce
+il master Claude oppure niente quando racconta una persona. Il costo si calcola chiamata
+per chiamata con i prezzi del modello usato, si mostra a fine serata e si annota nella
+cartella della campagna.
+
+### Il master umano
+
+Lo schermo del master umano invia al server **gli stessi strumenti** che usa Claude, con
+gli stessi dati, e il server li esegue con la stessa funzione. TV e telefoni non sanno, e
+non hanno bisogno di sapere, chi c'è dietro. Ogni correzione a uno strumento vale per
+entrambi.
+
+La storia per il master umano è preparata in anticipo (`app/preparazione.py`): scene con i
+brani da leggere ai giocatori, pronti da mandare sulla TV con un tocco, note riservate e
+nemici già pronti. Il master umano non deve scrivere durante la partita. Lo schermo è
+protetto da una chiave generata a caso a ogni apertura della stanza, che viaggia solo
+nel QR del master e mai nello stato condiviso.
+
+### Chiamate a parte
+
+Alcuni lavori sono chiamate separate dalla partita, per non sporcare la storia della
+serata e non rompere la cache:
+
+- **creazione dei personaggi** dal telefono (`app/creazione.py`), passo passo o a parole;
+- **avventure su misura e importate** (`app/su_misura.py`), anche da PDF;
+- **campagne già in corso** portate da un altro tavolo, con appunti, racconto e foto
+  delle schede.
+
+Queste chiamate usano gli **output strutturati**: uno schema JSON garantisce il formato
+della risposta. I numeri delle schede vengono poi ricontrollati dal codice rispetto alle
+regole e ai limiti del livello. Per insegnare il formato di una campagna, le istruzioni
+includono una campagna vera del catalogo come esempio. Le risposte lunghe usano lo
+streaming per tenere viva la connessione, e i lavori indipendenti partono in parallelo.
+
+## I dati
+
+Ogni campagna è una cartella dentro `campagne/`, che resta sul computer che fa da server
+e non va su Git:
+
+- `campagna.md`: ambientazione, trama, personaggi non giocanti e prossima scena, scritta
+  in modo che il master la legga a ogni sessione e una persona la possa correggere;
+- `personaggi.json`: le schede;
+- `riassunti.md`: un riassunto per serata, da cui riparte la sessione successiva;
+- `salvataggio.json`: lo stato della partita, scritto dopo ogni azione;
+- `master.json`: la preparazione per il master umano, quando c'è;
+- `costi.md`: il costo di ogni serata.
+
+Le ambientazioni pronte stanno in `esempi/ambientazioni/`, una cartella ciascuna con gli
+stessi file. Aggiungerne una non richiede codice: **i dati descrivono, il codice legge**.
+
+Tema grafico, voce e difficoltà appartengono alla campagna, non al browser: ogni
+schermo li riceve dalla stanza, e c'è una sola fonte di verità.
+
+## Grafica, suono e mappe
+
+Tutto il materiale audiovisivo è generato dal programma, senza file esterni né servizi a
+pagamento.
+
+- **Sfondi delle scene** (`app/static/sfondi.js`): paesaggi in SVG costruiti a strati,
+  per quattordici ambienti e tre momenti del giorno. Un generatore pseudocasuale con il
+  titolo della scena come seme rende ogni scena diversa dalle altre ma sempre uguale a se
+  stessa.
+- **Musica** (`app/static/musica.js`): composta nel browser con la Web Audio API, con
+  quattro umori che seguono la scena. Le note sono programmate in anticipo
+  sull'orologio audio, così il ritmo resta preciso, e il volume scende quando parla il
+  narratore.
+- **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
+  ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
+  all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si
+  calcola con una visita della griglia che tiene conto del terreno difficile. Il telefono
+  lo calcola per rispondere subito, il server lo ricalcola sempre prima di accettare la
+  mossa. Claude non vede la mappa: riceve le distanze a parole e muove i nemici
+  indicando verso chi e di quanto.
+
+## La voce
+
+Il racconto può essere letto ad alta voce in tre modi, scelti per campagna: senza voce,
+con la sintesi vocale del browser (gratis) o con Google Text-to-Speech (a consumo, con
+una soglia gratuita mensile ampia).
+
+- La voce del browser legge il testo frase per frase, per evitare le interruzioni sulle
+  letture lunghe, e il testo sulla TV scorre seguendo le parole pronunciate.
+- Per la voce Google la TV chiede l'audio al server della Locanda, mai a Google
+  direttamente: la chiave resta sul server. Il server accetta solo testi che sono davvero
+  racconti recenti del master in quella stanza, divide il racconto in pezzi brevi e la
+  TV scarica il pezzo successivo mentre suona il precedente.
+- I browser permettono il suono solo dopo un gesto della persona. La TV prepara un unico
+  lettore audio al primo tocco e lo riusa per tutta la serata; se il suono viene bloccato,
+  mostra un avviso invece di restare muta.
+- Lo scorrimento automatico si ferma appena qualcuno scorre a mano.
+
+Se il servizio esterno non risponde, la TV passa da sola alla voce del browser.
+
+## Sicurezza
+
+La Locanda nasce per la rete di casa, ma è pensata per poter uscire su internet.
+
+- **Parola d'ordine** (`app/accesso.py`): se è impostata, un middleware la richiede per
+  ogni pagina e ogni API. Dopo l'accesso il browser conserva un cookie con un gettone
+  ricavato dalla parola con HMAC, non la parola stessa, con le opzioni `httponly`,
+  `samesite` e, online, `secure`. Cambiare la parola chiude fuori tutti. Il canale
+  WebSocket, che non passa dal middleware, controlla il cookie da solo all'apertura.
+- **Difese contro i tentativi**: un'attesa a ogni parola sbagliata, confronto a tempo
+  costante e ritorno dopo l'accesso solo verso pagine dello stesso sito.
+- **Il QR apre la porta**: contiene il gettone, così i telefoni al tavolo entrano senza
+  scrivere niente.
+- **Chiavi solo sul server**: le chiavi di Anthropic e di Google stanno nel file `.env`,
+  escluso da Git, e non arrivano mai al browser.
+- **Il server non si fida del client**: controlla le mosse sulla mappa, le dimensioni dei
+  file caricati, i nomi delle campagne e dei file richiesti (contro l'uscita dalla
+  cartella con `..`), e le azioni di chi non è di turno.
+- **Testo sempre come testo**: i contenuti scritti da persone o dal modello si inseriscono
+  nelle pagine come testo, mai come HTML.
+
+## Distribuzione
+
+Oggi il server è un portatile di casa. Per giocare a distanza, un tunnel Cloudflare
+gratuito lo rende raggiungibile da internet in https, e la parola d'ordine tiene fuori
+chi non è al tavolo. Il risultato non ha costi fissi: si pagano solo il master Claude, a
+consumo, e l'eventuale voce Google oltre la soglia gratuita.
+
+## Test
+
+I test automatici (`tests/`, con pytest) coprono stanze, campagne, master, schermo del
+master umano, mappa e rete. Le chiamate a Claude e a Google sono sostituite da versioni
+finte, così i test non costano niente e sono ripetibili. Alcuni test controllano la
+coerenza tra Python e JavaScript, per esempio che ogni ambiente previsto dal server sia
+davvero disegnato nel browser, e che ogni mappa generata permetta di raggiungere i
+nemici.
+
+Un client finto verifica la logica del programma, non che l'API vera accetti la
+richiesta: per questo le chiamate reali si provano anche a mano, e i parametri si
+verificano sulla documentazione aggiornata.
+
+## Costi misurati
+
+Una demo di mezz'ora con il master pieno è costata circa trenta centesimi di dollaro, in
+ventidue chiamate. La maggior parte dei token in ingresso viene letta dalla cache, che
+costa un ventesimo del prezzo normale; il costo principale è il testo scritto dal
+modello, ragionamento compreso. Una serata di due o tre ore si stima tra uno e due
+dollari, e il master economico la riduce a pochi centesimi.
+
+## Struttura del codice
+
+```
+app/
+  main.py          server FastAPI: pagine, API e canale WebSocket
+  stanze.py        stanze, stato di gioco, turni e invio dei messaggi agli schermi
+  master.py        il master Claude: istruzioni, strumenti, ciclo agentico, costi
+  preparazione.py  la storia preparata per il master umano
+  creazione.py     creazione dei personaggi
+  su_misura.py     avventure su misura, importate e campagne già in corso
+  campagne.py      cartelle delle campagne, salvataggi e riassunti
+  mappa.py         generazione delle mappe e movimento sulla griglia
+  dadi.py          tiro dei dadi
+  voce.py          voce Google Text-to-Speech
+  accesso.py       parola d'ordine
+  rete.py          indirizzo del server nella rete di casa, per il QR
+  static/          pagine (home, TV, telefono, master, accesso), stile e script
+esempi/
+  ambientazioni/   il catalogo delle ambientazioni pronte
+  demo/            l'avventura dimostrativa
+tests/             test automatici
+```
