@@ -113,7 +113,7 @@ esempi/
   demo/              l'avventura dimostrativa con cinque personaggi pronti
 campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/
-  studio.md      documento di studio: decisioni, concetti, errori
+  architettura.md  com'e' fatta la Locanda: architettura e scelte principali
 tests/           test automatici
 ```
 
