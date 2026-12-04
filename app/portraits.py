@@ -99,8 +99,6 @@ PRICE_PER_IMAGE = {"gemini-3.1-flash-image": 0.067, "gemini-3.1-flash-lite-image
 MAX_PHOTO_BYTES = 6 * 1024 * 1024
 EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
-# The house style, fixed with Andrea after the first real portrait (Franco,
-# December fourth): a comic postcard with a white border, in a medieval world.
 # How long a description may be: room for a detailed one, without letting
 # anyone send a novel (Google charges for the words too, a tiny amount).
 DESCRIPTION_LIMIT = 2000
@@ -133,7 +131,9 @@ RULES = (
     "edge to edge, and the head and shoulders are centred with a little space above the head. "
     "3. The same comic style as described above, whatever the character or the reference image. "
     "4. Friendly and warm, suitable for a family game night with small children: nothing scary "
-    "or violent. 5. No text, no letters, no signatures, no speech balloons."
+    "or violent. 5. No text, no letters, no signatures, no speech balloons. "
+    "6. Never draw a frame, a border, a panel outline or a card edge, even if an attached "
+    "image has one: the app adds its own frame."
 )
 
 
