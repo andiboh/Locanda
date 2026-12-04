@@ -609,7 +609,12 @@
       document.getElementById("ritratti-avviso").textContent = can
         ? "Google disegna il ritratto per pochi centesimi, e prima di tenerlo lo vedete in grande. Potete anche usare un'immagine vostra. Chi non ha un ritratto riceve un volto disegnato dalla Locanda."
         : "Per farli disegnare a Google serve la chiave GEMINI_API_KEY nel file .env. Intanto potete usare un'immagine vostra, e chi non ha un ritratto riceve un volto disegnato dalla Locanda.";
-      const people = [{ name: "master", label: stato.master_name || "Il master", description: "", isMaster: true },
+      // Pieraldo has two faces: the master during the game, the innkeeper while
+      // he tells the story before the characters (key "master-locandiere").
+      const masterLabel = stato.master_name || "Il master";
+      const people = [{ name: "master", key: "master", label: masterLabel, description: "", isMaster: true },
+        { name: "master-locandiere", key: "master-locandiere", isMaster: true, host: true, description: "",
+          label: stato.master_name ? `${stato.master_name} locandiere` : "Il locandiere" },
         ...Object.values(stato.personaggi).map((p) => ({
           name: p.nome, label: p.nome,
           description: [p.specie, p.classe, p.descrizione].filter(Boolean).join(". "),
@@ -619,7 +624,7 @@
         row.className = "riga-ritratto";
         const label = document.createElement("span");
         label.textContent = person.label;
-        const has = (stato.portraits || {})[person.isMaster ? "master" : Comic.slug(person.name)] !== undefined;
+        const has = (stato.portraits || {})[portraitKey(person)] !== undefined;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "secondario";
@@ -632,9 +637,9 @@
         history.textContent = "Versioni";
         history.addEventListener("click", () => {
           portraitTarget = person;
-          showVersions(person.isMaster ? "master" : Comic.slug(person.name), person.isMaster ? "il master" : person.name, null, true);
+          showVersions(portraitKey(person), whoOf(person), null, true);
         });
-        row.append(Comic.portrait(person.name, person.isMaster), label, button, history);
+        row.append(Comic.portrait(person.name, person.isMaster, Boolean(person.host)), label, button, history);
         return row;
       });
       const other = document.createElement("button");
@@ -644,11 +649,15 @@
       other.addEventListener("click", () => openPortraitForm({ name: "", label: "", description: "" }));
       document.getElementById("ritratti-elenco").replaceChildren(...rows, other);
     }
+    // The file name of a portrait, and how the preview names it.
+    const portraitKey = (person) => person.key || Comic.slug(person.name);
+    const whoOf = (person) => (person.host ? "il locandiere" : person.isMaster ? "il master" : person.name);
+    const isPieraldoKey = (name) => name === "master" || name === "master-locandiere";
     let portraitTarget = null;
     function openPortraitForm(person) {
       portraitTarget = person;
       const nameField = document.getElementById("ritratto-nome");
-      nameField.value = person.isMaster ? (person.label === "Il master" ? "" : person.label) : person.name;
+      nameField.value = person.isMaster ? ((ultimoStato && ultimoStato.master_name) || "") : person.name;
       nameField.readOnly = Boolean(person.name) && !person.isMaster;
       nameField.required = !person.isMaster;
       document.getElementById("ritratto-descrizione").value = person.description;
@@ -698,7 +707,8 @@
         const data = await answer.json();
         if (!answer.ok) throw new Error(data.detail || "Qualcosa non ha funzionato.");
         status.textContent = "";
-        showVersions(data.bozza, body.nome === "master" ? "il master" : body.nome, data.versione, body.modo !== "carica");
+        showVersions(data.bozza, body.nome === "master" ? "il master" : body.nome === "master-locandiere" ? "il locandiere" : body.nome,
+                     data.versione, body.modo !== "carica");
       } catch (error) {
         status.textContent = error.message;
       } finally {
@@ -713,9 +723,9 @@
       const typed = document.getElementById("ritratto-nome").value.trim();
       const isMaster = portraitTarget && portraitTarget.isMaster;
       let description = document.getElementById("ritratto-descrizione").value.trim();
-      // The master's portrait is saved as "master"; the name typed goes in the description.
+      // Pieraldo's portraits are saved as "master" and "master-locandiere"; the name typed goes in the description.
       if (isMaster && typed) description = `${typed}. ${description}`;
-      const body = { nome: isMaster ? "master" : typed, descrizione: description, modo: "genera" };
+      const body = { nome: isMaster ? portraitTarget.key : typed, descrizione: description, modo: "genera" };
       const file = document.getElementById("ritratto-foto").files[0];
       if (file) {
         body.foto = { nome: file.name, tipo: file.type,
@@ -754,9 +764,9 @@
       previewRedo = canRedo;
       // "Il ritratto di Franco", but "del master": Italian joins "di" and "il".
       document.getElementById("anteprima-titolo").textContent =
-        `Il ritratto ${who === "il master" ? "del master" : `di ${who}`}. Vi piace?`;
+        `Il ritratto ${who === "il master" ? "del master" : who === "il locandiere" ? "del locandiere" : `di ${who}`}. Vi piace?`;
       document.getElementById("anteprima-rifai").hidden = !canRedo || !lastRequest || !canGenerate
-        || (lastRequest.nome === "master" ? "master" : Comic.slug(lastRequest.nome)) !== key;
+        || (isPieraldoKey(lastRequest.nome) ? lastRequest.nome : Comic.slug(lastRequest.nome)) !== key;
       const answer = await fetch(`/api/stanze/${codice}/ritratti/bozze/${key}`);
       versionList = answer.ok ? (await answer.json()).versioni : [];
       const strip = document.getElementById("anteprima-versioni");
