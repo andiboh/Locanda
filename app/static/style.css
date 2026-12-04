@@ -777,3 +777,37 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .telefono .galleria .carta em { font-size: 0.75em; font-style: normal; color: var(--accento); }
 .carta.occupata { opacity: 0.55; }
 .ascolta-storia { text-align: center; }
+
+/* Teams ---------------------------------------------------------------------- */
+.modo-gioco { margin-bottom: 0.4em; }
+.numero-giocatori.tanti { flex-wrap: wrap; max-width: 24em; margin-left: auto; margin-right: auto; gap: 0.35em; }
+.numero-giocatori.tanti button { width: 2.2em; height: 2.2em; font-size: 0.8em; }
+.squadre-tv { display: flex; flex-wrap: wrap; gap: 0.5em; justify-content: center; font-size: 0.7em; margin: 0.4em 0; }
+.squadra-tv {
+  display: grid; gap: 0.15em; min-width: 9em; max-width: 14em; padding: 0.4em 0.7em; text-align: left;
+  background: var(--pannello); border: 2px solid var(--colore-squadra, var(--bordo)); border-radius: var(--raggio);
+  border-left-width: 0.5em;
+}
+.squadra-tv strong { color: var(--colore-squadra); filter: brightness(1.3); }
+.squadra-tv .posti, .squadra-tv .capogruppo { font-size: 0.85em; opacity: 0.85; }
+.squadra-tv .membri { font-size: 0.85em; }
+.squadra-tv.pronta { box-shadow: 0 0 0 2px var(--colore-squadra); }
+.squadra-tv.pronta .capogruppo { color: var(--accento); opacity: 1; }
+
+/* The team phone */
+.scelta-squadra button.squadra { border-left: 0.6em solid var(--colore-squadra); }
+.testata-squadra { border-left: 0.6em solid var(--colore-squadra, var(--accento)); padding-left: 0.6em; }
+.testata-squadra h1 { margin: 0; }
+.elenco-membri { display: grid; gap: 0.5em; }
+.membro { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6em; align-items: center; }
+.membro .ritratto { width: 3em; height: 3em; }
+.membro span { display: grid; }
+.membro small { opacity: 0.8; }
+.chi-scrive { display: flex; gap: 0.4em; overflow-x: auto; padding-bottom: 0.2em; }
+.chi-scrive button { display: grid; justify-items: center; gap: 0.2em; padding: 0.35em 0.5em; font-size: 0.8em; min-width: 4.5em; }
+.chi-scrive button .ritratto { width: 2.4em; height: 2.4em; border-width: 2px; }
+.chi-scrive button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
+.chi-scrive button small { font-size: 0.75em; }
+.crea label.piccolo-check { display: flex; gap: 0.6em; align-items: center; }
+.piccolo-check input { width: 1.4em; height: 1.4em; flex: none; }
+.conto-alla-rovescia { color: var(--accento); font-weight: bold; }

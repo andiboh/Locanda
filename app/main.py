@@ -41,6 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, campagne, creazione, dadi, mappa, portraits, preparazione, prologue, rete, su_misura, voce
+from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -497,11 +498,15 @@ def leggi_stanza(codice: str, richiesta: Request):
         # and whether another phone is already using it.
         "personaggi": {
             chiave: {"nome": p["nome"], "descrizione": p["descrizione"], "frase": p.get("frase", ""),
-                     "occupato": chiave in stanza.telefoni.values()}
+                     "occupato": (chiave in stanza.telefoni.values()
+                                  or squadre.team_of(stanza.teams, chiave) is not None)}
             for chiave, p in stanza.personaggi.items()
         },
         "portraits": portraits.versions(stanza.campagna),
         "story_phase": stanza.story_phase(),
+        # Playing in teams: the phone first chooses its team.
+        "play_mode": stanza.play_mode,
+        "teams": stanza.teams,
         "master": stanza.master,
         "master_attivo": master_di(stanza) is not None,
         "master_disponibile": master is not None,
@@ -704,10 +709,22 @@ async def prepara_storia(codice: str, m: str | None = None):
 # Tempo reale ---------------------------------------------------------------
 
 @app.websocket("/ws/{codice}")
-async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = None, m: str | None = None):
+async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = None, m: str | None = None,
+                        squadra: str | None = None, spettatore: str | None = None):
+    """The live channel of a room. Who connects decides what it may do:
+
+    - personaggio=KEY: the phone of one player;
+    - squadra=ID: the phone of a team, which speaks for all its members;
+    - m=KEY: the screen of the human master;
+    - spettatore=1: a phone still choosing (the gallery): it only listens;
+    - nothing: the TV.
+    """
     stanza = locanda.trova(codice)
     if stanza is None:
         await ws.close(code=4404)
+        return
+    if squadra is not None and squadre.find(stanza.teams, squadra) is None:
+        await ws.close(code=4400)
         return
     # Lo schermo del master si collega con la sua chiave; una chiave sbagliata non entra.
     if m is not None and not chiave_master_giusta(stanza, m):
@@ -722,13 +739,16 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         return
 
     await ws.accept()
+    is_tv = personaggio is None and m is None and squadra is None and spettatore is None
     if personaggio is not None:
         stanza.telefoni[ws] = personaggio
-    elif m is None:
+    elif squadra is not None:
+        stanza.team_phones[ws] = squadra
+    elif is_tv:
         stanza.tv_screens.add(ws)  # the TV reads aloud: the dice wait for it
     stanza.connessioni.add(ws)
     await ws.send_json({"tipo": "stato", "stato": stanza.stato()})
-    if personaggio is None and m is None:
+    if is_tv:
         # The TV is here: if the story to tell before the characters is
         # missing, the master writes it now, while people settle down.
         avvia_in_sottofondo(write_prologue(stanza))
@@ -738,15 +758,18 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
             messaggio = await ws.receive_json()
             if m is not None:
                 await messaggio_dal_master(stanza, ws, messaggio)
-            elif personaggio is None:
-                await messaggio_dalla_tv(stanza, messaggio)
-            else:
+            elif squadra is not None:
+                await message_from_team(stanza, ws, squadra, messaggio)
+            elif personaggio is not None:
                 await messaggio_dal_telefono(stanza, personaggio, messaggio)
+            elif is_tv:
+                await messaggio_dalla_tv(stanza, messaggio)
     except WebSocketDisconnect:
         pass
     finally:
         stanza.connessioni.discard(ws)
         stanza.telefoni.pop(ws, None)
+        stanza.team_phones.pop(ws, None)
         stanza.tv_screens.discard(ws)
         if not stanza.tv_screens:
             # No TV left to read aloud: nobody waits for the voice anymore.
@@ -785,6 +808,29 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "scegli_dadi" and messaggio.get("dadi") in DADI:
         stanza.dadi = messaggio["dadi"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "modo_gioco" and not stanza.iniziata and messaggio.get("modo") in ("single", "teams"):
+        # A phone each, or teams: chosen on the TV before starting.
+        stanza.play_mode = messaggio["modo"]
+        stanza.people, stanza.teams = None, []
+        stanza.partecipanti, stanza.giocatori_attesi = [], None
+        if stanza.play_mode == "teams" and not stanza.answer_seconds:
+            stanza.answer_seconds = squadre.DEFAULT_ANSWER_SECONDS
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "persone" and not stanza.iniziata and stanza.play_mode == "teams":
+        # How many people: the program makes the teams.
+        numero = messaggio.get("numero")
+        if isinstance(numero, int) and squadre.MIN_PEOPLE <= numero <= squadre.MAX_PEOPLE:
+            stanza.people = numero
+            stanza.teams = squadre.make(numero, stanza.teams)
+            members = {k for t in stanza.teams for k in t["membri"]}
+            stanza.partecipanti = [k for k in stanza.partecipanti if k in members]
+            stanza.salva()
+            await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "tempo_risposta" and messaggio.get("secondi") in squadre.ANSWER_TIMES:
+        stanza.answer_seconds = messaggio["secondi"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "giocatori" and not stanza.iniziata:
@@ -856,6 +902,15 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
         if personaggio not in stanza.attesi or personaggio in stanza.hanno_scritto:
             return
         stanza.hanno_scritto.append(personaggio)
+    await record_action(stanza, voce)
+
+
+async def record_action(stanza: Stanza, voce: dict) -> None:
+    """An action (or a free roll) reaches the TV and the master's notes.
+
+    Whoever writes has already been checked: it was their turn, and their
+    answer is now in hanno_scritto.
+    """
     stanza.annota(voce)
     await stanza.trasmetti({"tipo": "voce", "voce": voce})
     stanza.novita.append(descrivi(voce))
@@ -867,8 +922,109 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
         if everyone and stanza.attesi and len(stanza.hanno_scritto) < len(stanza.attesi):
             await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
             return
-        stanza.attesi, stanza.hanno_scritto, stanza.turn_mode = [], [], "all"
+        stanza.new_turn()
         avvia_in_sottofondo(turno_master(stanza))
+
+
+# The team phone ------------------------------------------------------------
+
+async def message_from_team(stanza: Stanza, ws: WebSocket, team_id: str, messaggio: dict) -> None:
+    """The phone of a team: it adds the members, then speaks for all of them.
+
+    "chi" in the message says which member is speaking or moving: the phone
+    shows one member at a time and passes from one to the other.
+    """
+    team = squadre.find(stanza.teams, team_id)
+    if team is None:
+        return
+    tipo = messaggio.get("tipo")
+    if tipo == "aggiungi_membro" and not stanza.iniziata:
+        key = messaggio.get("personaggio")
+        if key not in stanza.personaggi:
+            return
+        try:
+            squadre.add_member(stanza.teams, team, key)
+        except ValueError as error:
+            await ws.send_json({"tipo": "errore", "testo": str(error)})
+            return
+        p = stanza.personaggi[key]
+        p["giocatore"] = str(messaggio.get("giocatore") or "").strip()[:40]
+        p["piccolo"] = bool(messaggio.get("piccolo"))
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        return
+    if tipo == "togli_membro" and not stanza.iniziata:
+        key = messaggio.get("personaggio")
+        squadre.remove_member(team, key)
+        if key in stanza.partecipanti:
+            stanza.partecipanti.remove(key)
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        return
+    if tipo == "squadra_pronta":
+        await team_ready(stanza, team)
+        return
+    if not team["membri"]:
+        return
+    chi = messaggio.get("chi")
+    if chi not in team["membri"]:
+        chi = team["capogruppo"] or team["membri"][0]
+    if tipo == "dado":
+        # The roll the master asked of any member of this team.
+        tiro = stanza.tiro_atteso
+        if tiro and tiro["personaggio"] in team["membri"]:
+            await messaggio_dal_telefono(stanza, tiro["personaggio"], messaggio)
+        elif master_di(stanza) is None:
+            await messaggio_dal_telefono(stanza, chi, messaggio)  # free dice with the human master
+        return
+    if tipo == "muovi":
+        await messaggio_dal_telefono(stanza, chi, messaggio)
+        return
+    if tipo != "azione":
+        return
+    found = team_turn(stanza, team, chi)
+    if found is None:
+        return  # the master is waiting for someone else
+    turn_key, speaker = found
+    voce = crea_voce(stanza.personaggi[speaker]["nome"], messaggio)
+    if voce is None:
+        return
+    voce["squadra"] = team["nome"]
+    if stanza.attesi:
+        stanza.hanno_scritto.append(turn_key)
+    await record_action(stanza, voce)
+
+
+def team_turn(stanza: Stanza, team: dict, chi: str) -> tuple[str, str] | None:
+    """Whether this team may write now, as what, and who is speaking.
+
+    The master may be waiting for the whole team ("squadra:rossa": the member
+    shown on the phone speaks, usually the captain) or for one member by name
+    (that member speaks, whoever is shown). None: it is someone else's turn.
+    """
+    team_key = squadre.actor(team)
+    if not stanza.attesi:
+        return team_key, chi
+    waiting = [k for k in stanza.attesi if k not in stanza.hanno_scritto]
+    if team_key in waiting:
+        return team_key, chi
+    if chi in waiting:
+        return chi, chi
+    member = next((k for k in team["membri"] if k in waiting), None)
+    return (member, member) if member else None
+
+
+async def team_ready(stanza: Stanza, team: dict) -> None:
+    """The team has added everybody: the master draws the captain, and they sit down."""
+    if team["pronta"] or not team["membri"]:
+        return
+    squadre.draw_captain(team)
+    for key in team["membri"]:
+        if stanza.siede(key) and stanza.iniziata:
+            stanza.novita.append(f"{stanza.personaggi[key]['nome']} si unisce al tavolo.")
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    await forse_si_comincia(stanza)
 
 
 # Lo schermo del master umano ----------------------------------------------
@@ -946,6 +1102,11 @@ async def giocatore_pronto(stanza: Stanza, personaggio: str) -> None:
 
 
 async def forse_si_comincia(stanza: Stanza) -> None:
+    if stanza.play_mode == "teams":
+        # In teams: when every team has added its people and said it is ready.
+        if not stanza.iniziata and stanza.teams and all(t["pronta"] for t in stanza.teams):
+            await avvia_sessione(stanza)
+        return
     attesi = stanza.giocatori_attesi
     if not stanza.iniziata and attesi and len(stanza.partecipanti) >= attesi:
         await avvia_sessione(stanza)
@@ -953,6 +1114,15 @@ async def forse_si_comincia(stanza: Stanza) -> None:
 
 async def avvia_sessione(stanza: Stanza) -> None:
     """Tutti pronti: si comincia. Il master apre la storia senza aspettare azioni."""
+    if stanza.play_mode == "teams":
+        # "Iniziate senza aspettare": the teams with people but not ready yet get
+        # their captain now; the empty ones are left out of the game.
+        for team in squadre.playing(stanza.teams):
+            if not team["pronta"]:
+                squadre.draw_captain(team)
+            for key in team["membri"]:
+                stanza.siede(key)
+        stanza.teams = squadre.playing(stanza.teams)
     stanza.iniziata = True
     claude = master_di(stanza) is not None
     if claude:
@@ -1005,6 +1175,8 @@ def descrivi(voce: dict) -> str:
     if voce["tipo"] == "dado":
         r = voce["risultato"]
         return f"{voce['autore']} ha tirato un d{r['facce']} dal telefono: {r['totale']}."
+    if voce.get("squadra"):
+        return f"{voce['squadra']}, parla {voce['autore']}: {voce['testo']}"
     return f"{voce['autore']}: {voce['testo']}"
 
 
@@ -1033,11 +1205,12 @@ async def turno_master(stanza: Stanza) -> None:
             testo = await master_di(stanza).turno(stanza, novita, stanza.trasmetti)
             # L'ultima riga "Tocca a: ..." dice di chi e' il turno, e non si legge.
             al_tavolo = {stanza.personaggi[k]["nome"]: k for k in stanza.chi_al_tavolo()}
-            testo, stanza.attesi, stanza.turn_mode = separa_turno(testo or "", al_tavolo)
-            stanza.hanno_scritto = []
+            team_names = squadre.names(stanza.teams) if stanza.play_mode == "teams" else None
+            testo, attesi, mode = separa_turno(testo or "", al_tavolo, team_names)
+            stanza.new_turn(attesi, mode)
             if stanza.fine_in_arrivo and stanza.campagna == campagne.ID_DEMO:
                 # The demo is over: nobody has to write anything anymore.
-                stanza.attesi, stanza.turn_mode = [], "all"
+                stanza.new_turn()
             voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
         except TiroAnnullato:
             # La sessione si sta chiudendo mentre il master aspettava un dado.
@@ -1075,6 +1248,38 @@ async def turno_master(stanza: Stanza) -> None:
             await stanza.trasmetti({"tipo": "voce", "voce": capitolo})
         # Lo stato dice anche a chi tocca adesso: telefoni e TV si aggiornano.
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        if stanza.attesi and stanza.answer_seconds:
+            # The safety net: if nobody answers in time, the master goes on.
+            avvia_in_sottofondo(turn_timer(stanza, stanza.turn_serial))
+
+
+async def turn_timer(stanza: Stanza, serial: int) -> None:
+    """Waits for the answers, but not forever.
+
+    The clock starts when the TV has finished reading the master's text: the
+    time is for answering, not for listening. If in the meantime a new turn
+    has started (everybody answered), turn_serial has changed and we stop.
+    """
+    await stanza.wait_reading()
+    if stanza.turn_serial != serial or not stanza.attesi:
+        return
+    loop = asyncio.get_running_loop()
+    stanza.deadline = loop.time() + stanza.answer_seconds
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    await asyncio.sleep(stanza.answer_seconds)
+    if stanza.turn_serial != serial or not stanza.iniziata:
+        return
+    missing = [stanza.in_words(k) for k in stanza.attesi if k not in stanza.hanno_scritto]
+    if not missing:
+        return
+    stanza.novita.append(f"[Tempo scaduto] Non hanno risposto in tempo: {', '.join(missing)}. "
+                         "Decidi tu qualcosa di prudente per loro, oppure vai avanti.")
+    voce = {"tipo": "sistema", "autore": "Locanda", "testo": f"Tempo scaduto: il master va avanti senza {', '.join(missing)}."}
+    stanza.annota(voce)
+    await stanza.trasmetti({"tipo": "voce", "voce": voce})
+    stanza.new_turn()
+    stanza.salva()
+    avvia_in_sottofondo(turno_master(stanza))
 
 
 async def chiudi_sessione(stanza: Stanza) -> None:
@@ -1119,7 +1324,10 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
-        stanza.attesi, stanza.hanno_scritto, stanza.turn_mode = [], [], "all"
+        stanza.new_turn()
+        # The teams stay the same, but they say again they are ready and get a new captain.
+        for team in stanza.teams:
+            team["pronta"], team["capogruppo"] = False, None
         # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
         stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, None
         if testo:

@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, mappa as mappe, portraits, prologue, voce as voce_google
+from app import campagne, dadi, mappa as mappe, portraits, prologue, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -165,6 +165,21 @@ class Stanza:
     turn_mode: str = "all"
     # The TV screens connected now (not phones, not the human master's screen).
     tv_screens: set = field(default_factory=set)
+    # Playing in teams (see app/teams.py): "single" (a phone each, up to five)
+    # or "teams" (up to twenty people, one phone per team). people: how many
+    # are playing, said on the TV; teams: who is in which team.
+    play_mode: str = "single"
+    people: int | None = None
+    teams: list = field(default_factory=list)
+    # Which team every team phone belongs to (not saved, like telefoni).
+    team_phones: dict = field(default_factory=dict)
+    # How long the master waits for an answer or a roll before going on, in
+    # seconds (0: forever). deadline: when the current wait ends, on the event
+    # loop clock; turn_serial grows at every new turn, so an old timer knows
+    # it is too late. Not saved.
+    answer_seconds: int = 0
+    deadline: float | None = None
+    turn_serial: int = 0
     # The master text the TV is reading aloud: its number, an event set when
     # the reading is over, and the moment we stop waiting anyway. Not saved.
     reading_id: int = 0
@@ -209,6 +224,10 @@ class Stanza:
             prologue_told=s.get("prologue_told", False),
             avventure=s.get("avventure", []),
             nemici=s.get("nemici", []),
+            play_mode=s.get("play_mode", "single"),
+            people=s.get("people"),
+            teams=s.get("teams", []),
+            answer_seconds=s.get("answer_seconds", 0),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
@@ -227,7 +246,8 @@ class Stanza:
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
-                      "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi"):
+                      "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
+                      "play_mode", "people", "teams", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -350,6 +370,10 @@ class Stanza:
             "prologue_told": self.prologue_told,
             "avventure": self.avventure,
             "nemici": self.nemici,
+            "play_mode": self.play_mode,
+            "people": self.people,
+            "teams": self.teams,
+            "answer_seconds": self.answer_seconds,
             "mappa": self.mappa,
             "mappe_proprie": self.mappe_proprie,
             "prossima_mappa": self.prossima_mappa,
@@ -387,6 +411,12 @@ class Stanza:
             "attesi": self.attesi,
             "hanno_scritto": self.hanno_scritto,
             "turn_mode": self.turn_mode,
+            "play_mode": self.play_mode,
+            "people": self.people,
+            "teams": self.teams,
+            "answer_seconds": self.answer_seconds,
+            # Seconds left to answer or roll, or None: the screens count down by themselves.
+            "countdown": self.countdown(),
             "tema": self.tema,
             "temi": TEMI,
             "voce": self.voce,
@@ -396,6 +426,21 @@ class Stanza:
             "portraits": portraits.versions(self.campagna),
             "portraits_can_generate": portraits.api_key() is not None,
         }
+
+    def countdown(self) -> int | None:
+        if self.deadline is None:
+            return None
+        return max(0, round(self.deadline - asyncio.get_running_loop().time()))
+
+    def new_turn(self, attesi: list | None = None, mode: str = "all") -> None:
+        """Whose turn it is now. Every new turn makes the old timers useless."""
+        self.attesi, self.hanno_scritto, self.turn_mode = list(attesi or []), [], mode
+        self.deadline = None
+        self.turn_serial += 1
+
+    def in_words(self, key: str) -> str:
+        """Who the master is waiting for, in words: a character or a team."""
+        return squadre.who(self.teams, self.personaggi, key)
 
     def story_phase(self) -> bool:
         """True while the TV tells the story and the characters must wait."""

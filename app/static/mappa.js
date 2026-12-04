@@ -79,12 +79,14 @@ const Mappa = (() => {
 
   // Crea una mappa in un contenitore. opzioni:
   //   mia: la pedina di questo telefono ("pg:franco"), l'unica che si puo' toccare;
+  //        on a team phone, a function that says which pawns belong to the team;
   //   master: true se si puo' muovere qualsiasi pedina dovunque;
   //   nomi: true per scrivere i nomi sotto le pedine (sulla TV);
   //   sposta(chi, x, y): chiamata quando si sceglie dove andare;
   //   legenda: un elemento dove scrivere movimento e gittate.
   function crea(contenitore, opzioni = {}) {
     let vista = null, stato = null, scelta = null;
+    const isMine = (chi) => (typeof opzioni.mia === "function" ? opzioni.mia(chi) : chi === opzioni.mia);
 
     function nomeDi(chi) {
       const [tipo, id] = chi.split(/:(.*)/);
@@ -125,7 +127,9 @@ const Mappa = (() => {
           }
         }
       } else if (opzioni.legenda) {
-        opzioni.legenda.textContent = opzioni.mia ? "Tocca la tua pedina per vedere dove puoi andare." : "";
+        opzioni.legenda.textContent = !opzioni.mia ? ""
+          : typeof opzioni.mia === "function" ? "Tocca una pedina della squadra per vedere dove può andare."
+            : "Tocca la tua pedina per vedere dove puoi andare.";
       }
 
       let s = `<svg viewBox="0 0 ${largo * LATO} ${alto * LATO}" class="svg-mappa" role="img" aria-label="Mappa del combattimento">`;
@@ -163,7 +167,7 @@ const Mappa = (() => {
         const cx = p.x * LATO + 5, cy = p.y * LATO + 5;
         const classi = ["pedina", chi.startsWith("pg:") ? "pg" : "nemico"];
         if (sconfitti.has(chi)) classi.push("sconfitto");
-        if (chi === opzioni.mia) classi.push("mia");
+        if (isMine(chi)) classi.push("mia");
         if (chi === scelta) classi.push("scelta");
         if (bersagli.has(chi)) classi.push("a-tiro");
         const nome = nomeDi(chi);
@@ -185,7 +189,7 @@ const Mappa = (() => {
       const pedina = e.target.closest(".pedina");
       if (pedina) {
         const chi = pedina.dataset.chi;
-        if (opzioni.master || chi === opzioni.mia) {
+        if (opzioni.master || isMine(chi)) {
           scelta = scelta === chi ? null : chi;
           disegna();
           return;

@@ -16,13 +16,15 @@ Senza chiave API il master resta spento e la Locanda funziona come prima:
 le azioni compaiono sulla TV, ma nessuno risponde.
 """
 
+import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, creazione, dadi, mappa as mappe, prologue
+from app import campagne, creazione, dadi, mappa as mappe, prologue, teams as squadre
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -186,6 +188,14 @@ def sistema(stanza: Stanza) -> str:
     testo += f"\n\n# Schede dei personaggi\n\n{schede}"
     fine = FINE_DEMO if stanza.campagna == campagne.ID_DEMO else FINE_CAPITOLO
     testo += f"\n\n# Quando un'avventura finisce\n\n{fine}"
+    # Teams and small children: fixed once the game starts, so the cache still works.
+    if stanza.play_mode == "teams":
+        in_teams = squadre.for_master(stanza.teams, stanza.personaggi)
+        if in_teams:
+            testo += f"\n\n# Si gioca a squadre\n\n{in_teams}"
+    small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
+    if small:
+        testo += f"\n\n# Bambini al tavolo\n\n{small}"
     return testo
 
 
@@ -252,6 +262,10 @@ def scheda_testo(p: dict) -> str:
 def apertura(stanza: Stanza) -> str:
     """Il primo messaggio della sessione, quando tutti hanno premuto Inizia."""
     nomi = ", ".join(stanza.personaggi[k]["nome"] for k in stanza.partecipanti) or "nessuno"
+    if stanza.play_mode == "teams" and squadre.playing(stanza.teams):
+        # In teams: who is in which team, so the opening can present them team by team.
+        nomi = "; ".join(f"{t['nome']}, con " + ", ".join(stanza.personaggi[k]["nome"] for k in t["membri"])
+                         for t in squadre.playing(stanza.teams))
     if stanza.sessione == 1:
         testo = (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
                  "personaggio e apri la prima scena.")
@@ -450,6 +464,26 @@ def strumenti(stanza: Stanza) -> list[dict]:
 Notifica = Callable[[dict], Awaitable[None]]
 
 
+async def roll_or_time_out(stanza: Stanza, attesa, seconds: int, notifica: "Notifica") -> dict:
+    """Waits for the player's roll, but not forever: the safety net.
+
+    At a big table someone always looks away. When the time is up the Locanda
+    rolls for them, as the TV button "Tira al suo posto" would do, and the
+    story goes on. asyncio.shield keeps the promise alive when wait_for gives
+    up on it: we still need its result after rolling.
+    """
+    try:
+        return await asyncio.wait_for(asyncio.shield(attesa), seconds)
+    except asyncio.TimeoutError:
+        stanza.deadline = None
+        voce = stanza.chiudi_tiro(tutti=True)
+        if voce is not None:
+            voce["automatico"] = True
+            await notifica({"tipo": "voce", "voce": voce})
+            await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return await attesa
+
+
 async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Notifica) -> str:
     """Esegue lo strumento chiesto da Claude e restituisce il risultato come testo."""
     if nome == "chiedi_tiro":
@@ -461,9 +495,18 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         }
         dadi.tira(richiesta["facce"], numero=richiesta["numero"])  # controlla subito che il tiro sia valido
         attesa = stanza.apri_tiro(richiesta)
+        seconds = stanza.answer_seconds
+        if seconds:
+            stanza.deadline = asyncio.get_running_loop().time() + seconds
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         # Qui il turno si ferma finche' il giocatore non tira dal telefono.
-        risultato = await attesa
+        try:
+            if seconds:
+                risultato = await roll_or_time_out(stanza, attesa, seconds, notifica)
+            else:
+                risultato = await attesa
+        finally:
+            stanza.deadline = None
         esito = {"totale": risultato["totale"], "dadi": risultato["tiri"]}
         if richiesta["cd"]:
             esito["riuscito"] = risultato["totale"] >= richiesta["cd"]
@@ -760,7 +803,7 @@ class Master:
 DICE_TOOLS = {"chiedi_tiro", "tira_dado"}
 
 # Words in the "Tocca a" line that mean "the first answer is enough".
-FIRST_ANSWER_WORDS = ("chiunque", "il primo", "la prima", "uno di voi", "uno solo")
+FIRST_ANSWER_WORDS = ("chiunque", "il primo", "la prima", "uno di voi", "uno solo", "una sola")
 
 
 def join_text(first: str, second: str) -> str:
@@ -773,12 +816,18 @@ def join_text(first: str, second: str) -> str:
     return f"{first} {second}"
 
 
-def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str], str]:
+def separa_turno(testo: str, nomi: dict[str, str],
+                 teams: dict[str, str] | None = None) -> tuple[str, list[str], str]:
     """Toglie dal racconto l'ultima riga "Tocca a: ..." e dice a chi tocca.
 
     nomi va dal nome del personaggio alla sua chiave. Restituisce il racconto
     pulito, le chiavi dei personaggi attesi (vuoto: chiunque puo' scrivere) e
     il modo di aspettarli: "all" (ognuno deve scrivere) o "first" (basta il primo).
+
+    teams, when playing in teams, goes from the team name ("Squadra Rossa") to
+    its key ("squadra:rossa"). A team is named by its full name or by its
+    colour alone; "tutti" and "tutte" then mean all the teams, not every
+    single character.
     """
     righe = testo.rstrip().split("\n")
     ultima = righe[-1].strip().strip("*_ ") if righe else ""
@@ -787,9 +836,15 @@ def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str], str]
     pulito = "\n".join(righe[:-1]).rstrip()
     chi = ultima.split(":", 1)[-1].lower()
     mode = "first" if any(word in chi for word in FIRST_ANSWER_WORDS) else "all"
-    attesi = [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
-    if "tutti" in chi or (mode == "first" and not attesi):
-        attesi = list(nomi.values())
+    attesi = []
+    for nome, k in (teams or {}).items():
+        colour = nome.lower().split()[-1]
+        if re.search(rf"\b{re.escape(colour)}\b", chi):
+            attesi.append(k)
+    attesi += [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
+    everyone = list(teams.values()) if teams else list(nomi.values())
+    if "tutti" in chi or "tutte" in chi or (mode == "first" and not attesi):
+        attesi = everyone
     if len(attesi) < 2:
         mode = "all"  # with one player the two modes are the same thing
     return pulito, attesi, mode

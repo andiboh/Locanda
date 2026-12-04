@@ -26,8 +26,11 @@
     <section id="attesa" class="attesa">
       <div class="attesa-colonna">
         <p class="titolo-attesa">Benvenuti alla Locanda dei Viandanti.</p>
-        <p>In quanti giocate stasera?</p>
+        <!-- A phone each (up to five), or teams (up to twenty people, one phone per team) -->
+        <div id="modo-gioco" class="master-tv modo-gioco"></div>
+        <p id="domanda-numero">In quanti giocate stasera?</p>
         <div id="numero-giocatori" class="numero-giocatori"></div>
+        <div id="squadre-tv" class="squadre-tv" hidden></div>
         <p id="pronti" class="tenue"></p>
         <!-- Le impostazioni sono gia' state scelte creando la partita: qui si
              vedono in una riga, e si cambiano solo aprendo il pannello. -->
@@ -42,6 +45,7 @@
           <div id="difficolta-tv" class="master-tv"></div>
           <div id="voce-tv" class="master-tv"></div>
           <div id="dadi-tv" class="master-tv"></div>
+          <div id="tempo-tv" class="master-tv"></div>
           <!-- Comic portraits: made once with Google, saved in the campaign -->
           <details id="ritratti-tv" class="ritratti-tv">
             <summary>Ritratti a fumetto</summary>
@@ -65,7 +69,7 @@
       </div>
       <div class="attesa-colonna">
         <img class="qr qr-grande" alt="Codice QR per entrare dal telefono" hidden>
-        <p class="tenue">Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.</p>
+        <p id="come-entrare" class="tenue">Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.</p>
         <p class="tenue piccolo">Oppure aprite <strong id="indirizzo"></strong> e scrivete il codice della stanza.</p>
         <!-- Con il master umano: il suo codice, che apre lo schermo con la storia -->
         <div id="blocco-qr-master" class="blocco-qr-master" hidden>
@@ -187,6 +191,7 @@
       if (voce.tipo === "dado" && voce.cd) {
         p.textContent += voce.risultato.totale >= voce.cd ? " Riuscito!" : " Non basta.";
       }
+      if (voce.tipo === "azione" && voce.squadra) p.dataset.squadra = voce.squadra;
       diario.append(p);
       // Sulla TV teniamo solo le ultime voci, grandi e leggibili.
       while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
@@ -266,34 +271,80 @@
     }
 
     // A chi tocca: "Franco, Luna: scrivete le vostre azioni", e quanti hanno scritto.
-    const IN_PAROLE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei"];
+    const IN_PAROLE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci",
+      "undici", "dodici", "tredici", "quattordici", "quindici", "sedici", "diciassette", "diciotto", "diciannove", "venti"];
     function mostraTurno(stato) {
       const attesi = stato.attesi || [], scritto = (stato.hanno_scritto || []).length;
-      const nomi = attesi.map((k) => stato.personaggi[k]?.nome || k).join(", ");
+      const nomi = attesi.map((k) => whoIs(stato, k)).join(", ");
       const riga = document.getElementById("turno");
       riga.hidden = attesi.length === 0 || stato.master_al_lavoro || stato.conclusa;
       if (attesi.length > 1 && stato.turn_mode === "first") {
         riga.textContent = `${nomi}: basta che risponda uno di voi.`;
+      } else if (attesi.length === 1 && attesi[0].startsWith("squadra:")) {
+        riga.textContent = `Tocca alla ${nomi}: scrive il capogruppo.`;
       } else {
         riga.textContent = attesi.length > 1
           ? `${nomi}: scrivete le vostre azioni. Hanno scritto ${IN_PAROLE[scritto] || scritto} su ${IN_PAROLE[attesi.length] || attesi.length}.`
           : `Tocca a ${nomi}: scrivi la tua azione.`;
       }
+      countdownEnd = stato.countdown === null || stato.countdown === undefined ? null : Date.now() + stato.countdown * 1000;
+      const tempo = document.createElement("span");
+      tempo.dataset.countdown = "";
+      tempo.textContent = countdownEnd ? ` Ancora ${secondsLeft()} secondi.` : "";
+      riga.append(tempo);
+    }
+    // "squadra:rossa" becomes "Squadra Rossa"; a character key becomes its name.
+    function whoIs(stato, key) {
+      if (key.startsWith("squadra:")) {
+        const team = (stato.teams || []).find((t) => `squadra:${t.id}` === key);
+        return team ? team.nome : key;
+      }
+      return stato.personaggi[key]?.nome || key;
     }
 
     // Prima di cominciare: i pulsanti da uno a cinque e chi ha gia' premuto Inizia.
+    // In teams: from three to twenty people, and the teams the program makes.
     function disegnaAttesa(stato) {
-      // Fino a cinque giocatori: chi non ha un personaggio lo crea dal telefono.
-      const quanti = 5;
-      const pulsanti = document.getElementById("numero-giocatori");
-      pulsanti.replaceChildren(...Array.from({ length: quanti }, (_, i) => {
+      const teamsMode = stato.play_mode === "teams";
+      const modi = [["single", "Ognuno col suo telefono"], ["teams", "A squadre, fino a venti"]];
+      const etichetta = document.createElement("span");
+      etichetta.textContent = "Si gioca:";
+      document.getElementById("modo-gioco").replaceChildren(etichetta, ...modi.map(([chiave, nome]) => {
         const b = document.createElement("button");
         b.className = "secondario";
-        b.textContent = i + 1;
-        b.setAttribute("aria-pressed", stato.giocatori_attesi === i + 1);
-        b.addEventListener("click", () => canale.invia({ tipo: "giocatori", numero: i + 1 }));
+        b.textContent = nome;
+        b.setAttribute("aria-pressed", stato.play_mode === chiave);
+        b.addEventListener("click", () => canale.invia({ tipo: "modo_gioco", modo: chiave }));
         return b;
       }));
+      document.getElementById("domanda-numero").textContent = teamsMode
+        ? "Quante persone giocano?" : "In quanti giocate stasera?";
+      document.getElementById("come-entrare").textContent = teamsMode
+        ? "Un telefono per squadra: inquadrate il codice, scegliete la squadra e aggiungete ognuno il suo personaggio."
+        : "Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.";
+      // Fino a cinque giocatori: chi non ha un personaggio lo crea dal telefono.
+      const [primo, ultimo] = teamsMode ? [3, 20] : [1, 5];
+      const pulsanti = document.getElementById("numero-giocatori");
+      pulsanti.classList.toggle("tanti", teamsMode);
+      pulsanti.replaceChildren(...Array.from({ length: ultimo - primo + 1 }, (_, i) => {
+        const numero = primo + i;
+        const b = document.createElement("button");
+        b.className = "secondario";
+        b.textContent = numero;
+        b.setAttribute("aria-pressed", (teamsMode ? stato.people : stato.giocatori_attesi) === numero);
+        b.addEventListener("click", () => canale.invia(teamsMode
+          ? { tipo: "persone", numero } : { tipo: "giocatori", numero }));
+        return b;
+      }));
+      drawTeams(stato);
+      if (teamsMode) {
+        const pronte = stato.teams.filter((t) => t.pronta).length;
+        document.getElementById("pronti").textContent = stato.teams.length
+          ? `Squadre pronte: ${IN_PAROLE[pronte] || pronte} su ${IN_PAROLE[stato.teams.length] || stato.teams.length}.`
+          : "Scegliete quante persone giocano: il master forma le squadre, al massimo quattro persone ciascuna.";
+        document.getElementById("inizia-ora").hidden = !stato.teams.some((t) => t.membri.length);
+        return;
+      }
       const nomi = stato.al_tavolo.map((k) => stato.personaggi[k].nome);
       const attesi = stato.giocatori_attesi;
       let testo = nomi.length ? `Pronti: ${nomi.join(", ")}` : "Nessuno ancora pronto.";
@@ -301,6 +352,65 @@
       document.getElementById("pronti").textContent = testo;
       document.getElementById("inizia-ora").hidden = nomi.length === 0;
     }
+    // The teams on the TV: colour, name, seats, who has joined, the captain.
+    function drawTeams(stato) {
+      const box = document.getElementById("squadre-tv");
+      box.hidden = stato.play_mode !== "teams" || !stato.teams.length;
+      box.replaceChildren(...stato.teams.map((t) => {
+        const card = document.createElement("div");
+        card.className = "squadra-tv" + (t.pronta ? " pronta" : "");
+        card.style.setProperty("--colore-squadra", t.colore);
+        const title = document.createElement("strong");
+        title.textContent = t.nome;
+        const seats = document.createElement("span");
+        seats.className = "posti";
+        const n = t.membri.length;
+        seats.textContent = `${IN_PAROLE[n] || n} su ${IN_PAROLE[t.posti] || t.posti}`;
+        const people = document.createElement("span");
+        people.className = "membri";
+        people.textContent = t.membri.map((k) => {
+          const p = stato.personaggi[k] || {};
+          return p.giocatore ? `${p.giocatore} (${p.nome})` : p.nome || k;
+        }).join(", ") || "Nessuno ancora";
+        card.append(title, seats, people);
+        if (t.capogruppo) {
+          const captain = document.createElement("span");
+          captain.className = "capogruppo";
+          const p = stato.personaggi[t.capogruppo] || {};
+          captain.textContent = `Capogruppo: ${p.giocatore || p.nome}`;
+          card.append(captain);
+        }
+        return card;
+      }));
+    }
+
+    // The safety net: how long the master waits for an answer or a roll.
+    const NOMI_TEMPO = { 0: "nessun limite", 60: "un minuto", 120: "due minuti", 180: "tre minuti" };
+    function drawAnswerTime(stato) {
+      const etichetta = document.createElement("span");
+      etichetta.textContent = "Tempo per rispondere:";
+      document.getElementById("tempo-tv").replaceChildren(etichetta,
+        ...Object.entries(NOMI_TEMPO).map(([secondi, nome]) => {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = nome;
+          b.setAttribute("aria-pressed", stato.answer_seconds === Number(secondi));
+          b.addEventListener("click", () => canale.invia({ tipo: "tempo_risposta", secondi: Number(secondi) }));
+          return b;
+        }));
+    }
+
+    // The countdown: the server says how many seconds are left, the TV counts down by itself.
+    let countdownEnd = null;
+    setInterval(() => {
+      document.querySelectorAll("[data-countdown]").forEach((el) => {
+        el.textContent = countdownEnd ? ` Ancora ${secondsLeft()} secondi.` : "";
+      });
+    }, 1000);
+    function secondsLeft() {
+      return Math.max(0, Math.round((countdownEnd - Date.now()) / 1000));
+    }
+
     // Chi fa il master stasera: si puo' cambiare finche' la sessione non comincia.
     const NOMI_MASTER = { pieno: "pieno", economico: "economico", umano: "umano" };
     let infoStanza = null;
@@ -396,6 +506,7 @@
       const parti = [NOMI[stato.master] || stato.master, `difficoltà ${DIFF[stato.difficolta] || stato.difficolta}`,
                      stato.voce === "nessuna" ? "senza voce" : stato.voci[stato.voce],
                      stato.dadi === "fisici" ? "dadi veri" : "dadi virtuali"];
+      if (stato.answer_seconds) parti.push(`${NOMI_TEMPO[stato.answer_seconds] || stato.answer_seconds + " secondi"} per rispondere`);
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
     }
 
@@ -535,6 +646,9 @@
         const finora = fatti.length ? ` Finora: ${fatti.join(", ")}.` : "";
         document.getElementById("tiro-testo").textContent =
           `${t.nome}, tira ${t.numero > 1 ? t.numero : "il "}d${t.facce} per ${t.motivo}.${soglia}${finora}`;
+        const tempo = document.createElement("span");
+        tempo.dataset.countdown = "";
+        document.getElementById("tiro-testo").append(tempo);
       }
       mostraMasterAlLavoro(masterAlLavoro);
     }
@@ -613,11 +727,19 @@
       document.getElementById("racconta-storia").hidden = true;
       document.getElementById("avanti-personaggi").hidden = false;
       document.getElementById("salta-storia").hidden = true;
-      // When the voice is over the characters open by themselves. Without a
-      // voice the text stays on screen until someone presses Avanti.
+      // When the voice is over the characters open by themselves. If no voice
+      // really speaks (voice off, or none on this TV) the text stays on screen
+      // until someone presses Avanti: otherwise it would vanish at once.
       if (ultimoStato && ultimoStato.voce === "nessuna") return;
-      narratore.leggi(text, () => canale.invia({ tipo: "storia_finita" }));
-      if (narratore.staLeggendo(text)) {
+      // A voice that "finishes" within a few seconds has not really read a
+      // story of two hundred words: it failed, so we keep the text.
+      let spoke = false;
+      const started = Date.now();
+      narratore.leggi(text, () => {
+        if (spoke && Date.now() - started > 5000) canale.invia({ tipo: "storia_finita" });
+      });
+      spoke = narratore.staLeggendo(text);
+      if (spoke) {
         Atmosphere.followVoice(segments, text, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
       }
     }
@@ -672,6 +794,7 @@
         disegnaNemici(stato.nemici || []);
         disegnaVoce(stato);
         disegnaDadi(stato);
+        drawAnswerTime(stato);
         riassumiImpostazioni(stato);
         drawPortraits(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
