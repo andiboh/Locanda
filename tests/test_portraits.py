@@ -129,6 +129,24 @@ def test_portrait_drafted_then_kept(client, monkeypatch):
     assert client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste").json()["versioni"] == [version]
 
 
+def test_pieraldo_innkeeper_portrait(client, monkeypatch):
+    """The innkeeper is Pieraldo's second face: its own key, and Google is told who he is."""
+    sent = fake_google(monkeypatch, [(200, image_answer())])
+    codice, stanza = open_room(client)
+    risposta = client.post(f"/api/stanze/{codice}/ritratti",
+                           json={"nome": "master-locandiere", "descrizione": "Pieraldo, un merlo mago"})
+    assert risposta.status_code == 200 and risposta.json()["bozza"] == "master-locandiere"
+    prompt_text = sent[0]["contents"][0]["parts"][0]["text"]
+    assert "The character: the innkeeper. Pieraldo, un merlo mago" in prompt_text
+    assert "innkeeper of the inn" in prompt_text and "dungeon master" not in prompt_text
+
+
+def test_the_repository_has_both_faces_of_pieraldo():
+    found = {f.stem for f in portraits.campagne.RADICE.joinpath("esempi", "pieraldo").iterdir()
+             if f.suffix.lower() in portraits.PORTRAIT_TYPES}
+    assert {portraits.MASTER, portraits.INNKEEPER} <= found
+
+
 def test_every_version_is_kept(client, monkeypatch):
     """December fourth: the first of two portraits was lost. Now every image stays,
     and any of them can become the portrait."""

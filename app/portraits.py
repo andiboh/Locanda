@@ -171,9 +171,12 @@ REFERENCE_FACE = "volto"       # a photo: the portrait must resemble that person
 REFERENCE_DRAWING = "disegno"  # a drawing: redraw it in the house style, keeping it
 
 
-def prompt(name: str, description: str, is_master: bool, reference: str | None) -> str:
+def prompt(name: str, description: str, is_master: bool, reference: str | None,
+           innkeeper: bool = False) -> str:
     who = description.strip() or name
-    if is_master:
+    if innkeeper:
+        who = f"{who}. They are the innkeeper of the inn, who greets the travellers and gives them their quests"
+    elif is_master:
         who = f"{who}. They are the storyteller of the game, the dungeon master"
     text = f"{STYLE}\nThe character: {name}. {who}."
     if reference == REFERENCE_FACE:
@@ -196,8 +199,9 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     key = key_for(name)
     if photo is not None and len(photo) > MAX_PHOTO_BYTES:
         raise PortraitError("La foto è troppo grande: al massimo sei megabyte.")
-    parts = [{"text": prompt(name if key != MASTER else "the master", description, key == MASTER,
-                    reference if photo is not None else None)}]
+    who = {MASTER: "the master", INNKEEPER: "the innkeeper"}.get(key, name)
+    parts = [{"text": prompt(who, description, key == MASTER,
+                    reference if photo is not None else None, innkeeper=key == INNKEEPER)}]
     if photo is not None:
         parts.append({"inline_data": {"mime_type": photo_type, "data": base64.b64encode(photo).decode()}})
     # How to ask for a square image changes from model to model and from one API

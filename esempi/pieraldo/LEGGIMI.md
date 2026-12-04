@@ -3,7 +3,7 @@
 Pieraldo è il locandiere della Locanda dei Viandanti e il master delle sue
 avventure: un giovane merlo mago, la mascotte della Locanda. Ha due ritratti:
 
-- `master-locandiere.png` (o .jpg): il locandiere (grembiule e boccale), mostrato sulla
+- `master-locandiere.jpg`: il locandiere (grembiule, strofinaccio e boccale), mostrato sulla
   TV mentre racconta la storia prima dei personaggi e cerca volontari;
 - `master.jpg`: il master durante le avventure (cappello da mago, mantello blu, bastone con la lanterna), mostrato mentre narra il gioco.
 
