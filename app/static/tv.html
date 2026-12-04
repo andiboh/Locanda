@@ -30,7 +30,7 @@
     <!-- Prima di cominciare: in quanti giocate, il QR per entrare, chi e' pronto -->
     <section id="attesa" class="attesa">
       <div class="attesa-colonna">
-        <p class="titolo-attesa">Benvenuti alla Locanda dei Viandanti.</p>
+        <p id="titolo-attesa" class="titolo-attesa">Benvenuti alla Locanda dei Viandanti.</p>
         <!-- A phone each (up to five), or teams (up to twenty people, one phone per team) -->
         <div id="modo-gioco" class="master-tv modo-gioco"></div>
         <p id="domanda-numero">In quanti giocate stasera?</p>
@@ -119,7 +119,7 @@
 
     <!-- The story before the characters: told on the TV, then the phones open the gallery -->
     <section id="storia" class="storia-tv" hidden>
-      <p class="titolo-attesa">Prima di tutto, la storia.</p>
+      <p id="storia-titolo" class="titolo-attesa">Prima di tutto, la storia.</p>
       <p id="storia-invito" class="tenue">Prima di scegliere i personaggi, ascoltate la storia che vi aspetta.</p>
       <p id="storia-scrive" class="pensa" hidden>Il master sta scrivendo la storia...</p>
       <div id="storia-testo" class="storia-testo" hidden></div>
@@ -357,8 +357,15 @@
       }));
       document.getElementById("domanda-numero").textContent = teamsMode
         ? "Quante persone giocano?" : "In quanti giocate stasera?";
+      // After the story the innkeeper waits for the volunteers at the counter.
+      const host = stato.master_name || "Il locandiere";
+      document.getElementById("titolo-attesa").textContent = stato.prologue_heard && !stato.iniziata
+        ? `Chi si fa avanti? ${host} aspetta i volontari al bancone.`
+        : "Benvenuti alla Locanda dei Viandanti.";
       document.getElementById("come-entrare").textContent = teamsMode
         ? "Un telefono per squadra: inquadrate il codice, scegliete la squadra e aggiungete ognuno il suo personaggio."
+        : stato.prologue_heard
+        ? "Inquadrate il codice con il telefono e dite chi siete: un personaggio pronto, uno nuovo su misura per questa storia, o un viandante che ha già viaggiato con voi. Poi premete Inizia."
         : "Inquadrate il codice con la fotocamera del telefono, scegliete il personaggio e premete Inizia.";
       // Fino a cinque giocatori: chi non ha un personaggio lo crea dal telefono.
       const [primo, ultimo] = teamsMode ? [3, 20] : [1, 5];
@@ -929,20 +936,30 @@
     // it aloud; when the voice is over (or with "Avanti") the phones open the
     // gallery of characters. "Saltate" goes straight to the characters.
     let storyShown = false;
+    // First the TV asks how many are playing, then the innkeeper tells the story.
+    function inStoryNow(stato) {
+      return Boolean(stato.story_phase && stato.count_chosen && !stato.iniziata);
+    }
     function drawStory(stato) {
-      const phase = stato.story_phase && !stato.iniziata;
+      const phase = inStoryNow(stato);
       document.getElementById("storia").hidden = !phase;
       if (!phase) { storyShown = false; return; }
+      const host = stato.master_name || "Il locandiere";
+      document.getElementById("storia-titolo").textContent = `${host} si alza dal bancone.`;
+      document.getElementById("storia-invito").textContent =
+        "Chiede silenzio alla sala: c'è una nuova avventura, e servono volontari. Ascoltate, poi decidete chi si fa avanti.";
       const ready = Boolean(stato.prologue);
+      document.getElementById("storia-scrive").textContent = `${host} sta preparando la storia...`;
       document.getElementById("storia-scrive").hidden = ready || !stato.prologue_writing;
       document.getElementById("racconta-storia").hidden = !ready || storyShown;
       document.getElementById("racconta-storia").textContent =
         stato.master_name ? `${stato.master_name}, racconta la storia` : "Racconta la storia";
+      document.getElementById("avanti-personaggi").textContent = "Avanti: chi si fa avanti?";
     }
     function tellStory(text) {
       storyShown = true;
       const box = document.getElementById("storia-testo");
-      const segments = Comic.renderStory(box, text);
+      const segments = Comic.renderStory(box, text, { host: true });
       box.hidden = false;
       document.getElementById("storia-invito").hidden = true;
       document.getElementById("racconta-storia").hidden = true;
@@ -1020,7 +1037,7 @@
         document.getElementById("campagna").textContent =
           `${messaggio.stato.campagna}, sessione ${messaggio.stato.sessione}`;
         const stato = messaggio.stato;
-        document.getElementById("attesa").hidden = stato.iniziata || stato.story_phase;
+        document.getElementById("attesa").hidden = stato.iniziata || inStoryNow(stato);
         drawStory(stato);
         const appenaIniziata = diario.hidden && stato.iniziata;
         diario.hidden = !stato.iniziata;

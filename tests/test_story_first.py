@@ -24,7 +24,7 @@ def new_room(client, **extra) -> str:
 def test_ready_settings_have_a_story_and_lines_for_the_gallery(client):
     codice = new_room(client)
     stanza = server.locanda.trova(codice)
-    assert prologue.read(stanza.campagna).startswith("Sedetevi accanto al fuoco")
+    assert prologue.read(stanza.campagna).startswith("Viandanti, un momento di silenzio")
     dati = client.get(f"/api/stanze/{codice}").json()
     assert dati["story_phase"] is True
     assert dati["personaggi"]["brina"]["frase"]
@@ -36,7 +36,7 @@ def test_the_tv_tells_the_story_then_the_characters_open(client):
     with client.websocket_connect(f"/ws/{codice}") as tv:
         stato = tv.receive_json()["stato"]
         assert stato["story_phase"] is True
-        assert stato["prologue"].startswith("Sedetevi")
+        assert stato["prologue"].startswith("Viandanti")
         tv.send_json({"tipo": "racconta_storia"})
         detto = ricevi_fino_a(tv, lambda m: m["tipo"] == "prologo")
         assert "Guado delle Lucciole" in detto["testo"]

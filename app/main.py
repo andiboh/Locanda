@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, bots, campagne, creazione, dadi, events, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, voce
+from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -442,11 +442,11 @@ async def keep_portrait(codice: str, key: str, richiesta: KeepRequest | None = N
 def portrait_image(codice: str, nome: str):
     """A portrait of the campaign. Only names we know: no paths from outside."""
     stanza = locanda.trova(codice)
-    found = portraits.available(stanza.campagna) if stanza else {}
+    found = portraits.paths(stanza.campagna) if stanza else {}
     if nome not in found:
         raise HTTPException(status_code=404, detail="Ritratto non trovato")
     # Portraits never change during the evening: the browser can keep them.
-    return FileResponse(portraits.folder(stanza.campagna) / found[nome],
+    return FileResponse(found[nome],
                         headers={"Cache-Control": "max-age=3600"})
 
 
@@ -585,6 +585,8 @@ def leggi_stanza(codice: str, richiesta: Request):
         },
         "portraits": portraits.versions(stanza.campagna),
         "story_phase": stanza.story_phase(),
+        # Pieraldo, the innkeeper who tells the story and asks for volunteers.
+        "master_name": innkeeper.name_of(stanza),
         # Playing in teams: the phone first chooses its team.
         "play_mode": stanza.play_mode,
         "teams": stanza.teams,
@@ -662,6 +664,32 @@ async def crea_personaggio(codice: str, richiesta: NuovoPersonaggio):
     chiave = creazione.chiave_libera(scheda["nome"], stanza.personaggi)
     stanza.personaggi[chiave] = scheda
     stanza.appena_creati.add(chiave)
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"chiave": chiave, "scheda": scheda}
+
+
+class Traveller(BaseModel):
+    viandante: str  # "campaign/key", as /viandanti lists it
+
+
+@app.get("/api/stanze/{codice}/viandanti")
+def known_travellers(codice: str):
+    """The characters of the other campaigns, who can volunteer for this adventure too."""
+    stanza = trova_o_404(codice)
+    return {"viandanti": travellers.known(stanza.campagna)}
+
+
+@app.post("/api/stanze/{codice}/viandanti")
+async def bring_traveller(codice: str, richiesta: Traveller):
+    """A traveller from another adventure joins this one: their sheet is copied here."""
+    stanza = trova_o_404(codice)
+    if stanza.iniziata:
+        raise HTTPException(409, "La sessione e' gia' cominciata: i viandanti si scelgono prima di iniziare.")
+    try:
+        chiave, scheda = travellers.bring(stanza.campagna, stanza.personaggi, richiesta.viandante)
+    except LookupError as errore:
+        raise HTTPException(404, str(errore)) from errore
     stanza.salva()
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"chiave": chiave, "scheda": scheda}

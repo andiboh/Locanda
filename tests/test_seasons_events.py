@@ -127,6 +127,7 @@ def test_events_with_strange_names_do_not_exist(client):
 def test_the_master_knows_his_name():
     campagne.crea("Con nome", "guado-delle-lucciole")
     stanza = Stanza.da_campagna("ABCD", "con-nome")
-    assert "Il tuo nome" not in sistema(stanza)
-    stanza.master_name = "Pieraldo"
-    assert "ti chiami Pieraldo" in sistema(stanza)
+    # Pieraldo the innkeeper by default; an event can give another name.
+    assert "Ti chiami Pieraldo. Sei il locandiere" in sistema(stanza)
+    stanza.master_name = "Ottavio"
+    assert "Ti chiami Ottavio" in sistema(stanza)
