@@ -104,6 +104,8 @@ class Stanza:
     # L'immagine di sfondo sulla TV: un ambiente disegnato e il momento del giorno.
     ambiente: str = "locanda"
     momento: str = "notte"
+    # Weather over the scene: the TV draws rain, snow or fog on top of the background.
+    weather: str = "sereno"
     tema: str = "locanda"
     voce: str = "gratis"
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
@@ -185,6 +187,7 @@ class Stanza:
             mappe_proprie=s.get("mappe_proprie", False),
             prossima_mappa=s.get("prossima_mappa", 0),
             momento=s.get("momento", "notte"),
+            weather=s.get("weather", "sereno"),
             tema=s.get("tema", "locanda"),
             voce=s.get("voce", "gratis"),
             dadi=s.get("dadi", "virtuali"),
@@ -213,8 +216,8 @@ class Stanza:
         telefoni restano collegati e ricevono subito lo stato nuovo.
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
-        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "mappa",
-                      "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
+        for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
+                      "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
@@ -321,6 +324,7 @@ class Stanza:
             "scena": self.scena,
             "ambiente": self.ambiente,
             "momento": self.momento,
+            "weather": self.weather,
             "tema": self.tema,
             "voce": self.voce,
             "dadi": self.dadi,
@@ -351,6 +355,7 @@ class Stanza:
             "scena": self.scena,
             "ambiente": self.ambiente,
             "momento": self.momento,
+            "weather": self.weather,
             "personaggi": self.personaggi,
             "al_tavolo": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,

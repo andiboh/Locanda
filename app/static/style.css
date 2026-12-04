@@ -595,7 +595,7 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .strato-sfondo svg { width: 100%; height: 100%; display: block; }
 body:has(.sfondo-scena) { background: transparent; }
 .home .sfondo-scena::after { opacity: 0.7; }
-.riga-sfondo { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5em; margin: 0.5em 0; }
+.riga-sfondo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.5em; margin: 0.5em 0; }
 .porta-scena { width: 100%; margin: 0.4em 0 0.6em; }
 .angolo-home { position: fixed; right: 16px; bottom: 16px; }
 
@@ -631,3 +631,73 @@ body:has(.sfondo-scena) { background: transparent; }
 html[data-tema="pergamena"] .sfondo-scena::after,
 html[data-tema="bordo"] .sfondo-scena::after { opacity: 0.9; }
 .tv .voce.master { cursor: pointer; }
+
+/* The living TV ---------------------------------------------------------- */
+
+/* Ken Burns: the background zooms and drifts very slowly, like a camera on a
+   still picture. A full trip lasts a minute and then goes back. */
+body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinite alternate; transform-origin: 40% 60%; will-change: transform; }
+@keyframes camera {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.09) translate(-1.5%, -1%); }
+}
+/* Particles: a canvas above the background and its veil, below the text. */
+.particelle { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;
+  opacity: 0; transition: opacity 2s ease; }
+.particelle.visibile { opacity: 1; }
+/* The scene title, in the middle of the screen when the place changes. */
+.titolo-scena {
+  position: fixed; left: 50%; top: 42%; z-index: 15; pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.96); opacity: 0;
+  max-width: 85vw; text-align: center;
+  font-family: "Alegreya SC", serif; font-size: clamp(32px, 5vw, 96px); color: var(--accento);
+  text-shadow: 0 0 0.4em var(--sfondo), 0 0 0.1em var(--sfondo), 0 0 1.2em #000;
+  transition: opacity 1.2s ease, transform 4s ease-out;
+}
+.titolo-scena.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* The words the voice has not reached yet. */
+.tv .voce.master .da-leggere { opacity: 0.45; transition: opacity 0.4s ease; }
+.tv .voce.master span { transition: opacity 0.4s ease; }
+
+/* The die in the middle of the TV. */
+.dice-stage {
+  position: fixed; inset: 0; z-index: 12; pointer-events: none;
+  display: grid; place-content: center; justify-items: center; gap: 0.4em;
+  font-size: clamp(20px, 2.1vw, 44px); text-align: center;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--sfondo) 85%, transparent) 0, transparent 60%);
+  opacity: 0; transition: opacity 0.4s ease;
+}
+.dice-stage[hidden] { display: none; }
+.dice-stage.on { opacity: 1; }
+.dice-stage p { margin: 0; text-shadow: 0 0 0.4em var(--sfondo), 0 0 0.15em var(--sfondo); }
+.dice-who { color: var(--testo); font-size: 1em; max-width: 80vw; }
+.dice-row { display: flex; gap: 0.6em; justify-content: center; flex-wrap: wrap; max-width: 80vw; }
+.die { position: relative; width: 6.5em; height: 6.5em; display: grid; place-items: center; }
+.dice-row.many .die { width: 3.6em; height: 3.6em; }
+.die svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--accento);
+  stroke: color-mix(in srgb, var(--accento) 60%, #000); stroke-width: 2.5; stroke-linejoin: round;
+  filter: drop-shadow(0 0.25em 0.4em rgba(0, 0, 0, 0.55)); }
+.die svg .spigolo { fill: none; stroke: color-mix(in srgb, var(--su-accento) 35%, transparent); stroke-width: 2; }
+.die-number { position: relative; font-weight: bold; font-size: 2.4em; color: var(--su-accento); font-variant-numeric: tabular-nums; }
+.dice-row.many .die-number { font-size: 1.4em; }
+.die.rolling { animation: tumble 0.35s linear infinite; }
+.die.landed { animation: land 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes tumble {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(0.88) translateY(-0.2em); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes land { from { transform: scale(1.35); } to { transform: scale(1); } }
+.dice-total { font-size: 1.1em; color: var(--testo); }
+.dice-outcome { font-size: 1.5em; font-weight: bold; color: var(--accento); }
+.dice-outcome:empty, .dice-total:empty { display: none; }
+.dice-outcome.ok { color: var(--verde); }
+.dice-outcome.ko { color: var(--rosso); }
+.dice-stage.critical .die svg { filter: drop-shadow(0 0 0.6em #ffd76a) drop-shadow(0 0 1.4em #ffb200); }
+.dice-stage.fumble .die svg { filter: grayscale(0.7) drop-shadow(0 0.25em 0.4em rgba(0, 0, 0, 0.6)); }
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(main.tv) .strato-sfondo svg { animation: none; }
+  .die.rolling, .die.landed { animation: none; }
+  .titolo-scena { transition: opacity 0.6s ease; }
+}

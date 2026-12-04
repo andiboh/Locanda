@@ -82,6 +82,8 @@ GUIDA_DIFFICOLTA = {
 AMBIENTI = ("locanda", "villaggio", "citta", "porto", "mare", "foresta", "palude", "montagna", "strada",
             "rovine", "castello", "tempio", "grotta", "sotterraneo")
 MOMENTI = ("giorno", "tramonto", "notte")
+# The weather drawn over the background (particles on the TV, see static/atmosphere.js).
+WEATHERS = ("sereno", "pioggia", "neve", "nebbia")
 
 TIPI_NEMICO = {"bestia", "non_morto", "umanoide", "mostro", "costrutto", "pianta", "drago", "spirito"}
 
@@ -141,7 +143,7 @@ giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemic
 trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
 togli_nemici la mappa sparisce.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
-piu' vicino tra quelli disegnati e il momento del giorno: la TV cambia l'immagine di sfondo. Usalo \
+piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
 - Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
 con piu' di una soluzione possibile.
@@ -414,8 +416,11 @@ def strumenti(stanza: Stanza) -> list[dict]:
                     "ambiente": {"type": "string", "enum": list(AMBIENTI),
                                  "description": "Lo sfondo disegnato piu' vicino al luogo."},
                     "momento": {"type": "string", "enum": list(MOMENTI)},
+                    "meteo": {"type": "string", "enum": list(WEATHERS),
+                              "description": "Il tempo nella scena: sulla TV cade la pioggia o la neve, "
+                              "o sale la nebbia. Sereno anche al chiuso."},
                 },
-                "required": ["titolo", "ambiente", "momento"],
+                "required": ["titolo", "ambiente", "momento", "meteo"],
                 "additionalProperties": False,
             },
         },
@@ -547,6 +552,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             stanza.ambiente = dati["ambiente"]
         if dati.get("momento") in MOMENTI:
             stanza.momento = dati["momento"]
+        # A new place starts clear, unless the weather is said.
+        stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
 

@@ -172,6 +172,16 @@ pagamento.
   quattro umori che seguono la scena. Le note sono programmate in anticipo
   sull'orologio audio, così il ritmo resta preciso, e il volume scende quando parla il
   narratore.
+- **La TV viva** (`app/static/atmosphere.js` e `app/static/dice.js`): lo sfondo si
+  avvicina lentamente come una telecamera su un quadro fermo; sopra lo sfondo una tela
+  disegna neve, pioggia, nebbia, braci vicino al fuoco, lucciole nel bosco di notte o
+  polvere nelle rovine, secondo il luogo, l'ora e il meteo che il master sceglie con
+  `cambia_scena`. A ogni cambio di luogo il titolo della scena compare al centro per
+  qualche secondo, e mentre la voce legge le parole non ancora lette restano più tenui.
+  Quando qualcuno tira, al centro della TV compare un dado della forma giusta che
+  rotola e si ferma sul risultato, con un suono sintetizzato. Il server ha già tirato:
+  la TV mette in scena solo il risultato. Chi ha chiesto al sistema di ridurre le
+  animazioni le vede ferme.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

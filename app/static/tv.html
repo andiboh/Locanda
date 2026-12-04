@@ -100,11 +100,14 @@
   <script src="/static/sfondi.js"></script>
   <script src="/static/musica.js"></script>
   <script src="/static/mappa.js"></script>
+  <script src="/static/dice.js"></script>
+  <script src="/static/atmosphere.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
     const VOCI_VISIBILI = 8;
     let firmaDiario = null;
+    let lastScene = null;  // to notice when the scene changes and show its title
     document.getElementById("codice").textContent = codice;
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
@@ -130,6 +133,10 @@
         p.textContent = testoDado(voce);
       } else if (voce.tipo === "master") {
         p.textContent = voce.testo;
+        // While the voice reads it, the words light up as they are spoken.
+        if (narratore.staLeggendo(voce.testo)) {
+          Atmosphere.followVoice(p, voce.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
+        }
         // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
         p.title = "Tocca per riascoltare";
         p.addEventListener("click", () => narratore.leggi(voce.testo));
@@ -475,6 +482,13 @@
         mostraSfondo(document.getElementById("sfondo-scena"),
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "");
+        // Snow, rain, embers or fireflies over the background.
+        Atmosphere.particlesFor(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
+          messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");
+        // A new place during the game: its name in the middle, like a chapter title.
+        const sceneKey = messaggio.stato.iniziata ? messaggio.stato.scena : null;
+        if (sceneKey && lastScene !== null && sceneKey !== lastScene) Atmosphere.sceneTitle(sceneKey);
+        lastScene = sceneKey || "";
         // Con la mappa, lo schermo si divide: mappa a sinistra, racconto a destra.
         const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata;
         document.querySelector("main.tv").classList.toggle("con-mappa", conMappa);
@@ -519,7 +533,10 @@
           const numero = messaggio.voce.reading_id;
           narratore.leggi(messaggio.voce.testo,
             numero ? () => canale.invia({ tipo: "letto", reading_id: numero }) : null);
+          DiceShow.hurry();
         }
+        // A roll just made: the die tumbles in the middle of the TV.
+        if (messaggio.voce.tipo === "dado") DiceShow.show(messaggio.voce);
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);

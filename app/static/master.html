@@ -93,6 +93,7 @@
         <div class="riga-sfondo">
           <select id="scena-ambiente" aria-label="Immagine di sfondo"></select>
           <select id="scena-momento" aria-label="Momento del giorno"></select>
+          <select id="scena-meteo" aria-label="Meteo"></select>
         </div>
         <button type="button" id="cambia-scena" class="secondario">Cambia scena</button>
       </div>
@@ -476,11 +477,19 @@
       }));
     }
     $("scena-momento").value = "notte";
+    // The weather: rain, snow or fog drawn on the TV over the background.
+    const WEATHERS = { sereno: "Sereno", pioggia: "Pioggia", neve: "Neve", nebbia: "Nebbia" };
+    $("scena-meteo").replaceChildren(...Object.entries(WEATHERS).map(([key, name]) => {
+      const o = nuovo("option", "", name);
+      o.value = key;
+      return o;
+    }));
 
     $("cambia-scena").addEventListener("click", () => {
       const titolo = $("nuova-scena").value.trim();
       if (!titolo) return;
-      strumento("cambia_scena", { titolo, ambiente: $("scena-ambiente").value, momento: $("scena-momento").value });
+      strumento("cambia_scena", { titolo, ambiente: $("scena-ambiente").value, momento: $("scena-momento").value,
+                                 meteo: $("scena-meteo").value });
       $("nuova-scena").value = "";
     });
 
