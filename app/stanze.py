@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, mappa as mappe, portraits, voce as voce_google
+from app import campagne, dadi, mappa as mappe, portraits, prologue, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -141,6 +141,12 @@ class Stanza:
     difficolta: str = "media"
     iniziata: bool = False
     conclusa: bool = False
+    # The story told before the characters (see app/prologue.py): whether that
+    # moment is over, and whether the story was really told or skipped.
+    # prologue_writing: the master is writing it right now (not saved).
+    prologue_done: bool = False
+    prologue_told: bool = False
+    prologue_writing: bool = False
     # Il tiro che il master ha chiesto a un giocatore, e la "promessa" che il
     # turno del master sta aspettando. Non si salvano: sono a meta' di un turno.
     tiro_atteso: dict | None = None
@@ -199,6 +205,8 @@ class Stanza:
             difficolta=s.get("difficolta", "media"),
             iniziata=s.get("iniziata", False),
             conclusa=s.get("conclusa", False),
+            prologue_done=s.get("prologue_done", False),
+            prologue_told=s.get("prologue_told", False),
             avventure=s.get("avventure", []),
             nemici=s.get("nemici", []),
             costi={**costi_vuoti(), **s.get("costi", {})},
@@ -219,7 +227,7 @@ class Stanza:
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
-                      "conclusa", "avventure", "nemici", "costi"):
+                      "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -338,6 +346,8 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            "prologue_done": self.prologue_done,
+            "prologue_told": self.prologue_told,
             "avventure": self.avventure,
             "nemici": self.nemici,
             "mappa": self.mappa,
@@ -363,6 +373,11 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            # The story phase: before choosing the characters the TV tells the
+            # story, and the phones wait. Only if there is a story to tell.
+            "story_phase": self.story_phase(),
+            "prologue": prologue.read(self.campagna) if prologue.still_to_tell(self) else None,
+            "prologue_writing": self.prologue_writing,
             "avventure": self.avventure,
             "nemici": self.nemici,
             "mappa": self.vista_mappa(),
@@ -381,6 +396,12 @@ class Stanza:
             "portraits": portraits.versions(self.campagna),
             "portraits_can_generate": portraits.api_key() is not None,
         }
+
+    def story_phase(self) -> bool:
+        """True while the TV tells the story and the characters must wait."""
+        if not prologue.still_to_tell(self):
+            return False
+        return self.prologue_writing or bool(prologue.read(self.campagna))
 
     def chi_al_tavolo(self) -> list[str]:
         return [k for k in self.partecipanti if k in self.personaggi] or list(self.personaggi)

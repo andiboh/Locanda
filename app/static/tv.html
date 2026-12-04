@@ -75,6 +75,19 @@
       </div>
     </section>
 
+    <!-- The story before the characters: told on the TV, then the phones open the gallery -->
+    <section id="storia" class="storia-tv" hidden>
+      <p class="titolo-attesa">Prima di tutto, la storia.</p>
+      <p id="storia-invito" class="tenue">Prima di scegliere i personaggi, ascoltate la storia che vi aspetta.</p>
+      <p id="storia-scrive" class="pensa" hidden>Il master sta scrivendo la storia...</p>
+      <div id="storia-testo" class="storia-testo" hidden></div>
+      <div class="pulsanti-storia">
+        <button id="racconta-storia" type="button">Racconta la storia</button>
+        <button id="avanti-personaggi" type="button" hidden>Avanti: scegliete i personaggi</button>
+        <button id="salta-storia" type="button" class="secondario">Saltate la storia</button>
+      </div>
+    </section>
+
     <!-- La mappa del combattimento, a sinistra del racconto -->
     <section id="mappa-tv" class="mappa-tv" hidden></section>
 
@@ -577,6 +590,44 @@
       pulsanteChiudi.textContent = "Chiudi la sessione";
     }
 
+    // The story before the characters. "Racconta" shows it as a comic and reads
+    // it aloud; when the voice is over (or with "Avanti") the phones open the
+    // gallery of characters. "Saltate" goes straight to the characters.
+    let storyShown = false;
+    function drawStory(stato) {
+      const phase = stato.story_phase && !stato.iniziata;
+      document.getElementById("storia").hidden = !phase;
+      if (!phase) { storyShown = false; return; }
+      const ready = Boolean(stato.prologue);
+      document.getElementById("storia-scrive").hidden = ready || !stato.prologue_writing;
+      document.getElementById("racconta-storia").hidden = !ready || storyShown;
+      document.getElementById("racconta-storia").textContent =
+        stato.master_name ? `${stato.master_name}, racconta la storia` : "Racconta la storia";
+    }
+    function tellStory(text) {
+      storyShown = true;
+      const box = document.getElementById("storia-testo");
+      const segments = Comic.renderStory(box, text);
+      box.hidden = false;
+      document.getElementById("storia-invito").hidden = true;
+      document.getElementById("racconta-storia").hidden = true;
+      document.getElementById("avanti-personaggi").hidden = false;
+      document.getElementById("salta-storia").hidden = true;
+      // When the voice is over the characters open by themselves. Without a
+      // voice the text stays on screen until someone presses Avanti.
+      if (ultimoStato && ultimoStato.voce === "nessuna") return;
+      narratore.leggi(text, () => canale.invia({ tipo: "storia_finita" }));
+      if (narratore.staLeggendo(text)) {
+        Atmosphere.followVoice(segments, text, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
+      }
+    }
+    document.getElementById("racconta-storia").addEventListener("click", () => canale.invia({ tipo: "racconta_storia" }));
+    document.getElementById("avanti-personaggi").addEventListener("click", () => {
+      narratore.zitto();
+      canale.invia({ tipo: "storia_finita" });
+    });
+    document.getElementById("salta-storia").addEventListener("click", () => canale.invia({ tipo: "storia_finita" }));
+
     const mappaTv = Mappa.crea(document.getElementById("mappa-tv"), { nomi: true });
     const canale = apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "tema") {
@@ -611,7 +662,8 @@
         document.getElementById("campagna").textContent =
           `${messaggio.stato.campagna}, sessione ${messaggio.stato.sessione}`;
         const stato = messaggio.stato;
-        document.getElementById("attesa").hidden = stato.iniziata;
+        document.getElementById("attesa").hidden = stato.iniziata || stato.story_phase;
+        drawStory(stato);
         const appenaIniziata = diario.hidden && stato.iniziata;
         diario.hidden = !stato.iniziata;
         disegnaAttesa(stato);
@@ -637,6 +689,8 @@
         }
         mostraMasterAlLavoro(stato.master_al_lavoro);
         mostraTurno(stato);
+      } else if (messaggio.tipo === "prologo") {
+        tellStory(messaggio.testo);
       } else if (messaggio.tipo === "voce") {
         // Si leggono ad alta voce solo i racconti nuovi del master, non quelli
         // che ricompaiono quando la pagina si ricarica.

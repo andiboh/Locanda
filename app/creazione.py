@@ -422,6 +422,7 @@ SCHEMA_SCHEDA = {
         "type": "object",
         "properties": {
             "descrizione": {"type": "string"},
+            "frase": {"type": "string"},
             "storia": {"type": "string"},
             "pf_max": {"type": "integer"},
             "ca": {"type": "integer"},
@@ -437,7 +438,7 @@ SCHEMA_SCHEDA = {
             "magie": _elenco(NOME_DESCRIZIONE),
             "capacita": _elenco(NOME_DESCRIZIONE),
         },
-        "required": ["descrizione", "storia", "pf_max", "ca", "iniziativa", "caratteristiche", "oro",
+        "required": ["descrizione", "frase", "storia", "pf_max", "ca", "iniziativa", "caratteristiche", "oro",
                      "inventario", "tiri_salvezza", "abilita", "attacchi", "magie", "capacita"],
         "additionalProperties": False,
 }
@@ -454,6 +455,8 @@ come nella base. Se la classe sceglie gli incantesimi, scegline di adatti al per
 sua storia. Tieni la voce "Spazi incantesimo" se c'e'.
 - Inventario e oro coerenti con classe e origine.
 - descrizione: una riga, nella forma "Specie, classe di primo livello, origine Nome".
+- frase: una battuta breve, in prima persona, che il personaggio direbbe di se', per la galleria \
+dei personaggi. Al massimo quindici parole, senza virgolette.
 - storia: tre o quattro frasi in terza persona che sviluppano quello che ha scritto il giocatore, \
 senza contraddirlo. Se non ha scritto nulla, inventa una storia breve adatta all'ambientazione, \
 con un gancio che il master possa usare in gioco.
@@ -488,10 +491,10 @@ def unisci(base: dict, dal_master: dict, limiti: dict = LIMITI_PRIMO_LIVELLO) ->
     minimo, massimo = limiti["caratteristica"]
     if all(isinstance(car.get(k), int) and minimo <= car[k] <= massimo for k in ORDINE):
         scheda["caratteristiche"] = {k: car[k] for k in ORDINE}
-    for campo in ("descrizione", "storia"):
-        testo = (dal_master.get(campo) or "").strip()
+    for campo, lunghezza in (("descrizione", 200), ("storia", 1200), ("frase", 160)):
+        testo = (dal_master.get(campo) or "").strip().strip("«»\"")
         if testo:
-            scheda[campo] = testo[:200 if campo == "descrizione" else 1200]
+            scheda[campo] = testo[:lunghezza]
     if dal_master.get("inventario"):
         scheda["inventario"] = [str(x)[:80] for x in dal_master["inventario"][:20]]
     for campo in ("tiri_salvezza", "abilita"):

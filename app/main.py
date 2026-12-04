@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, campagne, creazione, dadi, mappa, portraits, preparazione, rete, su_misura, voce
+from app import accesso, campagne, creazione, dadi, mappa, portraits, preparazione, prologue, rete, su_misura, voce
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -493,11 +493,15 @@ def leggi_stanza(codice: str, richiesta: Request):
         "campagna": stanza.nome_campagna,
         "indirizzo_telefono": indirizzo_telefono(richiesta, stanza),
         # Per la scelta dal telefono: nome, descrizione e se qualcuno lo sta gia' usando.
+        # For the gallery on the phone: name, description, a line of their own,
+        # and whether another phone is already using it.
         "personaggi": {
-            chiave: {"nome": p["nome"], "descrizione": p["descrizione"],
+            chiave: {"nome": p["nome"], "descrizione": p["descrizione"], "frase": p.get("frase", ""),
                      "occupato": chiave in stanza.telefoni.values()}
             for chiave, p in stanza.personaggi.items()
         },
+        "portraits": portraits.versions(stanza.campagna),
+        "story_phase": stanza.story_phase(),
         "master": stanza.master,
         "master_attivo": master_di(stanza) is not None,
         "master_disponibile": master is not None,
@@ -724,6 +728,10 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
         stanza.tv_screens.add(ws)  # the TV reads aloud: the dice wait for it
     stanza.connessioni.add(ws)
     await ws.send_json({"tipo": "stato", "stato": stanza.stato()})
+    if personaggio is None and m is None:
+        # The TV is here: if the story to tell before the characters is
+        # missing, the master writes it now, while people settle down.
+        avvia_in_sottofondo(write_prologue(stanza))
 
     try:
         while True:
@@ -751,6 +759,20 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
     if tipo == "letto":
         # The narrator finished reading a master text: the dice can appear.
         stanza.finish_reading(messaggio.get("reading_id"))
+        return
+    if tipo == "racconta_storia" and prologue.still_to_tell(stanza):
+        # The story before the characters: the TV shows it and reads it aloud.
+        text = prologue.read(stanza.campagna)
+        if text:
+            stanza.prologue_told = True
+            stanza.salva()
+            await stanza.trasmetti({"tipo": "prologo", "testo": text})
+        return
+    if tipo == "storia_finita" and prologue.still_to_tell(stanza):
+        # Told or skipped: now the phones open the characters.
+        stanza.prologue_done = True
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         return
     if tipo == "tema" and messaggio.get("tema") in TEMI:
         stanza.tema = messaggio["tema"]
@@ -1112,6 +1134,35 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
                                 "conclusa": stanza.conclusa, "costo": costo, "giocata": True,
                                 "caratteri_voce": caratteri_voce})
+
+
+async def write_prologue(stanza: Stanza) -> None:
+    """The master writes the story told before the characters, once per campaign.
+
+    Only when it is needed (first session, not started yet), missing, and
+    Claude is there. With the human master we still use Claude: it is a single
+    short text, and the human master can read it aloud too.
+    """
+    if (master is None or stanza.prologue_writing or not prologue.still_to_tell(stanza)
+            or prologue.read(stanza.campagna)):
+        return
+    stanza.prologue_writing = True
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    try:
+        model = MODELLI["economico"] if stanza.master == "economico" else MODELLI["pieno"]
+        story = campagne.leggi_testo(stanza.campagna, "campagna.md")[:12000]
+        answer = await master.risposta_json(stanza, model, prologue.INSTRUCTIONS, story, prologue.SCHEMA,
+                                            max_tokens=4000)
+        text = str(answer.get("presentazione", "")).strip()
+        if text:
+            prologue.save(stanza.campagna, text)
+    except Exception:
+        # Without the story the phones simply go straight to the characters.
+        log.exception("Il master non ha scritto la presentazione della storia")
+    finally:
+        stanza.prologue_writing = False
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
 async def imposta_al_lavoro(stanza: Stanza, attivo: bool) -> None:

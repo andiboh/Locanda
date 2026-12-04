@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, creazione, dadi, mappa as mappe
+from app import campagne, creazione, dadi, mappa as mappe, prologue
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -253,8 +253,10 @@ def apertura(stanza: Stanza) -> str:
     """Il primo messaggio della sessione, quando tutti hanno premuto Inizia."""
     nomi = ", ".join(stanza.personaggi[k]["nome"] for k in stanza.partecipanti) or "nessuno"
     if stanza.sessione == 1:
-        return (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
-                "personaggio e apri la prima scena.")
+        testo = (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
+                 "personaggio e apri la prima scena.")
+        heard = prologue.for_opening(stanza)
+        return f"{testo}\n\n{heard}" if heard else testo
     return (f"[Inizio della sessione {stanza.sessione}] Al tavolo ci sono: {nomi}. Ricorda in "
             "poche frasi dove eravate rimasti, poi riapri la scena.")
 

@@ -12,10 +12,17 @@
   <main class="telefono">
 
     <!-- Primo momento: scegli il tuo personaggio -->
+    <!-- Before the characters, the story: the phone waits while the TV tells it -->
+    <section id="ascolta-storia" class="pannello ascolta-storia" hidden>
+      <h1>Ascoltate la storia</h1>
+      <p>Il master sta raccontando sulla TV la storia che vi aspetta.</p>
+      <p class="tenue">Appena finisce, qui comparirà la galleria dei personaggi.</p>
+    </section>
+
     <section id="scelta" class="scelta" hidden>
       <h1>Scegli il tuo personaggio</h1>
       <p id="nessun-personaggio" class="tenue" hidden>Non ci sono ancora personaggi: crea il tuo.</p>
-      <div id="elenco-personaggi" class="scelta"></div>
+      <div id="elenco-personaggi" class="galleria"></div>
       <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span id="apri-creazione-frase">Scegli classe, specie e origine, una cosa alla volta</span></button>
     </section>
 
@@ -135,6 +142,7 @@
   <script src="/static/comune.js"></script>
   <script src="/static/narratore.js"></script>
   <script src="/static/mappa.js"></script>
+  <script src="/static/comic.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
@@ -146,7 +154,10 @@
       avviaGioco(personaggio);
     }
 
-    // Mostra un pulsante grande per ogni personaggio della stanza.
+    // The gallery: a card for every character of the room, with portrait, name,
+    // their own line and description. But first the story: while the TV tells
+    // it (story_phase), the phone waits, and opens the gallery when it is over.
+    let inStory = null;
     async function mostraScelta() {
       const risposta = await fetch(`/api/stanze/${codice}`);
       if (!risposta.ok) {
@@ -155,12 +166,26 @@
       }
       const dati = await risposta.json();
       applicaTema(dati.tema);
-      // Anche mentre si sceglie il personaggio ascoltiamo la stanza, solo per il
-      // tema: se la TV lo cambia, cambia subito anche qui.
-      apriCanale(codice, {}, (messaggio) => {
-        if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
-        else if (messaggio.tipo === "stato") applicaTema(messaggio.stato.tema);
-      });
+      if (inStory === null) {
+        // Anche mentre si sceglie il personaggio ascoltiamo la stanza: il tema,
+        // e la fine della storia, che apre la galleria.
+        apriCanale(codice, {}, (messaggio) => {
+          if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
+          else if (messaggio.tipo === "stato") {
+            applicaTema(messaggio.stato.tema);
+            const story = Boolean(messaggio.stato.story_phase);
+            if (inStory !== null && story !== inStory) mostraScelta();
+          }
+        });
+      }
+      inStory = Boolean(dati.story_phase);
+      document.getElementById("ascolta-storia").hidden = !inStory;
+      if (inStory) {
+        document.getElementById("scelta").hidden = true;
+        return;
+      }
+      if (!document.getElementById("crea").hidden) return;  // creating a character: do not interrupt
+      Comic.update({ portraits: dati.portraits || {} }, codice);
       const scelta = document.getElementById("elenco-personaggi");
       const nessuno = Object.keys(dati.personaggi).length === 0;
       document.getElementById("nessun-personaggio").hidden = !nessuno || !dati.creazione_aperta;
@@ -170,23 +195,42 @@
       if (dati.master_crea_schede) {
         document.getElementById("apri-creazione-frase").textContent = "Raccontalo al master, o scegli tu passo passo";
       }
-      for (const [chiave, p] of Object.entries(dati.personaggi)) {
-        // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
-        // telefono resta selezionabile (magari e' il tuo, ricaricato), ma si vede.
-        const pulsante = document.createElement("button");
-        pulsante.innerHTML = "<strong></strong><span></span>";
-        pulsante.querySelector("strong").textContent = p.nome;
-        pulsante.querySelector("span").textContent = p.descrizione;
-        if (p.occupato) {
-          pulsante.className = "secondario";
-          pulsante.insertAdjacentHTML("beforeend", "<em>Già al tavolo</em>");
-        }
-        pulsante.addEventListener("click", () => {
+      scelta.replaceChildren(...Object.entries(dati.personaggi).map(([chiave, p]) => {
+        // Chi e' gia' preso da un altro telefono resta selezionabile (magari e'
+        // il tuo, ricaricato), ma si vede.
+        const carta = cartaPersonaggio(p);
+        carta.addEventListener("click", () => {
           window.location.search = `?personaggio=${chiave}`;
         });
-        scelta.append(pulsante);
-      }
+        return carta;
+      }));
       document.getElementById("scelta").hidden = false;
+    }
+
+    // One card of the gallery: portrait, name, their line, description.
+    function cartaPersonaggio(p) {
+      const carta = document.createElement("button");
+      carta.type = "button";
+      carta.className = "carta secondario" + (p.occupato ? " occupata" : "");
+      const nome = document.createElement("strong");
+      nome.textContent = p.nome;
+      carta.append(Comic.portrait(p.nome), nome);
+      if (p.frase) {
+        const frase = document.createElement("span");
+        frase.className = "frase";
+        frase.textContent = `«${p.frase}»`;
+        carta.append(frase);
+      }
+      const descr = document.createElement("span");
+      descr.className = "descr";
+      descr.textContent = p.descrizione;
+      carta.append(descr);
+      if (p.occupato) {
+        const em = document.createElement("em");
+        em.textContent = "Già al tavolo";
+        carta.append(em);
+      }
+      return carta;
     }
 
     // La creazione del personaggio: un passo per schermata, con pulsanti grandi.
