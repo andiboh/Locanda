@@ -10,6 +10,16 @@ con la storia sulla TV, la scheda sul telefono e, presto, un master Claude.
   da uno a cinque giocatori con personaggi gia' pronti, per vedere come funziona la
   Locanda. Le campagne si possono fissare in cima all'elenco con la puntina. La campagna si apre in una **stanza**, che
   mostra un codice di quattro lettere.
+- Prima di tutto la TV **racconta la storia** che i viandanti stanno per vivere, letta
+  ad alta voce; solo dopo i telefoni aprono la **galleria dei personaggi**, ognuno con
+  ritratto, nome e una sua frase.
+- Si può giocare **a squadre**, fino a venti persone: sulla TV si dice quante sono, il
+  programma forma fino a cinque squadre di al massimo quattro persone, e ogni squadra usa
+  un solo telefono. Il master estrae a caso il capogruppo, che scrive per tutti, e a volte
+  chiede direttamente a un singolo. Se nessuno risponde entro il tempo scelto, il master
+  va avanti, e un tiro non fatto lo tira la Locanda.
+- In combattimento la mappa va **a turni**: ci si muove solo nel proprio turno, al
+  massimo della propria velocità, e dopo l'azione si resta fermi fino al turno dopo.
 - Ogni giocatore entra dal telefono con quel codice, o inquadrando il QR, e sceglie il
   suo personaggio, oppure **lo crea da zero** in due modi: passo passo (classe, specie,
   origine e due righe su com'e'), oppure **a parole**, raccontando che personaggio vorrebbe:

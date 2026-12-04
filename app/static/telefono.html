@@ -12,10 +12,48 @@
   <main class="telefono">
 
     <!-- Primo momento: scegli il tuo personaggio -->
+    <!-- Before the characters, the story: the phone waits while the TV tells it -->
+    <section id="ascolta-storia" class="pannello ascolta-storia" hidden>
+      <h1>Ascoltate la storia</h1>
+      <p>Il master sta raccontando sulla TV la storia che vi aspetta.</p>
+      <p class="tenue">Appena finisce, qui comparirà la galleria dei personaggi.</p>
+    </section>
+
+    <!-- Playing in teams: first the phone chooses its team -->
+    <section id="scelta-squadra" class="scelta scelta-squadra" hidden>
+      <h1>Scegli la tua squadra</h1>
+      <p class="tenue">Un telefono per squadra. Poi vi passate il telefono e ognuno aggiunge il suo personaggio.</p>
+      <p id="nessuna-squadra" class="tenue" hidden>La TV non ha ancora formato le squadre: scegliete sulla TV quante persone giocano.</p>
+      <div id="elenco-squadre" class="scelta"></div>
+    </section>
+
+    <!-- The team phone before the game: who is in the team -->
+    <section id="squadra-setup" class="scelta" hidden>
+      <div class="testata-squadra">
+        <h1 id="squadra-nome"></h1>
+        <p id="squadra-frase" class="tenue"></p>
+      </div>
+      <div id="membri" class="elenco-membri"></div>
+      <button type="button" id="aggiungi-persona"><strong>Aggiungi una persona</strong><span>Il tuo nome e il tuo personaggio</span></button>
+      <div id="nuova-persona" class="pannello crea" hidden>
+        <div id="nomi-estratti" class="nomi-estratti"></div>
+        <label>Come ti chiami?
+          <input id="persona-nome" maxlength="40" autocomplete="off" placeholder="Il tuo nome">
+        </label>
+        <label class="piccolo-check"><input type="checkbox" id="persona-piccolo"> È un bambino o una bambina piccola</label>
+        <p class="tenue">Ora tocca il tuo personaggio.</p>
+        <div id="galleria-squadra" class="galleria"></div>
+        <button type="button" id="crea-per-squadra" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span>Se nessuno di questi fa per te</span></button>
+        <button type="button" id="annulla-persona" class="secondario">Annulla</button>
+      </div>
+      <p id="errore-squadra" class="errore"></p>
+      <button type="button" id="squadra-pronta" hidden><strong>Siamo pronti</strong><span>Il master sceglie a caso chi tiene il telefono</span></button>
+    </section>
+
     <section id="scelta" class="scelta" hidden>
       <h1>Scegli il tuo personaggio</h1>
       <p id="nessun-personaggio" class="tenue" hidden>Non ci sono ancora personaggi: crea il tuo.</p>
-      <div id="elenco-personaggi" class="scelta"></div>
+      <div id="elenco-personaggi" class="galleria"></div>
       <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span id="apri-creazione-frase">Scegli classe, specie e origine, una cosa alla volta</span></button>
     </section>
 
@@ -47,6 +85,13 @@
       </div>
       <p id="aspetta" class="pannello tenue aspetta" hidden>Sei pronto. Aspettiamo gli altri giocatori...</p>
 
+      <!-- The team phone in the game: the team, its captain, and whose sheet is shown -->
+      <div id="testata-gioco" class="pannello testata-squadra" hidden>
+        <h1 id="gioco-squadra"></h1>
+        <p id="gioco-capo" class="tenue"></p>
+        <div id="chi-scrive" class="chi-scrive" role="group" aria-label="Di chi è la scheda"></div>
+      </div>
+
       <!-- La mappa del combattimento: compare quando ci sono nemici in scena -->
       <div id="sezione-mappa" class="pannello sezione-mappa" hidden>
         <div id="mappa-telefono" class="mappa-telefono"></div>
@@ -72,8 +117,9 @@
       </details>
 
       <form id="azione" class="pannello modulo-azione" hidden>
-        <label for="testo">Cosa fai?</label>
+        <label for="testo" id="etichetta-azione">Cosa fai?</label>
         <p id="di-turno" class="tenue piccolo" hidden></p>
+        <p id="tempo-azione" class="conto-alla-rovescia piccolo" hidden></p>
         <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
         <div class="pulsanti">
           <button type="submit">Invia</button>
@@ -120,6 +166,7 @@
       <p id="dado-titolo" class="tenue"></p>
       <p id="dado-motivo" class="motivo"></p>
       <p id="dado-soglia" class="soglia"></p>
+      <p id="dado-tempo" class="conto-alla-rovescia" hidden></p>
       <div id="dado-faccia" class="faccia-dado" aria-live="polite"></div>
       <p id="dado-dettaglio" class="tenue"></p>
       <!-- Con i dadi veri: il giocatore tira sul tavolo e scrive qui il numero -->
@@ -135,18 +182,29 @@
   <script src="/static/comune.js"></script>
   <script src="/static/narratore.js"></script>
   <script src="/static/mappa.js"></script>
+  <script src="/static/comic.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
     const personaggio = parametri.get("personaggio");
+    // A team phone: it speaks for all the members of its team.
+    const squadraTelefono = parametri.get("squadra");
+    // How a team phone adds a member: set by avviaGioco, used by the creation
+    // of a new character. Declared here, before avviaGioco runs.
+    let teamAdd = null;
 
-    if (!personaggio) {
+    if (squadraTelefono) {
+      avviaGioco(null, squadraTelefono);
+    } else if (!personaggio) {
       mostraScelta();
     } else {
       avviaGioco(personaggio);
     }
 
-    // Mostra un pulsante grande per ogni personaggio della stanza.
+    // The gallery: a card for every character of the room, with portrait, name,
+    // their own line and description. But first the story: while the TV tells
+    // it (story_phase), the phone waits, and opens the gallery when it is over.
+    let inStory = null;
     async function mostraScelta() {
       const risposta = await fetch(`/api/stanze/${codice}`);
       if (!risposta.ok) {
@@ -155,12 +213,39 @@
       }
       const dati = await risposta.json();
       applicaTema(dati.tema);
-      // Anche mentre si sceglie il personaggio ascoltiamo la stanza, solo per il
-      // tema: se la TV lo cambia, cambia subito anche qui.
-      apriCanale(codice, {}, (messaggio) => {
-        if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
-        else if (messaggio.tipo === "stato") applicaTema(messaggio.stato.tema);
-      });
+      if (inStory === null) {
+        // Anche mentre si sceglie il personaggio ascoltiamo la stanza: il tema,
+        // la fine della storia, che apre la galleria, e le squadre. The phone
+        // connects as a spectator: it listens, but it is not a TV.
+        let teamsSeen = null;
+        apriCanale(codice, { spettatore: 1 }, (messaggio) => {
+          if (messaggio.tipo === "tema") applicaTema(messaggio.tema);
+          else if (messaggio.tipo === "stato") {
+            applicaTema(messaggio.stato.tema);
+            const story = Boolean(messaggio.stato.story_phase);
+            const teamsNow = JSON.stringify([messaggio.stato.play_mode, messaggio.stato.teams.map((t) => [t.id, t.membri.length, t.persone || []])]);
+            if ((inStory !== null && story !== inStory) || (teamsSeen !== null && teamsNow !== teamsSeen)) mostraScelta();
+            teamsSeen = teamsNow;
+          }
+        });
+      }
+      inStory = Boolean(dati.story_phase);
+      const teamsMode = dati.play_mode === "teams";
+      document.getElementById("scelta-squadra").hidden = !teamsMode;
+      if (teamsMode) {
+        // In teams the story is heard by the team, on its own phone: first the team.
+        document.getElementById("ascolta-storia").hidden = true;
+        document.getElementById("scelta").hidden = true;
+        drawTeamChoice(dati.teams);
+        return;
+      }
+      document.getElementById("ascolta-storia").hidden = !inStory;
+      if (inStory) {
+        document.getElementById("scelta").hidden = true;
+        return;
+      }
+      if (!document.getElementById("crea").hidden) return;  // creating a character: do not interrupt
+      Comic.update({ portraits: dati.portraits || {} }, codice);
       const scelta = document.getElementById("elenco-personaggi");
       const nessuno = Object.keys(dati.personaggi).length === 0;
       document.getElementById("nessun-personaggio").hidden = !nessuno || !dati.creazione_aperta;
@@ -170,23 +255,64 @@
       if (dati.master_crea_schede) {
         document.getElementById("apri-creazione-frase").textContent = "Raccontalo al master, o scegli tu passo passo";
       }
-      for (const [chiave, p] of Object.entries(dati.personaggi)) {
-        // Nome grande, descrizione sotto. Chi e' gia' preso da un altro
-        // telefono resta selezionabile (magari e' il tuo, ricaricato), ma si vede.
-        const pulsante = document.createElement("button");
-        pulsante.innerHTML = "<strong></strong><span></span>";
-        pulsante.querySelector("strong").textContent = p.nome;
-        pulsante.querySelector("span").textContent = p.descrizione;
-        if (p.occupato) {
-          pulsante.className = "secondario";
-          pulsante.insertAdjacentHTML("beforeend", "<em>Già al tavolo</em>");
-        }
-        pulsante.addEventListener("click", () => {
+      scelta.replaceChildren(...Object.entries(dati.personaggi).map(([chiave, p]) => {
+        // Chi e' gia' preso da un altro telefono resta selezionabile (magari e'
+        // il tuo, ricaricato), ma si vede.
+        const carta = cartaPersonaggio(p);
+        carta.addEventListener("click", () => {
           window.location.search = `?personaggio=${chiave}`;
         });
-        scelta.append(pulsante);
-      }
+        return carta;
+      }));
       document.getElementById("scelta").hidden = false;
+    }
+
+    const IN_LETTERE = ["zero", "una", "due", "tre", "quattro", "cinque"];
+
+    // One button per team, with its colour and how many have joined.
+    function drawTeamChoice(squadre) {
+      document.getElementById("nessuna-squadra").hidden = squadre.length > 0;
+      document.getElementById("elenco-squadre").replaceChildren(...squadre.map((t) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "squadra secondario";
+        b.style.setProperty("--colore-squadra", t.colore);
+        b.innerHTML = "<strong></strong><span></span>";
+        b.querySelector("strong").textContent = t.nome;
+        b.querySelector("span").textContent = (t.persone || []).length
+          ? t.persone.join(", ")
+          : t.membri.length
+          ? `Già dentro: ${IN_LETTERE[t.membri.length]} su ${IN_LETTERE[t.posti]}`
+          : `Per ${IN_LETTERE[t.posti]} persone`;
+        b.addEventListener("click", () => { window.location.search = `?squadra=${t.id}`; });
+        return b;
+      }));
+    }
+
+    // One card of the gallery: portrait, name, their line, description.
+    function cartaPersonaggio(p) {
+      const carta = document.createElement("button");
+      carta.type = "button";
+      carta.className = "carta secondario" + (p.occupato ? " occupata" : "");
+      const nome = document.createElement("strong");
+      nome.textContent = p.nome;
+      carta.append(Comic.portrait(p.nome), nome);
+      if (p.frase) {
+        const frase = document.createElement("span");
+        frase.className = "frase";
+        frase.textContent = `«${p.frase}»`;
+        carta.append(frase);
+      }
+      const descr = document.createElement("span");
+      descr.className = "descr";
+      descr.textContent = p.descrizione;
+      carta.append(descr);
+      if (p.occupato) {
+        const em = document.createElement("em");
+        em.textContent = "Già al tavolo";
+        carta.append(em);
+      }
+      return carta;
     }
 
     // La creazione del personaggio: un passo per schermata, con pulsanti grandi.
@@ -346,7 +472,7 @@
 
     function chiudiCreazione() {
       document.getElementById("crea").hidden = true;
-      document.getElementById("scelta").hidden = false;
+      document.getElementById(squadraTelefono ? "squadra-setup" : "scelta").hidden = false;
     }
 
     function campo(chiave, etichettaTesto, segnaposto) {
@@ -411,6 +537,7 @@
       conClaude = claude;
       if (!catalogo) catalogo = await (await fetch("/api/creazione")).json();
       document.getElementById("scelta").hidden = true;
+      document.getElementById("squadra-setup").hidden = true;
       document.getElementById("crea").hidden = false;
       if (claude) sceltaModo();
       else { passi = PASSI_PASSO; vaiAlPasso(0); }
@@ -473,7 +600,12 @@
       const gioca = document.createElement("button");
       gioca.type = "button";
       gioca.textContent = "Gioco con questo personaggio";
-      gioca.addEventListener("click", () => { window.location.search = `?personaggio=${chiave}`; });
+      gioca.addEventListener("click", () => {
+        if (!squadraTelefono) { window.location.search = `?personaggio=${chiave}`; return; }
+        // On a team phone the new character joins the team, with the person's name.
+        teamAddMember(chiave, bozza.giocatore);
+        chiudiCreazione();
+      });
       const rifai = document.createElement("button");
       rifai.type = "button";
       rifai.className = "secondario";
@@ -491,8 +623,24 @@
       corpo.append(pulsanti);
     }
 
-    function avviaGioco(chiave) {
-      document.getElementById("gioco").hidden = false;
+    // The game. chiave: the character of a single phone. teamId: a team phone,
+    // which shows one member at a time ("attivo") and speaks for all of them.
+    function teamAddMember(key, name, small = false) {
+      if (teamAdd) teamAdd(key, name, small);
+    }
+
+    function avviaGioco(chiave, teamId = null) {
+      document.getElementById("gioco").hidden = !!teamId;
+      let attivo = chiave;       // whose sheet is shown, and who speaks
+      let ultimoStato = null;
+      let infoStanza = null;     // from /api/stanze: can the master write sheets?
+      const myTeam = (stato) => (stato.teams || []).find((t) => t.id === teamId);
+      const mine = (k) => (teamId ? (myTeam(ultimoStato || {})?.membri || []).includes(k) : k === chiave);
+      const nameOf = (k) => (ultimoStato && ultimoStato.personaggi[k] ? ultimoStato.personaggi[k].nome : k);
+      if (teamId) {
+        fetch(`/api/stanze/${codice}`).then((r) => r.json()).then((d) => { infoStanza = d; });
+        teamAdd = (key, name, small) => canale.invia({ tipo: "aggiungi_membro", personaggio: key, giocatore: name, piccolo: small });
+      }
 
       // La sessione in cui il telefono e' entrato. Se il telefono era spento (o
       // in standby) quando la TV ha chiuso la serata, il messaggio di chiusura
@@ -510,59 +658,266 @@
       }
 
       // Tocchi la tua pedina, poi un quadretto chiaro: il server controlla e la sposta.
+      // A team phone moves the pawns of all its members.
       const mappaTelefono = Mappa.crea(document.getElementById("mappa-telefono"), {
-        mia: `pg:${chiave}`,
+        mia: teamId ? (chi) => chi.startsWith("pg:") && mine(chi.slice(3)) : `pg:${chiave}`,
         legenda: document.getElementById("legenda-mappa"),
-        sposta: (chi, x, y) => canale.invia({ tipo: "muovi", x, y }),
+        sposta: (chi, x, y) => canale.invia({ tipo: "muovi", chi: chi.slice(3), x, y }),
       });
 
-      const canale = apriCanale(codice, { personaggio: chiave }, (messaggio) => {
+      const canale = apriCanale(codice, teamId ? { squadra: teamId } : { personaggio: chiave }, (messaggio) => {
         if (messaggio.tipo === "tema") {
           applicaTema(messaggio.tema);
         } else if (messaggio.tipo === "stato") {
-          if (sessioneIniziale === null) sessioneIniziale = messaggio.stato.sessione;
-          if (messaggio.stato.sessione > sessioneIniziale) { fineSerata(); return; }
-          applicaTema(messaggio.stato.tema);
-          disegnaScheda(messaggio.stato.personaggi[chiave]);
-          disegnaMomento(messaggio.stato);
-          disegnaRacconto(messaggio.stato);
-          disegnaTurno(messaggio.stato);
-          document.getElementById("sezione-mappa").hidden = !messaggio.stato.mappa;
-          mappaTelefono.aggiorna(messaggio.stato);
+          const stato = messaggio.stato;
+          if (sessioneIniziale === null) sessioneIniziale = stato.sessione;
+          if (stato.sessione > sessioneIniziale) { fineSerata(); return; }
+          ultimoStato = stato;
+          applicaTema(stato.tema);
+          Comic.update(stato, codice);
+          if (teamId && !drawTeam(stato)) return;
+          disegnaScheda(stato.personaggi[attivo]);
+          disegnaMomento(stato);
+          disegnaRacconto(stato);
+          disegnaTurno(stato);
+          document.getElementById("sezione-mappa").hidden = !stato.mappa;
+          mappaTelefono.aggiorna(stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           fineSerata();
+        } else if (messaggio.tipo === "errore") {
+          document.getElementById("errore-squadra").textContent = messaggio.testo;
         } else if (messaggio.tipo === "voce") {
           aggiungiAlRacconto(messaggio.voce, true);
         }
-        if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado"
-                   && messaggio.voce.autore === document.getElementById("nome").textContent) {
+        if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado" && ultimoStato
+            && Object.keys(ultimoStato.personaggi).some((k) => mine(k) && nameOf(k) === messaggio.voce.autore)) {
           document.getElementById("ultimo-dado").textContent = testoDado(messaggio.voce);
           mostraRisultato(messaggio.voce);
         }
       });
 
+      // The team phone. Before the game: who is in the team (setup). During
+      // the game: the team, its captain and a button per member to see their
+      // sheet. Returns false while the phone shows the setup, not the game.
+      function drawTeam(stato) {
+        const team = myTeam(stato);
+        if (!team) {
+          // The team is gone (the TV changed the number of people): choose again.
+          window.location.search = "";
+          return false;
+        }
+        if (!attivo || !team.membri.includes(attivo)) attivo = team.capogruppo || team.membri[0] || null;
+        const setup = !team.pronta && !stato.iniziata;
+        document.getElementById("gioco").hidden = setup;
+        if (setup) {
+          if (document.getElementById("crea").hidden) drawSetup(stato, team);
+          return false;
+        }
+        document.getElementById("squadra-setup").hidden = true;
+        document.getElementById("ascolta-storia").hidden = true;
+        const testata = document.getElementById("testata-gioco");
+        testata.hidden = false;
+        testata.style.setProperty("--colore-squadra", team.colore);
+        document.getElementById("gioco-squadra").textContent = team.nome;
+        const capo = stato.personaggi[team.capogruppo] || {};
+        document.getElementById("gioco-capo").textContent = team.capogruppo
+          ? `Capogruppo: ${capo.giocatore || capo.nome}. Tiene il telefono e scrive per la squadra.` : "";
+        document.getElementById("chi-scrive").replaceChildren(...team.membri.map((k) => {
+          const p = stato.personaggi[k];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "secondario";
+          b.setAttribute("aria-pressed", k === attivo);
+          const nome = document.createElement("span");
+          nome.textContent = p.nome;
+          const chi = document.createElement("small");
+          chi.textContent = p.giocatore || "";
+          b.append(Comic.portrait(p.nome), nome, chi);
+          b.addEventListener("click", () => { attivo = k; ridisegna(); });
+          return b;
+        }));
+        return true;
+      }
+      function ridisegna() {
+        if (!ultimoStato) return;
+        if (teamId && !drawTeam(ultimoStato)) return;
+        disegnaScheda(ultimoStato.personaggi[attivo]);
+        disegnaMomento(ultimoStato);
+        disegnaTurno(ultimoStato);
+      }
+
+      // Setup: the members so far, "Aggiungi una persona" with the gallery of
+      // free characters, and "Siamo pronti".
+      function drawSetup(stato, team) {
+        const story = Boolean(stato.story_phase);
+        document.getElementById("ascolta-storia").hidden = !story;
+        const box = document.getElementById("squadra-setup");
+        box.hidden = story;
+        if (story) return;
+        box.querySelector(".testata-squadra").style.setProperty("--colore-squadra", team.colore);
+        document.getElementById("squadra-nome").textContent = team.nome;
+        const n = team.membri.length;
+        document.getElementById("squadra-frase").textContent = n >= 4
+          ? "La squadra è al completo: quattro persone al massimo."
+          : (team.persone || []).length
+          ? `Siete ${team.persone.join(", ")}. Passatevi il telefono: ognuno tocca il suo nome e sceglie il suo personaggio.`
+          : `Siete in ${IN_LETTERE[team.posti] || team.posti}. Passatevi il telefono: ognuno aggiunge il suo nome e il suo personaggio.`;
+        document.getElementById("membri").replaceChildren(...team.membri.map((k) => {
+          const p = stato.personaggi[k];
+          const riga = document.createElement("div");
+          riga.className = "membro pannello";
+          const testo = document.createElement("span");
+          const nome = document.createElement("strong");
+          nome.textContent = p.nome;
+          const chi = document.createElement("small");
+          chi.textContent = [p.giocatore, p.piccolo ? "bimbo o bimba" : ""].filter(Boolean).join(", ");
+          testo.append(nome, chi);
+          const togli = document.createElement("button");
+          togli.type = "button";
+          togli.className = "secondario piccolo";
+          togli.textContent = "Togli";
+          togli.addEventListener("click", () => canale.invia({ tipo: "togli_membro", personaggio: k }));
+          riga.append(Comic.portrait(p.nome), testo, togli);
+          return riga;
+        }));
+        document.getElementById("aggiungi-persona").hidden = n >= 4 || !document.getElementById("nuova-persona").hidden;
+        document.getElementById("squadra-pronta").hidden = n === 0 || !document.getElementById("nuova-persona").hidden;
+        // Drawn on the TV: the names of this team still without a character,
+        // one tap to fill the name.
+        const used = new Set(team.membri.map((k) => (stato.personaggi[k].giocatore || "").toLowerCase()));
+        document.getElementById("nomi-estratti").replaceChildren(...(team.persone || [])
+          .filter((n) => !used.has(n.toLowerCase()))
+          .map((n) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "secondario piccolo";
+            b.textContent = n;
+            b.setAttribute("aria-pressed", document.getElementById("persona-nome").value === n);
+            b.addEventListener("click", () => {
+              document.getElementById("persona-nome").value = n;
+              document.getElementById("errore-squadra").textContent = "";
+              drawTeam(ultimoStato);
+            });
+            return b;
+          }));
+        // The gallery: the characters nobody has taken yet, in any team.
+        const presi = new Set((stato.teams || []).flatMap((t) => t.membri));
+        document.getElementById("galleria-squadra").replaceChildren(...Object.entries(stato.personaggi)
+          .filter(([k]) => !presi.has(k))
+          .map(([k, p]) => {
+            const carta = cartaPersonaggio(p);
+            carta.addEventListener("click", () => {
+              const nome = document.getElementById("persona-nome").value.trim();
+              if (!nome) {
+                document.getElementById("errore-squadra").textContent = "Prima scrivi il tuo nome.";
+                document.getElementById("persona-nome").focus();
+                return;
+              }
+              canale.invia({ tipo: "aggiungi_membro", personaggio: k, giocatore: nome,
+                             piccolo: document.getElementById("persona-piccolo").checked });
+              chiudiPersona();
+            });
+            return carta;
+          }));
+        document.getElementById("crea-per-squadra").hidden = !(infoStanza && infoStanza.creazione_aperta);
+      }
+      function chiudiPersona() {
+        document.getElementById("nuova-persona").hidden = true;
+        document.getElementById("persona-nome").value = "";
+        document.getElementById("persona-piccolo").checked = false;
+        document.getElementById("errore-squadra").textContent = "";
+        if (ultimoStato) drawTeam(ultimoStato);
+      }
+      if (teamId) {
+        document.getElementById("aggiungi-persona").addEventListener("click", () => {
+          document.getElementById("nuova-persona").hidden = false;
+          document.getElementById("errore-squadra").textContent = "";
+          if (ultimoStato) drawTeam(ultimoStato);
+          document.getElementById("persona-nome").focus();
+        });
+        document.getElementById("annulla-persona").addEventListener("click", chiudiPersona);
+        document.getElementById("squadra-pronta").addEventListener("click", () => canale.invia({ tipo: "squadra_pronta" }));
+        document.getElementById("crea-per-squadra").addEventListener("click", () => {
+          // The new character takes the name and the "small" box typed here.
+          bozza.giocatore = document.getElementById("persona-nome").value.trim();
+          const piccolo = document.getElementById("persona-piccolo").checked;
+          teamAdd = (key, name) => canale.invia({ tipo: "aggiungi_membro", personaggio: key, giocatore: name, piccolo });
+          document.getElementById("nuova-persona").hidden = true;
+          apriCreazione(Boolean(infoStanza && infoStanza.master_crea_schede));
+        });
+      }
+
       // Il turno: se il master ha chiesto ad altri, o hai gia' scritto, aspetti.
+      let switchedFor = null;    // the turn in which the phone already passed to the member asked
       function disegnaTurno(stato) {
         const attesi = stato.attesi || [];
-        const nomi = (lista) => lista.map((k) => stato.personaggi[k]?.nome || k).join(", ");
+        const scritti = stato.hanno_scritto || [];
+        const nomi = (lista) => lista.map((k) => whoIs(stato, k)).join(", ");
         let avviso = "";
-        if (attesi.length && !attesi.includes(chiave)) avviso = `Il master ora aspetta ${nomi(attesi)}.`;
-        else if ((stato.hanno_scritto || []).includes(chiave)) {
-          const mancano = attesi.filter((k) => !stato.hanno_scritto.includes(k));
+        let etichetta = "Cosa fai?";
+        if (teamId) {
+          const team = myTeam(stato);
+          const actor = `squadra:${teamId}`;
+          const waiting = attesi.filter((k) => !scritti.includes(k));
+          const member = team.membri.find((k) => waiting.includes(k));
+          etichetta = "Cosa fa la squadra?";
+          if (!attesi.length || waiting.includes(actor)) {
+            if (attesi.length) etichetta = "Tocca alla vostra squadra: cosa fate?";
+          } else if (member) {
+            const p = stato.personaggi[member];
+            etichetta = `Il master chiede a ${p.nome}${p.giocatore ? `, cioè ${p.giocatore}` : ""}: cosa fa?`;
+            // Once per turn the phone shows that member's sheet by itself.
+            const firma = JSON.stringify(attesi);
+            if (switchedFor !== firma && attivo !== member) { switchedFor = firma; attivo = member; ridisegna(); return; }
+          } else if (scritti.includes(actor) || team.membri.some((k) => scritti.includes(k))) {
+            avviso = `Avete scritto. Aspettiamo ${nomi(waiting)}.`;
+          } else {
+            avviso = `Il master ora aspetta ${nomi(attesi)}.`;
+          }
+        } else if (attesi.length && !attesi.includes(chiave)) avviso = `Il master ora aspetta ${nomi(attesi)}.`;
+        else if (scritti.includes(chiave)) {
+          const mancano = attesi.filter((k) => !scritti.includes(k));
           avviso = `Hai scritto. Aspettiamo ${nomi(mancano)}.`;
         }
+        document.getElementById("etichetta-azione").textContent = etichetta;
         const nota = document.getElementById("di-turno");
         nota.textContent = avviso;
         nota.hidden = !avviso;
         document.getElementById("testo").disabled = !!avviso;
         document.querySelector("#azione button[type=submit]").disabled = !!avviso;
+        // The safety net: how long is left to answer.
+        countdownEnd = stato.countdown === null || stato.countdown === undefined
+          ? null : Date.now() + stato.countdown * 1000;
+        mostraTempo();
       }
+      // "squadra:rossa" becomes "Squadra Rossa"; a character key becomes its name.
+      function whoIs(stato, key) {
+        if (key.startsWith("squadra:")) {
+          const team = (stato.teams || []).find((t) => `squadra:${t.id}` === key);
+          return team ? team.nome : key;
+        }
+        return stato.personaggi[key]?.nome || key;
+      }
+      // The countdown: the server says the seconds left, the phone counts down by itself.
+      let countdownEnd = null;
+      function mostraTempo() {
+        const left = countdownEnd ? Math.max(0, Math.round((countdownEnd - Date.now()) / 1000)) : null;
+        const testo = left === null ? "" : `Tempo per rispondere: ancora ${left} secondi.`;
+        for (const id of ["tempo-azione", "dado-tempo"]) {
+          const el = document.getElementById(id);
+          el.textContent = testo;
+          el.hidden = !testo;
+        }
+      }
+      setInterval(mostraTempo, 1000);
 
       document.getElementById("azione").addEventListener("submit", (evento) => {
         evento.preventDefault();
         const campo = document.getElementById("testo");
         const testo = campo.value.trim();
-        if (testo && canale.invia({ tipo: "azione", testo })) {
+        // On a team phone the member shown is the one who speaks.
+        const messaggio = teamId ? { tipo: "azione", testo, chi: attivo } : { tipo: "azione", testo };
+        if (testo && canale.invia(messaggio)) {
           campo.value = "";
         }
       });
@@ -572,7 +927,7 @@
         b.type = "button";
         b.className = "secondario";
         b.textContent = `d${facce}`;
-        b.addEventListener("click", () => lancia(facce, { tipo: "dado", facce }));
+        b.addEventListener("click", () => lancia(facce, teamId ? { tipo: "dado", facce, chi: attivo } : { tipo: "dado", facce }));
         return b;
       }));
 
@@ -615,16 +970,18 @@
         document.getElementById("dado-soglia").textContent = tiro.cd ? `Serve almeno ${tiro.cd}` : "";
         document.getElementById("dado-esito").textContent = "";
         fermaAnimazione();
+        // On a team phone: who must roll, by name, so the phone goes to the right hands.
+        const perChi = teamId ? `Tocca a ${tiro.nome}: ` : "";
         if (tiro.numero > 1) {
-          document.getElementById("dado-titolo").textContent = fatti.length
-            ? `Dado ${fatti.length + 1} di ${tiro.numero}` : "Il master chiede un tiro";
+          document.getElementById("dado-titolo").textContent = perChi + (fatti.length
+            ? `dado ${fatti.length + 1} di ${tiro.numero}` : "il master chiede un tiro");
           faccia.textContent = fatti.length ? fatti[fatti.length - 1] : `d${tiro.facce}`;
           document.getElementById("dado-dettaglio").textContent = fatti.length
             ? `Finora: ${elenca(fatti)}.${bonus ? ` Alla fine ${bonus}.` : ""}`
             : `Tiri ${tiro.numero} d${tiro.facce}, uno alla volta.${bonus ? ` Alla fine ${bonus}.` : ""}`;
           pulsanteTira.textContent = `Tira il dado ${fatti.length + 1} di ${tiro.numero}`;
         } else {
-          document.getElementById("dado-titolo").textContent = "Il master chiede un tiro";
+          document.getElementById("dado-titolo").textContent = perChi ? `${perChi}il master chiede un tiro` : "Il master chiede un tiro";
           faccia.textContent = `d${tiro.facce}`;
           document.getElementById("dado-dettaglio").textContent = `Tiri un d${tiro.facce}${bonus ? `, ${bonus}` : ""}.`;
           pulsanteTira.textContent = "Tira!";
@@ -739,8 +1096,13 @@
       // Cosa mostrare adesso: il pulsante Inizia, l'attesa degli altri, il
       // modulo delle azioni, e in cima il tiro se il master lo chiede a te.
       function disegnaMomento(stato) {
-        const seduto = stato.al_tavolo.includes(chiave);
-        document.getElementById("pronto").hidden = seduto;
+        const team = teamId ? myTeam(stato) : null;
+        const seduto = team ? team.pronta : stato.al_tavolo.includes(chiave);
+        document.getElementById("pronto").hidden = seduto || !!team;
+        if (team) {
+          document.getElementById("aspetta").textContent =
+            "La squadra è pronta. Il telefono passa al capogruppo. Aspettiamo le altre squadre...";
+        }
         document.getElementById("pronto-testo").textContent = stato.iniziata
           ? "La partita è già cominciata. Premi per unirti al tavolo."
           : "Questa è la tua scheda. Quando sei pronto, premi Inizia: il master comincia quando ci siete tutti.";
@@ -760,7 +1122,13 @@
         // Il tiro chiesto a me. Durante il lancio o mentre guardo il risultato
         // non cambiamo la finestra: la richiesta nuova compare dopo OK.
         const tiro = stato.tiro_atteso;
-        tiroRichiesto = tiro && tiro.personaggio === chiave ? tiro : null;
+        tiroRichiesto = tiro && mine(tiro.personaggio) ? tiro : null;
+        if (tiroRichiesto && teamId && attivo !== tiro.personaggio) {
+          // The roll is for another member: the phone shows their sheet.
+          attivo = tiro.personaggio;
+          drawTeam(stato);
+          disegnaScheda(stato.personaggi[attivo]);
+        }
         if (fase === "chiusa" && tiroRichiesto) mostraRichiesta(tiroRichiesto);
         else if (fase === "rotola" && tiroRichiesto && (tiroRichiesto.tiri_fatti || []).length > fattiAlLancio) {
           // Un dado fatto, ne mancano altri: finito il lancio, si chiede il prossimo.

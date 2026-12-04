@@ -16,13 +16,15 @@ Senza chiave API il master resta spento e la Locanda funziona come prima:
 le azioni compaiono sulla TV, ma nessuno risponde.
 """
 
+import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, creazione, dadi, mappa as mappe
+from app import campagne, creazione, dadi, mappa as mappe, prologue, teams as squadre
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -146,6 +148,11 @@ freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi co
 giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemico. Nello stato \
 trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
 togli_nemici la mappa sparisce.
+- Il combattimento va a turni, in ordine di iniziativa. Con la riga Tocca a chiama un personaggio \
+alla volta, o una squadra alla volta: solo chi e' di turno puo' muovere la sua pedina dal \
+telefono, al massimo della sua velocita', poi scrive la sua azione e resta fermo fino al turno \
+dopo. Ogni nemico si muove una volta sola per turno, al massimo della sua velocita'. Le posizioni \
+nello stato sono sempre quelle vere: fidati di quelle.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
 piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
@@ -186,6 +193,14 @@ def sistema(stanza: Stanza) -> str:
     testo += f"\n\n# Schede dei personaggi\n\n{schede}"
     fine = FINE_DEMO if stanza.campagna == campagne.ID_DEMO else FINE_CAPITOLO
     testo += f"\n\n# Quando un'avventura finisce\n\n{fine}"
+    # Teams and small children: fixed once the game starts, so the cache still works.
+    if stanza.play_mode == "teams":
+        in_teams = squadre.for_master(stanza.teams, stanza.personaggi)
+        if in_teams:
+            testo += f"\n\n# Si gioca a squadre\n\n{in_teams}"
+    small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
+    if small:
+        testo += f"\n\n# Bambini al tavolo\n\n{small}"
     return testo
 
 
@@ -252,9 +267,15 @@ def scheda_testo(p: dict) -> str:
 def apertura(stanza: Stanza) -> str:
     """Il primo messaggio della sessione, quando tutti hanno premuto Inizia."""
     nomi = ", ".join(stanza.personaggi[k]["nome"] for k in stanza.partecipanti) or "nessuno"
+    if stanza.play_mode == "teams" and squadre.playing(stanza.teams):
+        # In teams: who is in which team, so the opening can present them team by team.
+        nomi = "; ".join(f"{t['nome']}, con " + ", ".join(stanza.personaggi[k]["nome"] for k in t["membri"])
+                         for t in squadre.playing(stanza.teams))
     if stanza.sessione == 1:
-        return (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
-                "personaggio e apri la prima scena.")
+        testo = (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
+                 "personaggio e apri la prima scena.")
+        heard = prologue.for_opening(stanza)
+        return f"{testo}\n\n{heard}" if heard else testo
     return (f"[Inizio della sessione {stanza.sessione}] Al tavolo ci sono: {nomi}. Ricorda in "
             "poche frasi dove eravate rimasti, poi riapri la scena.")
 
@@ -361,8 +382,9 @@ def strumenti(stanza: Stanza) -> list[dict]:
                                 "nome": {"type": "string", "description": "Breve, per esempio: Topo gigante."},
                                 "tipo": {"type": "string", "enum": sorted(TIPI_NEMICO)},
                                 "pf": {"type": "integer", "description": "Punti ferita massimi."},
+                                "velocita": {"type": "integer", "description": "In metri, di solito nove."},
                             },
-                            "required": ["nome", "tipo", "pf"],
+                            "required": ["nome", "tipo", "pf", "velocita"],
                             "additionalProperties": False,
                         },
                     },
@@ -448,6 +470,26 @@ def strumenti(stanza: Stanza) -> list[dict]:
 Notifica = Callable[[dict], Awaitable[None]]
 
 
+async def roll_or_time_out(stanza: Stanza, attesa, seconds: int, notifica: "Notifica") -> dict:
+    """Waits for the player's roll, but not forever: the safety net.
+
+    At a big table someone always looks away. When the time is up the Locanda
+    rolls for them, as the TV button "Tira al suo posto" would do, and the
+    story goes on. asyncio.shield keeps the promise alive when wait_for gives
+    up on it: we still need its result after rolling.
+    """
+    try:
+        return await asyncio.wait_for(asyncio.shield(attesa), seconds)
+    except asyncio.TimeoutError:
+        stanza.deadline = None
+        voce = stanza.chiudi_tiro(tutti=True)
+        if voce is not None:
+            voce["automatico"] = True
+            await notifica({"tipo": "voce", "voce": voce})
+            await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return await attesa
+
+
 async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Notifica) -> str:
     """Esegue lo strumento chiesto da Claude e restituisce il risultato come testo."""
     if nome == "chiedi_tiro":
@@ -459,9 +501,18 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         }
         dadi.tira(richiesta["facce"], numero=richiesta["numero"])  # controlla subito che il tiro sia valido
         attesa = stanza.apri_tiro(richiesta)
+        seconds = stanza.answer_seconds
+        if seconds:
+            stanza.deadline = asyncio.get_running_loop().time() + seconds
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         # Qui il turno si ferma finche' il giocatore non tira dal telefono.
-        risultato = await attesa
+        try:
+            if seconds:
+                risultato = await roll_or_time_out(stanza, attesa, seconds, notifica)
+            else:
+                risultato = await attesa
+        finally:
+            stanza.deadline = None
         esito = {"totale": risultato["totale"], "dadi": risultato["tiri"]}
         if richiesta["cd"]:
             esito["riuscito"] = risultato["totale"] >= richiesta["cd"]
@@ -491,7 +542,9 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             presenti.add(nome_nemico)
             pf = max(1, nuovo["pf"])
             tipo = nuovo["tipo"] if nuovo["tipo"] in TIPI_NEMICO else "mostro"
-            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf})
+            speed = nuovo.get("velocita") or mappe.VELOCITA_BASE
+            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf,
+                                  "velocita": max(0, min(36, int(speed)))})
         # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
         # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
         if stanza.mappa is None:
@@ -523,8 +576,16 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         if stanza.mappa is None:
             raise ValueError("Non c'e' una mappa: prima aggiungi i nemici.")
         stanza.allinea_mappa()
-        rimasta = mappe.muovi_verso(stanza.mappa, f"nemico:{dati['nome']}", f"pg:{dati['verso']}",
-                                    mappe.quadretti(max(0, int(dati.get("metri") or 9))))
+        # Turn by turn, like the players: each enemy moves once per turn, at most its speed.
+        pawn = f"nemico:{dati['nome']}"
+        enemy = next((n for n in stanza.nemici if n["nome"] == dati["nome"]), {})
+        metri = max(0, int(dati.get("metri") or 9))
+        if stanza.turn_based():
+            if pawn in stanza.moved:
+                raise ValueError(f"{dati['nome']} si e' gia' mosso in questo turno.")
+            metri = min(metri, enemy.get("velocita", mappe.VELOCITA_BASE))
+        rimasta = mappe.muovi_verso(stanza.mappa, pawn, f"pg:{dati['verso']}", mappe.quadretti(metri))
+        stanza.moved[pawn] = mappe.quadretti(metri)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"distanza_metri": rimasta * mappe.METRI_PER_QUADRETTO, "in_mischia": rimasta <= 1})
 
@@ -758,7 +819,7 @@ class Master:
 DICE_TOOLS = {"chiedi_tiro", "tira_dado"}
 
 # Words in the "Tocca a" line that mean "the first answer is enough".
-FIRST_ANSWER_WORDS = ("chiunque", "il primo", "la prima", "uno di voi", "uno solo")
+FIRST_ANSWER_WORDS = ("chiunque", "il primo", "la prima", "uno di voi", "uno solo", "una sola")
 
 
 def join_text(first: str, second: str) -> str:
@@ -771,12 +832,18 @@ def join_text(first: str, second: str) -> str:
     return f"{first} {second}"
 
 
-def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str], str]:
+def separa_turno(testo: str, nomi: dict[str, str],
+                 teams: dict[str, str] | None = None) -> tuple[str, list[str], str]:
     """Toglie dal racconto l'ultima riga "Tocca a: ..." e dice a chi tocca.
 
     nomi va dal nome del personaggio alla sua chiave. Restituisce il racconto
     pulito, le chiavi dei personaggi attesi (vuoto: chiunque puo' scrivere) e
     il modo di aspettarli: "all" (ognuno deve scrivere) o "first" (basta il primo).
+
+    teams, when playing in teams, goes from the team name ("Squadra Rossa") to
+    its key ("squadra:rossa"). A team is named by its full name or by its
+    colour alone; "tutti" and "tutte" then mean all the teams, not every
+    single character.
     """
     righe = testo.rstrip().split("\n")
     ultima = righe[-1].strip().strip("*_ ") if righe else ""
@@ -785,9 +852,15 @@ def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str], str]
     pulito = "\n".join(righe[:-1]).rstrip()
     chi = ultima.split(":", 1)[-1].lower()
     mode = "first" if any(word in chi for word in FIRST_ANSWER_WORDS) else "all"
-    attesi = [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
-    if "tutti" in chi or (mode == "first" and not attesi):
-        attesi = list(nomi.values())
+    attesi = []
+    for nome, k in (teams or {}).items():
+        colour = nome.lower().split()[-1]
+        if re.search(rf"\b{re.escape(colour)}\b", chi):
+            attesi.append(k)
+    attesi += [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
+    everyone = list(teams.values()) if teams else list(nomi.values())
+    if "tutti" in chi or "tutte" in chi or (mode == "first" and not attesi):
+        attesi = everyone
     if len(attesi) < 2:
         mode = "all"  # with one player the two modes are the same thing
     return pulito, attesi, mode

@@ -32,6 +32,58 @@ Ogni partita vive in una **stanza** identificata da un codice di quattro lettere
 tra quelle che non si confondono a voce. Ai telefoni basta inquadrare il codice QR
 mostrato dalla TV.
 
+## Prima la storia, poi i personaggi
+
+Ogni avventura comincia raccontando ai viandanti la storia che stanno per vivere, e solo
+dopo si scelgono o si creano i personaggi: così ognuno sa in che racconto entra (fiaba,
+mistero, sotterraneo) prima di decidere chi essere. La presentazione è un file della
+campagna, `presentazione.md`: per le ambientazioni pronte è scritta a mano, per le altre la
+scrive il master una volta sola, quando la TV apre la stanza, e resta salvata.
+
+Durante la presentazione la TV la mostra come una didascalia a fumetto e la legge ad alta
+voce; i telefoni aspettano. Finita la voce, oppure con il pulsante Avanti, i telefoni
+aprono la **galleria dei personaggi**: ritratto, nome, una frase del personaggio e una
+riga di descrizione. Il master, all'inizio della partita, sa che la storia è già stata
+raccontata e non la ripete.
+
+## A squadre, fino a venti persone
+
+Con molte persone a tavola (un pranzo di famiglia) non tutti hanno un telefono, e venti
+voci insieme coprirebbero il master. Per questo esiste il gioco a squadre (`app/teams.py`):
+
+- sulla TV si sceglie "a squadre" e si dice quante persone giocano, da tre a venti;
+- il programma forma le squadre: **al massimo quattro persone per squadra**, il minor
+  numero di squadre possibile e mai più di cinque. Tredici persone diventano quattro
+  squadre, una da quattro e tre da tre;
+- in alternativa la TV **sorteggia** le squadre: si scrivono i nomi, una riga per ogni
+  gruppo che deve restare unito (un bambino con i genitori). `teams.draw` mette prima i
+  gruppi più grandi, ognuno nella squadra con più posti liberi (scelta a caso tra quelle
+  pari), e apre una squadra in più se i gruppi non entrano; i nomi estratti restano nella
+  squadra (`persone`) e compaiono come pulsanti sul suo telefono;
+- ogni squadra ha un telefono. Le persone se lo passano per aggiungersi, con il proprio
+  nome, il personaggio e l'indicazione se si tratta di un bambino piccolo;
+- quando la squadra è pronta, il master estrae a caso il **capogruppo**, che tiene il
+  telefono e scrive per tutti;
+- il master si rivolge alle squadre per nome ("Tocca a: Squadra Rossa", "tutte le
+  squadre", "la prima squadra che risponde"), e a volte chiede direttamente a un singolo
+  personaggio, che risponde dal telefono della sua squadra.
+
+Il telefono di una squadra mostra una scheda alla volta, con un pulsante per ogni membro;
+quando il master chiede un tiro o una risposta a un membro, il telefono passa da solo
+alla sua scheda.
+
+Le istruzioni del master ricevono l'elenco delle squadre e, se ci sono, dei bambini
+piccoli: con loro niente scene spaventose, domande semplici e momenti tutti per loro.
+Squadre e bambini sono fissati all'inizio della partita, quindi il prompt di sistema
+resta uguale per tutta la serata e la cache continua a funzionare.
+
+**La rete di sicurezza.** Si può fissare un tempo per rispondere (uno, due o tre minuti;
+due di base nel gioco a squadre). Il conto alla rovescia parte quando la TV ha finito di
+leggere il racconto, e si vede sulla TV e sui telefoni. Se una squadra non risponde in
+tempo, il master va avanti e decide qualcosa di prudente per lei; se un tiro non viene
+fatto in tempo, lo tira la Locanda. Ogni turno ha un numero progressivo: un timer
+rimasto indietro, scaduto quando il turno è già cambiato, se ne accorge e non fa niente.
+
 ## Il server e il tempo reale
 
 Le pagine e le azioni puntuali (creare una stanza, caricare un'avventura, chiedere
@@ -47,6 +99,11 @@ ricarica, ritrova subito la partita completa.
 Lo stato di gioco vive nella stanza (`app/stanze.py`): personaggi, diario, scena, nemici,
 mappa, turni. Il server è l'unica fonte di verità: gli schermi mostrano, il server
 decide.
+
+Chi si collega dice chi è, e da questo dipende cosa può fare: il telefono di un
+personaggio, il telefono di una squadra, lo schermo del master umano, un telefono che
+sta ancora scegliendo (solo in ascolto) oppure la TV. Solo la TV cambia le impostazioni
+della partita.
 
 ## Il master Claude
 
@@ -158,6 +215,18 @@ stessi file. Aggiungerne una non richiede codice: **i dati descrivono, il codice
 
 Tema grafico, voce e difficoltà appartengono alla campagna, non al browser: ogni
 schermo li riceve dalla stanza, e c'è una sola fonte di verità.
+
+### La mappa a turni
+
+Con il master Claude il combattimento va a turni. Una pedina si muove dal telefono solo
+quando il master chiama il suo personaggio, o la sua squadra; nel turno può spendere al
+massimo la sua velocità, anche in più spostamenti, e dopo aver scritto l'azione resta
+ferma fino al turno successivo. Ogni nemico si muove una volta per turno, al massimo della
+sua velocità. Il server tiene il conto del movimento usato e lo ricontrolla sempre; il
+telefono colora solo i quadretti ancora raggiungibili. Così le posizioni sulla mappa sono
+sempre quelle vere, e il master le legge nello stato in entrambe le direzioni: quanto
+dista ogni nemico dal personaggio più vicino, e viceversa. Con il master umano le pedine
+restano libere, perché i turni li tiene lui.
 
 ## Grafica, suono e mappe
 
@@ -292,6 +361,8 @@ app/
   campagne.py      cartelle delle campagne, salvataggi e riassunti
   mappa.py         generazione delle mappe e movimento sulla griglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
+  prologue.py      la storia raccontata prima dei personaggi
+  teams.py         il gioco a squadre: formazione, capogruppo, istruzioni per il master
   dadi.py          tiro dei dadi
   voce.py          voce Google Text-to-Speech
   accesso.py       parola d'ordine

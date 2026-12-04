@@ -55,7 +55,9 @@ function testoDado(voce) {
   const parti = numero > 1 ? `${r.tiri.join(" + ")}` : `${r.tiro}`;
   const conto = mod || numero > 1 ? `: ${parti}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
   const soglia = voce.cd ? ` (serviva ${voce.cd})` : "";
-  return `${voce.autore} tira ${dadi}${motivo}${conto}${soglia}.`;
+  // Nobody rolled in time: the Locanda rolled for them (the safety net of the teams).
+  const auto = voce.automatico ? " Tempo scaduto: ha tirato la Locanda." : "";
+  return `${voce.autore} tira ${dadi}${motivo}${conto}${soglia}.${auto}`;
 }
 
 // Temi grafici. Il tema appartiene alla stanza e arriva solo dal server: il
@@ -68,3 +70,18 @@ function applicaTema(nome) {
 
 // Pulizia: le versioni precedenti salvavano l'ultimo tema nel browser.
 try { localStorage.removeItem("locanda-tema"); } catch (e) { /* non importa */ }
+
+// A random number generator with a seed: the same seed gives the same numbers.
+// Backgrounds and drawn faces use it, so the same scene or name is always drawn
+// the same way, on the TV and on the phones.
+function generatore(seme) {
+  let s = 0;
+  for (const c of String(seme)) s = (s * 31 + c.charCodeAt(0)) >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

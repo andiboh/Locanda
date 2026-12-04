@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, mappa as mappe, portraits, voce as voce_google
+from app import campagne, dadi, mappa as mappe, portraits, prologue, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -141,6 +141,12 @@ class Stanza:
     difficolta: str = "media"
     iniziata: bool = False
     conclusa: bool = False
+    # The story told before the characters (see app/prologue.py): whether that
+    # moment is over, and whether the story was really told or skipped.
+    # prologue_writing: the master is writing it right now (not saved).
+    prologue_done: bool = False
+    prologue_told: bool = False
+    prologue_writing: bool = False
     # Il tiro che il master ha chiesto a un giocatore, e la "promessa" che il
     # turno del master sta aspettando. Non si salvano: sono a meta' di un turno.
     tiro_atteso: dict | None = None
@@ -159,6 +165,27 @@ class Stanza:
     turn_mode: str = "all"
     # The TV screens connected now (not phones, not the human master's screen).
     tv_screens: set = field(default_factory=set)
+    # Playing in teams (see app/teams.py): "single" (a phone each, up to five)
+    # or "teams" (up to twenty people, one phone per team). people: how many
+    # are playing, said on the TV; teams: who is in which team.
+    play_mode: str = "single"
+    people: int | None = None
+    teams: list = field(default_factory=list)
+    # The names written on the TV for the draw, one list per group that stays
+    # together (saved, so a new draw starts from the same names).
+    lineup: list = field(default_factory=list)
+    # Which team every team phone belongs to (not saved, like telefoni).
+    team_phones: dict = field(default_factory=dict)
+    # How long the master waits for an answer or a roll before going on, in
+    # seconds (0: forever). deadline: when the current wait ends, on the event
+    # loop clock; turn_serial grows at every new turn, so an old timer knows
+    # it is too late. Not saved.
+    answer_seconds: int = 0
+    deadline: float | None = None
+    turn_serial: int = 0
+    # Turn-based map: how many squares every pawn has already used in this
+    # turn ("pg:ilda": 3, "nemico:Lupo": 6). A new turn starts from zero. Not saved.
+    moved: dict = field(default_factory=dict)
     # The master text the TV is reading aloud: its number, an event set when
     # the reading is over, and the moment we stop waiting anyway. Not saved.
     reading_id: int = 0
@@ -199,8 +226,15 @@ class Stanza:
             difficolta=s.get("difficolta", "media"),
             iniziata=s.get("iniziata", False),
             conclusa=s.get("conclusa", False),
+            prologue_done=s.get("prologue_done", False),
+            prologue_told=s.get("prologue_told", False),
             avventure=s.get("avventure", []),
             nemici=s.get("nemici", []),
+            play_mode=s.get("play_mode", "single"),
+            people=s.get("people"),
+            teams=s.get("teams", []),
+            lineup=s.get("lineup", []),
+            answer_seconds=s.get("answer_seconds", 0),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
         if stanza.tema not in TEMI:
@@ -219,7 +253,8 @@ class Stanza:
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
-                      "conclusa", "avventure", "nemici", "costi"):
+                      "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
+                      "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -338,8 +373,15 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            "prologue_done": self.prologue_done,
+            "prologue_told": self.prologue_told,
             "avventure": self.avventure,
             "nemici": self.nemici,
+            "play_mode": self.play_mode,
+            "people": self.people,
+            "teams": self.teams,
+            "lineup": self.lineup,
+            "answer_seconds": self.answer_seconds,
             "mappa": self.mappa,
             "mappe_proprie": self.mappe_proprie,
             "prossima_mappa": self.prossima_mappa,
@@ -363,6 +405,11 @@ class Stanza:
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
+            # The story phase: before choosing the characters the TV tells the
+            # story, and the phones wait. Only if there is a story to tell.
+            "story_phase": self.story_phase(),
+            "prologue": prologue.read(self.campagna) if prologue.still_to_tell(self) else None,
+            "prologue_writing": self.prologue_writing,
             "avventure": self.avventure,
             "nemici": self.nemici,
             "mappa": self.vista_mappa(),
@@ -372,6 +419,13 @@ class Stanza:
             "attesi": self.attesi,
             "hanno_scritto": self.hanno_scritto,
             "turn_mode": self.turn_mode,
+            "play_mode": self.play_mode,
+            "people": self.people,
+            "teams": self.teams,
+            "lineup": self.lineup,
+            "answer_seconds": self.answer_seconds,
+            # Seconds left to answer or roll, or None: the screens count down by themselves.
+            "countdown": self.countdown(),
             "tema": self.tema,
             "temi": TEMI,
             "voce": self.voce,
@@ -381,6 +435,62 @@ class Stanza:
             "portraits": portraits.versions(self.campagna),
             "portraits_can_generate": portraits.api_key() is not None,
         }
+
+    def countdown(self) -> int | None:
+        if self.deadline is None:
+            return None
+        return max(0, round(self.deadline - asyncio.get_running_loop().time()))
+
+    def new_turn(self, attesi: list | None = None, mode: str = "all") -> None:
+        """Whose turn it is now. Every new turn makes the old timers useless."""
+        self.attesi, self.hanno_scritto, self.turn_mode = list(attesi or []), [], mode
+        self.deadline = None
+        self.turn_serial += 1
+        self.moved = {}  # everybody gets their whole movement again
+
+    # The turn-based map -----------------------------------------------------
+    # With Claude as master, a pawn moves only in its turn, at most its speed
+    # in a turn, and stays still after its action until the next turn. With
+    # the human master the pawns move freely: he keeps the turns himself.
+
+    def turn_based(self) -> bool:
+        return self.master != "umano"
+
+    def my_turn(self, key: str) -> bool:
+        """Whether a character may act (and move) now: asked by the master, and not done yet."""
+        team = squadre.team_of(self.teams, key) if self.play_mode == "teams" else None
+        mine = {key} | ({squadre.actor(team)} if team else set())
+        if mine & set(self.hanno_scritto):
+            return False
+        return not self.attesi or bool(mine & set(self.attesi))
+
+    def movement_left(self, key: str) -> int:
+        """How many squares a character may still walk now. Without turns: a whole move."""
+        speed = mappe.velocita(self.personaggi[key])
+        if not self.turn_based():
+            return speed
+        if not self.my_turn(key):
+            return 0
+        return max(0, speed - self.moved.get(f"pg:{key}", 0))
+
+    def move_character(self, key: str, x: int, y: int) -> None:
+        """A player moves their pawn: checked against the turn and the movement left."""
+        left = self.movement_left(key)
+        if left <= 0:
+            raise ValueError("Non e' il tuo turno per muoverti.")
+        cost = mappe.muovi(self.mappa, f"pg:{key}", x, y, left)
+        if self.turn_based():
+            self.moved[f"pg:{key}"] = self.moved.get(f"pg:{key}", 0) + cost
+
+    def in_words(self, key: str) -> str:
+        """Who the master is waiting for, in words: a character or a team."""
+        return squadre.who(self.teams, self.personaggi, key)
+
+    def story_phase(self) -> bool:
+        """True while the TV tells the story and the characters must wait."""
+        if not prologue.still_to_tell(self):
+            return False
+        return self.prologue_writing or bool(prologue.read(self.campagna))
 
     def chi_al_tavolo(self) -> list[str]:
         return [k for k in self.partecipanti if k in self.personaggi] or list(self.personaggi)
@@ -406,6 +516,12 @@ class Stanza:
             "immagine": f"/api/stanze/{self.codice}/mappe/{immagine}" if immagine else None,
             "pedine": self.mappa["pedine"],
             "velocita": {k: mappe.velocita(p) for k, p in self.personaggi.items()},
+            # Turn-based: the squares each character may still walk now (zero:
+            # not their turn, or movement used up) and whose turn it is.
+            "a_turni": self.turn_based(),
+            "rimasti": {k: self.movement_left(k) for k in self.chi_al_tavolo() if k in self.personaggi},
+            "di_turno": [f"pg:{k}" for k in self.chi_al_tavolo() if self.turn_based() and self.attesi
+                         and self.my_turn(k)],
         }
 
     def annota(self, voce: dict) -> None:

@@ -79,12 +79,14 @@ const Mappa = (() => {
 
   // Crea una mappa in un contenitore. opzioni:
   //   mia: la pedina di questo telefono ("pg:franco"), l'unica che si puo' toccare;
+  //        on a team phone, a function that says which pawns belong to the team;
   //   master: true se si puo' muovere qualsiasi pedina dovunque;
   //   nomi: true per scrivere i nomi sotto le pedine (sulla TV);
   //   sposta(chi, x, y): chiamata quando si sceglie dove andare;
   //   legenda: un elemento dove scrivere movimento e gittate.
   function crea(contenitore, opzioni = {}) {
     let vista = null, stato = null, scelta = null;
+    const isMine = (chi) => (typeof opzioni.mia === "function" ? opzioni.mia(chi) : chi === opzioni.mia);
 
     function nomeDi(chi) {
       const [tipo, id] = chi.split(/:(.*)/);
@@ -104,7 +106,9 @@ const Mappa = (() => {
       if (scelta && vista.pedine[scelta]) {
         const p = vista.pedine[scelta];
         const [tipo, id] = scelta.split(/:(.*)/);
-        const passi = tipo === "pg" ? (vista.velocita[id] ?? 6) : 6;
+        // Turn by turn: the squares still left in this turn (zero: not your turn).
+        const intero = tipo === "pg" ? (vista.velocita[id] ?? 6) : 6;
+        const passi = tipo === "pg" && vista.a_turni && !opzioni.master ? (vista.rimasti?.[id] ?? 0) : intero;
         if (!opzioni.master) raggiunti = raggiungibili(griglia, [p.x, p.y], passi, occupati(scelta));
         if (tipo === "pg") {
           const elenco = gittate(stato.personaggi[id] || {});
@@ -117,7 +121,14 @@ const Mappa = (() => {
             }
           }
           if (opzioni.legenda) {
-            const righe = [`Ti muovi fino a ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`];
+            const fermo = !passi && vista.a_turni;
+            const turno = (vista.di_turno || []).includes(scelta) || !(vista.di_turno || []).length;
+            const righe = [fermo
+              ? (turno ? "Il movimento di questo turno è finito: ora scrivi la tua azione."
+                : "Non è il tuo turno: ti muovi quando il master ti chiama.")
+              : passi < intero
+                ? `In questo turno puoi fare ancora ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`
+                : `Ti muovi fino a ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`];
             for (const g of elenco) righe.push(g.quadretti <= 1 ? `${g.nome}: in mischia, accanto.`
               : `${g.nome}: fino a ${(g.quadretti * METRI).toLocaleString("it-IT")} metri, il bordo tratteggiato.`);
             if (bersagli.size) righe.push(`A tiro adesso: ${[...bersagli].map(nomeDi).join(", ")}.`);
@@ -125,7 +136,9 @@ const Mappa = (() => {
           }
         }
       } else if (opzioni.legenda) {
-        opzioni.legenda.textContent = opzioni.mia ? "Tocca la tua pedina per vedere dove puoi andare." : "";
+        opzioni.legenda.textContent = !opzioni.mia ? ""
+          : typeof opzioni.mia === "function" ? "Tocca una pedina della squadra per vedere dove può andare."
+            : "Tocca la tua pedina per vedere dove puoi andare.";
       }
 
       let s = `<svg viewBox="0 0 ${largo * LATO} ${alto * LATO}" class="svg-mappa" role="img" aria-label="Mappa del combattimento">`;
@@ -163,9 +176,10 @@ const Mappa = (() => {
         const cx = p.x * LATO + 5, cy = p.y * LATO + 5;
         const classi = ["pedina", chi.startsWith("pg:") ? "pg" : "nemico"];
         if (sconfitti.has(chi)) classi.push("sconfitto");
-        if (chi === opzioni.mia) classi.push("mia");
+        if (isMine(chi)) classi.push("mia");
         if (chi === scelta) classi.push("scelta");
         if (bersagli.has(chi)) classi.push("a-tiro");
+        if ((vista.di_turno || []).includes(chi)) classi.push("di-turno");
         const nome = nomeDi(chi);
         s += `<g class="${classi.join(" ")}" data-chi="${chi.replace(/"/g, "")}"><circle cx="${cx}" cy="${cy}" r="4.2"/>` +
           `<text x="${cx}" y="${cy + 1.4}" text-anchor="middle">${escapa(iniziali(nome))}</text>`;
@@ -185,7 +199,7 @@ const Mappa = (() => {
       const pedina = e.target.closest(".pedina");
       if (pedina) {
         const chi = pedina.dataset.chi;
-        if (opzioni.master || chi === opzioni.mia) {
+        if (opzioni.master || isMine(chi)) {
           scelta = scelta === chi ? null : chi;
           disegna();
           return;
