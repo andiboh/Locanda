@@ -113,7 +113,13 @@ def test_portrait_drafted_then_kept(client, monkeypatch):
     assert stanza.costi["ritratti"] == 1 and stanza.costi["dollari"] > 0
     prompt_text = sent[0]["contents"][0]["parts"][0]["text"]
     assert "Mastro Oreste" in prompt_text and "locandiere con i baffi" in prompt_text
-    assert "white border" in prompt_text and "medieval" in prompt_text and "Iconic" in prompt_text
+    assert "medieval" in prompt_text and "Iconic" in prompt_text
+    # The fixed rules come last, after the description, so it cannot override them:
+    # one plain background for everyone, and no frame (the app draws it).
+    assert prompt_text.endswith(portraits.RULES)
+    assert prompt_text.index("locandiere con i baffi") < prompt_text.index("Fixed rules")
+    assert portraits.BACKGROUND_COLOUR in portraits.RULES and "No frame" in portraits.RULES
+
     # "Tieni questo": now it is the portrait, and it stays in the history.
     assert client.post(f"/api/stanze/{codice}/ritratti/mastro-oreste/tieni",
                        json={"versione": version}).status_code == 200
@@ -254,3 +260,9 @@ def test_long_description_reaches_google(client, monkeypatch):
     risposta = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "master", "descrizione": long_text})
     assert risposta.status_code == 200
     assert "con una lanterna che brilla in mano." in sent[0]["contents"][0]["parts"][0]["text"]
+
+def test_drawn_faces_share_the_background_of_google_portraits():
+    """The portraits made by Google and the faces drawn by the TV stand on the same colour."""
+    from pathlib import Path
+    js = (Path(__file__).parent.parent / "app" / "static" / "comic.js").read_text()
+    assert f'PARCHMENT = "{portraits.BACKGROUND_COLOUR.lower()}"' in js

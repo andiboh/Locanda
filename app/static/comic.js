@@ -34,11 +34,15 @@ const Comic = (() => {
   const HAIRS = ["#2b1d14", "#5a3a22", "#8b5a2b", "#c98b3c", "#e3c27a", "#9a9a9a", "#e9e4da", "#7a2e1f"];
   const CLOTHES = ["#7b2d26", "#2f4f6f", "#3f6b3a", "#6b4a8a", "#8a6a2f", "#2e2e3a", "#9a3f5c", "#33605e"];
   const BACKS = ["#f2c14e", "#7fb7d9", "#e58a6b", "#9bd08a", "#c9a3e6", "#f0a8b8", "#8fd3c7"];
+  // Behind every character, drawn or made by Google, the same plain parchment:
+  // no scenery, so a portrait never gets mixed up with the scene behind it.
+  const PARCHMENT = "#eadbc0";
 
   function face(name, isMaster) {
     const r = generatore(`ritratto-${name}`);
     const pick = (list) => list[Math.floor(r() * list.length)];
-    const skin = pick(SKINS), hair = pick(HAIRS), cloth = pick(CLOTHES), back = isMaster ? "#f2c14e" : pick(BACKS);
+    const skin = pick(SKINS), hair = pick(HAIRS), cloth = pick(CLOTHES), back = PARCHMENT;
+    pick(BACKS);  // still drawn, so that every face stays the one it was before
     const style = Math.floor(r() * 6);         // the hair: short, long, bald, bun, hood, hat
     const beard = !isMaster && r() < 0.3;
     const id = `p${Math.random().toString(36).slice(2, 8)}`;
