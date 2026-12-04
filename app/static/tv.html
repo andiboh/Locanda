@@ -752,7 +752,9 @@
       draftKey = key;
       previewWho = who;
       previewRedo = canRedo;
-      document.getElementById("anteprima-titolo").textContent = `Il ritratto di ${who}. Vi piace?`;
+      // "Il ritratto di Franco", but "del master": Italian joins "di" and "il".
+      document.getElementById("anteprima-titolo").textContent =
+        `Il ritratto ${who === "il master" ? "del master" : `di ${who}`}. Vi piace?`;
       document.getElementById("anteprima-rifai").hidden = !canRedo || !lastRequest || !canGenerate
         || (lastRequest.nome === "master" ? "master" : Comic.slug(lastRequest.nome)) !== key;
       const answer = await fetch(`/api/stanze/${codice}/ritratti/bozze/${key}`);

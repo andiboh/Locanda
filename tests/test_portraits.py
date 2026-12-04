@@ -119,6 +119,7 @@ def test_portrait_drafted_then_kept(client, monkeypatch):
     assert prompt_text.endswith(portraits.RULES)
     assert prompt_text.index("locandiere con i baffi") < prompt_text.index("Fixed rules")
     assert portraits.BACKGROUND_COLOUR in portraits.RULES and "No frame" in portraits.RULES
+    assert "even if an attached image has one" in portraits.RULES
 
     # "Tieni questo": now it is the portrait, and it stays in the history.
     assert client.post(f"/api/stanze/{codice}/ritratti/mastro-oreste/tieni",
