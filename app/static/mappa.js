@@ -106,7 +106,9 @@ const Mappa = (() => {
       if (scelta && vista.pedine[scelta]) {
         const p = vista.pedine[scelta];
         const [tipo, id] = scelta.split(/:(.*)/);
-        const passi = tipo === "pg" ? (vista.velocita[id] ?? 6) : 6;
+        // Turn by turn: the squares still left in this turn (zero: not your turn).
+        const intero = tipo === "pg" ? (vista.velocita[id] ?? 6) : 6;
+        const passi = tipo === "pg" && vista.a_turni && !opzioni.master ? (vista.rimasti?.[id] ?? 0) : intero;
         if (!opzioni.master) raggiunti = raggiungibili(griglia, [p.x, p.y], passi, occupati(scelta));
         if (tipo === "pg") {
           const elenco = gittate(stato.personaggi[id] || {});
@@ -119,7 +121,14 @@ const Mappa = (() => {
             }
           }
           if (opzioni.legenda) {
-            const righe = [`Ti muovi fino a ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`];
+            const fermo = !passi && vista.a_turni;
+            const turno = (vista.di_turno || []).includes(scelta) || !(vista.di_turno || []).length;
+            const righe = [fermo
+              ? (turno ? "Il movimento di questo turno è finito: ora scrivi la tua azione."
+                : "Non è il tuo turno: ti muovi quando il master ti chiama.")
+              : passi < intero
+                ? `In questo turno puoi fare ancora ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`
+                : `Ti muovi fino a ${(passi * METRI).toLocaleString("it-IT")} metri: i quadretti chiari.`];
             for (const g of elenco) righe.push(g.quadretti <= 1 ? `${g.nome}: in mischia, accanto.`
               : `${g.nome}: fino a ${(g.quadretti * METRI).toLocaleString("it-IT")} metri, il bordo tratteggiato.`);
             if (bersagli.size) righe.push(`A tiro adesso: ${[...bersagli].map(nomeDi).join(", ")}.`);
@@ -170,6 +179,7 @@ const Mappa = (() => {
         if (isMine(chi)) classi.push("mia");
         if (chi === scelta) classi.push("scelta");
         if (bersagli.has(chi)) classi.push("a-tiro");
+        if ((vista.di_turno || []).includes(chi)) classi.push("di-turno");
         const nome = nomeDi(chi);
         s += `<g class="${classi.join(" ")}" data-chi="${chi.replace(/"/g, "")}"><circle cx="${cx}" cy="${cy}" r="4.2"/>` +
           `<text x="${cx}" y="${cy + 1.4}" text-anchor="middle">${escapa(iniziali(nome))}</text>`;

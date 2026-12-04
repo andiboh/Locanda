@@ -886,8 +886,8 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
             return
         try:
             stanza.allinea_mappa()
-            mappa.muovi(stanza.mappa, f"pg:{personaggio}", int(messaggio.get("x")), int(messaggio.get("y")),
-                        mappa.velocita(stanza.personaggi[personaggio]))
+            # Turn by turn: only in your turn, and only the movement you have left.
+            stanza.move_character(personaggio, int(messaggio.get("x")), int(messaggio.get("y")))
         except (TypeError, ValueError):
             return
         stanza.salva()

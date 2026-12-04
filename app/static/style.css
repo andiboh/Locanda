@@ -811,3 +811,7 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .crea label.piccolo-check { display: flex; gap: 0.6em; align-items: center; }
 .piccolo-check input { width: 1.4em; height: 1.4em; flex: none; }
 .conto-alla-rovescia { color: var(--accento); font-weight: bold; }
+
+/* Turn-based map: the pawns whose turn it is glow. */
+.pedina.di-turno circle { stroke: var(--accento); stroke-width: 1.4; animation: respiro 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pedina.di-turno circle { animation: none; } }

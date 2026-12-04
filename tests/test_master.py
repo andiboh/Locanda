@@ -512,8 +512,8 @@ def test_nemici_in_scena(con_master, client):
         ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["testo"].startswith("Un topo crolla"))
         nemici = server.locanda.trova(codice).nemici
         assert nemici == [
-            {"nome": "Topo gigante", "tipo": "bestia", "pf": 7, "pf_max": 7},
-            {"nome": "Topo gigante 2", "tipo": "bestia", "pf": 0, "pf_max": 7},
+            {"nome": "Topo gigante", "tipo": "bestia", "pf": 7, "pf_max": 7, "velocita": 9},
+            {"nome": "Topo gigante 2", "tipo": "bestia", "pf": 0, "pf_max": 7, "velocita": 9},
         ]
         # Un nome sbagliato torna al master come errore, con l'elenco giusto.
         errore = finto.richieste[2]["messages"][-1]["content"][1]

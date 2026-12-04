@@ -288,8 +288,12 @@ def allinea(mappa: dict, personaggi: dict, al_tavolo: list[str], nemici: list[di
         mappa["pedine"][chi] = {"x": pos[0], "y": pos[1]}
 
 
-def muovi(mappa: dict, chi: str, x: int, y: int, massimo: int | None) -> None:
-    """Sposta una pedina. Con massimo controlla la velocita'; senza (il master) basta che sia libero."""
+def muovi(mappa: dict, chi: str, x: int, y: int, massimo: int | None) -> int:
+    """Sposta una pedina. Con massimo controlla la velocita'; senza (il master) basta che sia libero.
+
+    Returns how many squares the move cost (difficult terrain counts double):
+    in turn-based combat it is taken from the movement left for this turn.
+    """
     if chi not in mappa["pedine"]:
         raise ValueError("Questa pedina non e' sulla mappa.")
     if not (0 <= x < LARGHEZZA and 0 <= y < ALTEZZA):
@@ -297,11 +301,13 @@ def muovi(mappa: dict, chi: str, x: int, y: int, massimo: int | None) -> None:
     occupati = occupati_tranne(mappa, chi)
     if mappa["griglia"][y][x] in BLOCCANO or (x, y) in occupati:
         raise ValueError("Quel quadretto non e' libero.")
-    if massimo is not None:
-        da = posizioni(mappa)[chi]
-        if (x, y) not in raggiungibili(mappa["griglia"], da, massimo, occupati):
-            raise ValueError("Troppo lontano per un movimento.")
+    da = posizioni(mappa)[chi]
+    costi = raggiungibili(mappa["griglia"], da, massimo if massimo is not None else LARGHEZZA * ALTEZZA * 2,
+                          occupati)
+    if massimo is not None and (x, y) not in costi:
+        raise ValueError("Troppo lontano per un movimento.")
     mappa["pedine"][chi] = {"x": x, "y": y}
+    return costi.get((x, y), distanza(da, (x, y)))
 
 
 def muovi_verso(mappa: dict, chi: str, bersaglio: str, massimo: int) -> int:
@@ -326,6 +332,15 @@ def descrivi(mappa: dict, nomi: dict) -> list[str]:
         if not chi.startswith("nemico:") or not gruppo:
             continue
         vicino = min(gruppo, key=lambda g: distanza(pos[chi], pos[g]))
+        d = distanza(pos[chi], pos[vicino])
+        quanto = "in mischia con" if d <= 1 else f"a {d * METRI_PER_QUADRETTO:g} metri da"
+        righe.append(f"Sulla mappa, {nomi.get(chi, chi)} e' {quanto} {nomi.get(vicino, vicino)}.")
+    # And from the other side: how far every character is from the nearest enemy.
+    nemici = [c for c in pos if c.startswith("nemico:")]
+    for chi in gruppo:
+        if not nemici:
+            break
+        vicino = min(nemici, key=lambda n: distanza(pos[chi], pos[n]))
         d = distanza(pos[chi], pos[vicino])
         quanto = "in mischia con" if d <= 1 else f"a {d * METRI_PER_QUADRETTO:g} metri da"
         righe.append(f"Sulla mappa, {nomi.get(chi, chi)} e' {quanto} {nomi.get(vicino, vicino)}.")

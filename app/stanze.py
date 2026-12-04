@@ -180,6 +180,9 @@ class Stanza:
     answer_seconds: int = 0
     deadline: float | None = None
     turn_serial: int = 0
+    # Turn-based map: how many squares every pawn has already used in this
+    # turn ("pg:ilda": 3, "nemico:Lupo": 6). A new turn starts from zero. Not saved.
+    moved: dict = field(default_factory=dict)
     # The master text the TV is reading aloud: its number, an event set when
     # the reading is over, and the moment we stop waiting anyway. Not saved.
     reading_id: int = 0
@@ -437,6 +440,41 @@ class Stanza:
         self.attesi, self.hanno_scritto, self.turn_mode = list(attesi or []), [], mode
         self.deadline = None
         self.turn_serial += 1
+        self.moved = {}  # everybody gets their whole movement again
+
+    # The turn-based map -----------------------------------------------------
+    # With Claude as master, a pawn moves only in its turn, at most its speed
+    # in a turn, and stays still after its action until the next turn. With
+    # the human master the pawns move freely: he keeps the turns himself.
+
+    def turn_based(self) -> bool:
+        return self.master != "umano"
+
+    def my_turn(self, key: str) -> bool:
+        """Whether a character may act (and move) now: asked by the master, and not done yet."""
+        team = squadre.team_of(self.teams, key) if self.play_mode == "teams" else None
+        mine = {key} | ({squadre.actor(team)} if team else set())
+        if mine & set(self.hanno_scritto):
+            return False
+        return not self.attesi or bool(mine & set(self.attesi))
+
+    def movement_left(self, key: str) -> int:
+        """How many squares a character may still walk now. Without turns: a whole move."""
+        speed = mappe.velocita(self.personaggi[key])
+        if not self.turn_based():
+            return speed
+        if not self.my_turn(key):
+            return 0
+        return max(0, speed - self.moved.get(f"pg:{key}", 0))
+
+    def move_character(self, key: str, x: int, y: int) -> None:
+        """A player moves their pawn: checked against the turn and the movement left."""
+        left = self.movement_left(key)
+        if left <= 0:
+            raise ValueError("Non e' il tuo turno per muoverti.")
+        cost = mappe.muovi(self.mappa, f"pg:{key}", x, y, left)
+        if self.turn_based():
+            self.moved[f"pg:{key}"] = self.moved.get(f"pg:{key}", 0) + cost
 
     def in_words(self, key: str) -> str:
         """Who the master is waiting for, in words: a character or a team."""
@@ -472,6 +510,12 @@ class Stanza:
             "immagine": f"/api/stanze/{self.codice}/mappe/{immagine}" if immagine else None,
             "pedine": self.mappa["pedine"],
             "velocita": {k: mappe.velocita(p) for k, p in self.personaggi.items()},
+            # Turn-based: the squares each character may still walk now (zero:
+            # not their turn, or movement used up) and whose turn it is.
+            "a_turni": self.turn_based(),
+            "rimasti": {k: self.movement_left(k) for k in self.chi_al_tavolo() if k in self.personaggi},
+            "di_turno": [f"pg:{k}" for k in self.chi_al_tavolo() if self.turn_based() and self.attesi
+                         and self.my_turn(k)],
         }
 
     def annota(self, voce: dict) -> None:

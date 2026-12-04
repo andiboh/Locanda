@@ -148,6 +148,11 @@ freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi co
 giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemico. Nello stato \
 trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
 togli_nemici la mappa sparisce.
+- Il combattimento va a turni, in ordine di iniziativa. Con la riga Tocca a chiama un personaggio \
+alla volta, o una squadra alla volta: solo chi e' di turno puo' muovere la sua pedina dal \
+telefono, al massimo della sua velocita', poi scrive la sua azione e resta fermo fino al turno \
+dopo. Ogni nemico si muove una volta sola per turno, al massimo della sua velocita'. Le posizioni \
+nello stato sono sempre quelle vere: fidati di quelle.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
 piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
@@ -377,8 +382,9 @@ def strumenti(stanza: Stanza) -> list[dict]:
                                 "nome": {"type": "string", "description": "Breve, per esempio: Topo gigante."},
                                 "tipo": {"type": "string", "enum": sorted(TIPI_NEMICO)},
                                 "pf": {"type": "integer", "description": "Punti ferita massimi."},
+                                "velocita": {"type": "integer", "description": "In metri, di solito nove."},
                             },
-                            "required": ["nome", "tipo", "pf"],
+                            "required": ["nome", "tipo", "pf", "velocita"],
                             "additionalProperties": False,
                         },
                     },
@@ -536,7 +542,9 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             presenti.add(nome_nemico)
             pf = max(1, nuovo["pf"])
             tipo = nuovo["tipo"] if nuovo["tipo"] in TIPI_NEMICO else "mostro"
-            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf})
+            speed = nuovo.get("velocita") or mappe.VELOCITA_BASE
+            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf,
+                                  "velocita": max(0, min(36, int(speed)))})
         # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
         # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
         if stanza.mappa is None:
@@ -568,8 +576,16 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         if stanza.mappa is None:
             raise ValueError("Non c'e' una mappa: prima aggiungi i nemici.")
         stanza.allinea_mappa()
-        rimasta = mappe.muovi_verso(stanza.mappa, f"nemico:{dati['nome']}", f"pg:{dati['verso']}",
-                                    mappe.quadretti(max(0, int(dati.get("metri") or 9))))
+        # Turn by turn, like the players: each enemy moves once per turn, at most its speed.
+        pawn = f"nemico:{dati['nome']}"
+        enemy = next((n for n in stanza.nemici if n["nome"] == dati["nome"]), {})
+        metri = max(0, int(dati.get("metri") or 9))
+        if stanza.turn_based():
+            if pawn in stanza.moved:
+                raise ValueError(f"{dati['nome']} si e' gia' mosso in questo turno.")
+            metri = min(metri, enemy.get("velocita", mappe.VELOCITA_BASE))
+        rimasta = mappe.muovi_verso(stanza.mappa, pawn, f"pg:{dati['verso']}", mappe.quadretti(metri))
+        stanza.moved[pawn] = mappe.quadretti(metri)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"distanza_metri": rimasta * mappe.METRI_PER_QUADRETTO, "in_mischia": rimasta <= 1})
 
