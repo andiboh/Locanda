@@ -84,6 +84,83 @@ tempo, il master va avanti e decide qualcosa di prudente per lei; se un tiro non
 fatto in tempo, lo tira la Locanda. Ogni turno ha un numero progressivo: un timer
 rimasto indietro, scaduto quando il turno è già cambiato, se ne accorge e non fa niente.
 
+## Provare un'avventura con i bot
+
+Prima di una serata importante (un pranzo con quindici persone) servono tre risposte:
+se l'avventura arriva fino in fondo, come la racconta il master e quanto costa. Provarla
+con quindici persone vere non si può, quindi la Locanda riempie il tavolo di **bot**
+(`app/bots.py`):
+
+- l'avventura scelta (una campagna, la demo o un'ambientazione pronta) viene **copiata**
+  (`campagne.crea_prova`): la prova gioca sempre sulla copia, quella vera resta
+  intatta, e la stessa prova si può ripetere quante volte si vuole. La copia ha un file
+  `prova.json` che la tiene fuori dall'elenco delle campagne;
+- si sceglie il tavolo: un telefono a testa (da uno a cinque) o a squadre (da tre a
+  venti), con qualche bambino piccolo se si vuole provare anche quello. Se l'avventura
+  ha meno personaggi che persone, quelli mancanti nascono sul momento con le regole di
+  `creazione.py`, senza chiamare nessun modello;
+- il master è quello vero, pieno o economico, con i suoi strumenti;
+- quando tocca ai bot, **una sola chiamata** al modello economico scrive le azioni di
+  tutti quelli attesi, con un output strutturato: la risposta è un JSON con una voce per
+  ogni chiave attesa, e le chiavi possibili sono un `enum` nello schema. Chi manca riceve
+  un'azione di riserva, così la prova non si blocca mai;
+- le azioni dei bot seguono la **stessa strada** di quelle dei telefoni
+  (`messaggio_dal_telefono`, `message_from_team`): stessi controlli sul turno, stesse
+  squadre, stesso capogruppo. Si prova il programma vero, non una sua imitazione;
+- i dadi che il master chiede li tira la Locanda dopo un paio di secondi, riusando la
+  rete di sicurezza del gioco a squadre;
+- la prova si ferma da sola dopo il numero di turni scelto, quando l'avventura finisce,
+  dopo tre errori di fila del master, oppure con "Ferma i bot" sulla TV.
+
+Alla fine la Locanda scrive **il conto**: turni del master, costo del master, costo per
+turno e ogni dieci turni, e a parte il costo dei bot, che in una serata vera non ci sono.
+Le prove si accumulano in `campagne/prove.json` e la pagina iniziale le mostra in una
+tabella, così si confrontano tavoli diversi (sei, nove, quindici persone). Durante la
+prova la TV mostra in alto il turno e il conto parziale.
+
+## Temi stagionali
+
+Un tema può diventare predefinito solo per un periodo dell'anno (`app/seasons.py`). Il
+primo è Natale: dal primo al trentuno dicembre la pagina iniziale ha il tema natalizio,
+il villaggio sotto la neve e un saluto, e ogni stanza che non ha mai scelto un tema usa
+quello di Natale. Dal primo gennaio tutto torna alla Locanda di sempre, senza toccare
+niente.
+
+La regola che lo rende possibile: una stanza ricorda **se** il suo tema è stato scelto
+sulla TV (`theme_chosen`). Se sì, lo tiene tutto l'anno; se no, il tema si ricalcola a
+ogni apertura dalla data di oggi. Un tema scelto a mano vince sempre su una stagione. I
+salvataggi più vecchi non hanno questa informazione: un tema diverso da quello di base
+vuol dire che era stato scelto.
+
+Una stagione è una riga in `SEASONS`: un tema, i giorni di inizio e fine (anche a
+cavallo di capodanno), lo sfondo, il meteo e il saluto della pagina iniziale. La
+variabile `LOCANDA_OGGI` fa finta che oggi sia un altro giorno: serve a vedere una
+stagione prima che arrivi, e nei test a non dipendere dalla data vera.
+
+## Eventi speciali e lanciatori
+
+Un **evento** è una partita preparata per un'occasione (`app/events.py`): la storia
+scritta e salvata, i personaggi pronti, e nel giorno della festa niente da scegliere.
+È un piccolo file JSON con:
+
+- la pagina iniziale dell'evento, `/evento/ID`: titolo, benvenuto, i nomi delle persone
+  al tavolo, sfondo, meteo e tema dell'occasione, e un solo grande pulsante;
+- le impostazioni della partita, applicate all'apertura finché la partita non è
+  cominciata: master, gioco a squadre o no, difficoltà, voce, tempo per rispondere;
+- il nome del master ("Pieraldo"), che compare sulla TV e nelle istruzioni del master.
+
+Gli eventi veri, con nomi veri, stanno in `campagne/eventi/`, fuori da Git come ogni
+campagna; gli esempi in `esempi/eventi/`. La partita di un evento è una campagna
+normale; se non esiste ancora e l'evento indica `crea_da`, nasce da quell'ambientazione:
+così l'esempio funziona subito.
+
+Il **lanciatore** è in `lanciatori/`: un file `.bat`, l'unico che Windows apre con un
+doppio clic, chiama uno script PowerShell che accende il server, se chiesto accende il
+tunnel di Cloudflare e ne legge l'indirizzo https dal registro, poi apre il browser sulla
+pagina dell'evento, anche a tutto schermo. Un `.bat` non ha un'icona sua: l'icona
+(`lanciatori/icone/locanda-neve.ico`, una locanda sotto la neve) si mette sul
+collegamento al `.bat` che si crea sul desktop.
+
 ## Il server e il tempo reale
 
 Le pagine e le azioni puntuali (creare una stanza, caricare un'avventura, chiedere
@@ -363,6 +440,9 @@ app/
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   prologue.py      la storia raccontata prima dei personaggi
   teams.py         il gioco a squadre: formazione, capogruppo, istruzioni per il master
+  bots.py          i giocatori bot per provare un'avventura, e il conto della prova
+  seasons.py       i temi stagionali (Natale a dicembre)
+  events.py        gli eventi speciali: pagina propria e impostazioni pronte
   dadi.py          tiro dei dadi
   voce.py          voce Google Text-to-Speech
   accesso.py       parola d'ordine
@@ -371,5 +451,7 @@ app/
 esempi/
   ambientazioni/   il catalogo delle ambientazioni pronte
   demo/            l'avventura dimostrativa
+  eventi/          un evento di esempio
+lanciatori/        i file .bat e PowerShell che avviano tutto, e l'icona
 tests/             test automatici
 ```

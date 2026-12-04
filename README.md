@@ -102,6 +102,24 @@ Poi:
   mostra anche l'indirizzo. A mano si trova con `ipconfig` su Windows o
   `ipconfig getifaddr en0` su Mac.
 
+## Provare con i bot, temi stagionali, eventi
+
+- **Prove con i bot.** Dalla pagina iniziale, "Provate un'avventura con i bot": il master
+  gioca da solo con giocatori finti, su una copia dell'avventura, a squadre o con un
+  telefono a testa, anche con bambini piccoli. La TV mostra il turno e il conto; alla fine
+  il costo resta nella tabella delle prove. Serve la chiave API.
+- **Temi stagionali.** A dicembre la Locanda ha da sola il tema di Natale, e dal primo
+  gennaio torna quella di sempre. Un tema scelto sulla TV resta. Per vedere una stagione
+  in un altro giorno: `LOCANDA_OGGI=2026-12-25` nel `.env`.
+- **Eventi speciali.** Un file JSON in `campagne/eventi/` (privato) o `esempi/eventi/`
+  descrive una partita pronta: pagina di benvenuto con i nomi, tema, nome del master e
+  impostazioni. Si apre da `/evento/ID`. L'esempio: `/evento/natale-alla-locanda`.
+- **Lanciatori.** In `lanciatori/`: `avvia-locanda.bat` accende tutto e apre la pagina
+  iniziale; `evento-di-prova.bat` accende anche il tunnel e apre l'evento di esempio a
+  tutto schermo. Per un evento vostro si copia il `.bat` e si cambia il nome dopo
+  `evento/`. Sul desktop si crea un collegamento al `.bat` e gli si dà l'icona
+  `lanciatori/icone/locanda-neve.ico` (tasto destro, Proprietà, Cambia icona).
+
 ## Test
 
 ```bash
@@ -119,12 +137,17 @@ app/
   master.py      il master: agente Claude con strumenti e ciclo agentico
   campagne.py    creazione, salvataggio e riassunti delle campagne
   rete.py        l'indirizzo del portatile nella rete di casa, per il codice QR
+  bots.py        i giocatori bot per provare un'avventura e il suo conto
+  seasons.py     i temi stagionali
+  events.py      gli eventi speciali
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in
                      Nuova campagna (ambientazione.json, campagna.md, riassunti.md e,
                      se ha personaggi suoi, personaggi.json)
   demo/              l'avventura dimostrativa con cinque personaggi pronti
+  eventi/            un evento speciale di esempio
+lanciatori/      i .bat per avviare tutto con un doppio clic, e la loro icona
 campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/
   architettura.md  com'e' fatta la Locanda: architettura e scelte principali

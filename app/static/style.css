@@ -108,6 +108,42 @@
 [data-tema="bordo"] .numeri div:nth-child(-n+2) strong { color: var(--lanterna); }
 [data-tema="bordo"] .riquadro-dado .soglia { color: var(--lanterna); }
 
+/* Natale: the seasonal theme (see app/seasons.py). Pine green like a wreath,
+   warm cream like candle light, gold and a berry red. It becomes the default
+   by itself in December, and any room can also choose it by hand. */
+[data-tema="natale"] {
+  --sfondo: #0f2118;
+  --pannello: #17301f;
+  --bordo: #3a5a3c;
+  --testo: #fbf3e4;
+  --testo-tenue: #c9d6c2;
+  --accento: #e6b54a;
+  --su-accento: #0f2118;
+  --rosso: #d2463f;
+  --verde: #7fc28a;
+  --carattere: "Palatino Linotype", Palatino, Georgia, serif;
+  color-scheme: dark;
+}
+/* A string of fairy lights above the titles: small round bulbs drawn with
+   gradients, no images. They blink slowly, unless the system asks for less motion. */
+[data-tema="natale"] .home header,
+[data-tema="natale"] .evento header { position: relative; padding-top: 1.6em; }
+[data-tema="natale"] .home header::before,
+[data-tema="natale"] .evento header::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px;
+  background:
+    radial-gradient(circle at 12px 9px, #ffd86b 0 5px, transparent 6px) 0 0 / 96px 18px repeat-x,
+    radial-gradient(circle at 36px 9px, #e0483f 0 5px, transparent 6px) 0 0 / 96px 18px repeat-x,
+    radial-gradient(circle at 60px 9px, #7fd0ff 0 5px, transparent 6px) 0 0 / 96px 18px repeat-x,
+    radial-gradient(circle at 84px 9px, #8ee08a 0 5px, transparent 6px) 0 0 / 96px 18px repeat-x;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 120, 0.8));
+  animation: lucine 2.4s ease-in-out infinite alternate;
+}
+@keyframes lucine { from { opacity: 0.65; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-tema="natale"] .home header::before, [data-tema="natale"] .evento header::before { animation: none; }
+}
+
 :root { --raggio: 14px; }
 
 * { box-sizing: border-box; }
@@ -595,6 +631,7 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .strato-sfondo svg { width: 100%; height: 100%; display: block; }
 body:has(.sfondo-scena) { background: transparent; }
 .home .sfondo-scena::after { opacity: 0.7; }
+.saluto-stagione { color: var(--accento); font-style: italic; margin-top: 0.3em; }
 .riga-sfondo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.5em; margin: 0.5em 0; }
 .porta-scena { width: 100%; margin: 0.4em 0 0.6em; }
 .angolo-home { position: fixed; right: 16px; bottom: 16px; }
@@ -826,3 +863,35 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .nomi-estratti { display: flex; flex-wrap: wrap; gap: 0.4em; }
 .nomi-estratti:empty { display: none; }
 .nomi-estratti button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accento); }
+
+/* Tests with bot players: a bar at the top of the TV with the turn and the bill. */
+.prova-bot {
+  position: fixed; top: 0.6em; left: 50%; transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: 0.8em; max-width: calc(100vw - 32px);
+  padding: 0.35em 0.9em; border-radius: 999px; font-size: 0.85rem;
+  background: color-mix(in srgb, var(--pannello) 92%, transparent); border: 1px solid var(--accento);
+}
+.prova-bot button { padding: 0.2em 0.8em; }
+
+/* The bot tests on the home page: the form and the history of the bills. */
+.storico-prove { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 0.6em; }
+.storico-prove th, .storico-prove td { text-align: left; padding: 0.3em 0.4em; border-bottom: 1px solid var(--bordo); }
+.contenitore-storico { overflow-x: auto; }
+.modulo-prova label { display: block; margin: 0.6em 0 0.2em; }
+.modulo-prova select {
+  width: 100%; font: inherit; padding: 0.55em 0.7em; border-radius: var(--raggio);
+  background: var(--pannello); color: var(--testo); border: 2px solid var(--bordo);
+}
+.modulo-prova .scelta-voce { display: flex; align-items: center; gap: 0.6em; margin: 1em 0; }
+.modulo-prova .scelta-voce input { width: auto; margin: 0; }
+
+/* The home page of a special event: a welcome, the names at the table, one big button. */
+.benvenuto-evento { font-size: 1.15em; line-height: 1.5; }
+.al-tavolo h2 { font-size: 1.1em; margin-bottom: 0.4em; }
+.nomi-evento { list-style: none; padding: 0; margin: 0 0 1.2em; display: flex; flex-wrap: wrap; gap: 0.45em; }
+.nomi-evento li {
+  padding: 0.3em 0.8em; border-radius: 999px; border: 1px solid var(--bordo);
+  background: color-mix(in srgb, var(--accento) 12%, var(--pannello));
+}
+.pulsante-evento { width: 100%; font-size: 1.35em; padding: 0.8em 1em; margin: 0.4em 0 0.8em; }
+.evento a { color: var(--accento); }

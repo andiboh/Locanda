@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import campagne, creazione, dadi, mappa as mappe, prologue, teams as squadre
+from app import bots, campagne, creazione, dadi, mappa as mappe, prologue, teams as squadre
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -201,7 +201,16 @@ def sistema(stanza: Stanza) -> str:
     small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
     if small:
         testo += f"\n\n# Bambini al tavolo\n\n{small}"
+    if stanza.master_name:
+        # A special event gives the master a name (see app/events.py).
+        testo += f"\n\n# Il tuo nome\n\n{MASTER_NAME.format(name=stanza.master_name)}"
     return testo
+
+
+MASTER_NAME = """Stasera il master ha un nome: ti chiami {name}. Presentati con questo nome \
+all'inizio della partita, e se i giocatori ti chiamano {name} rispondi come te stesso. Non \
+scrivere mai il tuo nome davanti al racconto: le battute con il nome e i due punti sono solo \
+per i PNG."""
 
 
 # La demo e' una partita sola: quando l'avventura finisce, finisce tutto. In una
@@ -470,7 +479,7 @@ def strumenti(stanza: Stanza) -> list[dict]:
 Notifica = Callable[[dict], Awaitable[None]]
 
 
-async def roll_or_time_out(stanza: Stanza, attesa, seconds: int, notifica: "Notifica") -> dict:
+async def roll_or_time_out(stanza: Stanza, attesa, seconds: float, notifica: "Notifica") -> dict:
     """Waits for the player's roll, but not forever: the safety net.
 
     At a big table someone always looks away. When the time is up the Locanda
@@ -484,7 +493,8 @@ async def roll_or_time_out(stanza: Stanza, attesa, seconds: int, notifica: "Noti
         stanza.deadline = None
         voce = stanza.chiudi_tiro(tutti=True)
         if voce is not None:
-            voce["automatico"] = True
+            # In a test the bots never touch a phone: it is their roll, not a late one.
+            voce["bot" if stanza.bots else "automatico"] = True
             await notifica({"tipo": "voce", "voce": voce})
             await notifica({"tipo": "stato", "stato": stanza.stato()})
         return await attesa
@@ -502,6 +512,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         dadi.tira(richiesta["facce"], numero=richiesta["numero"])  # controlla subito che il tiro sia valido
         attesa = stanza.apri_tiro(richiesta)
         seconds = stanza.answer_seconds
+        if stanza.bots and stanza.bots["attivi"]:
+            seconds = bots.ROLL_S  # a test with bots: the Locanda rolls for them in a moment
         if seconds:
             stanza.deadline = asyncio.get_running_loop().time() + seconds
         await notifica({"tipo": "stato", "stato": stanza.stato()})

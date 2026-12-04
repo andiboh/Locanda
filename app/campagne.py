@@ -71,8 +71,8 @@ def elenca() -> list[dict]:
     fissate = leggi_fissate()
     campagne = []
     for c in base.iterdir():
-        if c.name == ID_DEMO or not (c / "campagna.md").exists():
-            continue
+        if c.name == ID_DEMO or not (c / "campagna.md").exists() or (c / FILE_PROVA).exists():
+            continue  # the demo has its own place, and the copies for the bots are not campaigns
         salvataggio = leggi_salvataggio(c.name)
         campagne.append({
             "id": c.name,
@@ -266,3 +266,72 @@ def registra_costo_serata(id_campagna: str, sessione: int, master: str, costi: d
             f"{costi.get('chiamate', 0)} | {costi.get('dollari', 0):.4f} |\n")
     percorso.write_text(testo + riga, encoding="utf-8")
 
+
+
+# Tests with the bots (see app/bots.py) --------------------------------------
+# A test never plays the real adventure: it plays a copy, made again at every
+# test, marked by a file prova.json so that it does not appear among the
+# campaigns. The history of the tests, with their bills, is in prove.json.
+
+FILE_PROVA = "prova.json"
+MAX_PROVE = 100
+
+
+def sorgenti_prova() -> list[dict]:
+    """What can be tried with the bots: the campaigns, the demo and the ready settings."""
+    elenco = [{"id": f"campagna:{c['id']}", "nome": c["nome"], "gruppo": "Le vostre campagne"} for c in elenca()]
+    elenco.append({"id": f"demo:{ID_DEMO}", "nome": NOME_DEMO, "gruppo": "La demo"})
+    elenco += [{"id": f"ambientazione:{a['id']}", "nome": a["nome"], "gruppo": "Ambientazioni pronte"}
+               for a in elenca_ambientazioni()]
+    return elenco
+
+
+def crea_prova(sorgente: str) -> tuple[str, str]:
+    """Copies an adventure for a test with the bots. Returns the id of the copy and its name.
+
+    sorgente is "campagna:ID", "demo:demo" or "ambientazione:ID". The copy
+    takes the story, the characters, the portraits and the maps, but not the
+    save: the test starts from the beginning, as a new evening would.
+    A previous copy of the same adventure is replaced.
+    """
+    tipo, _, ident = sorgente.partition(":")
+    if ident != da_nome_a_id(ident) or not ident:
+        raise ValueError("Avventura da provare non valida")
+    if tipo == "campagna":
+        origine = cartella(ident)
+        nome = leggi_salvataggio(ident).get("nome", ident) if origine.exists() else ident
+    elif tipo == "demo":
+        origine, nome = CARTELLA_DEMO, NOME_DEMO
+    elif tipo == "ambientazione":
+        origine = CARTELLA_AMBIENTAZIONI / ident
+        scheda = origine / "ambientazione.json"
+        nome = json.loads(scheda.read_text(encoding="utf-8"))["nome"] if scheda.exists() else ident
+    else:
+        raise ValueError("Avventura da provare non valida")
+    if not (origine / "campagna.md").exists():
+        raise ValueError("Avventura da provare non trovata")
+    id_prova = da_nome_a_id(f"prova bot {tipo} {ident}")
+    destinazione = cartella(id_prova)
+    if destinazione.exists():
+        shutil.rmtree(destinazione)
+    shutil.copytree(origine, destinazione, ignore=shutil.ignore_patterns(
+        "salvataggio.json", "salvataggio.tmp", "costi.md", "ambientazione.json", "evento.json"))
+    if not (destinazione / "personaggi.json").exists():
+        shutil.copy(CARTELLA_DEMO / "personaggi.json", destinazione / "personaggi.json")
+    (destinazione / FILE_PROVA).write_text(json.dumps({"sorgente": sorgente, "nome": nome}), encoding="utf-8")
+    nome_prova = f"Prova con i bot: {nome}"
+    scrivi_salvataggio(id_prova, {"nome": nome_prova, "sessione": 1})
+    return id_prova, nome
+
+
+def storico_prove() -> list[dict]:
+    percorso = cartella_campagne() / "prove.json"
+    return json.loads(percorso.read_text(encoding="utf-8")) if percorso.exists() else []
+
+
+def registra_prova(riga: dict) -> None:
+    """Adds the bill of a test to the history, newest first."""
+    cartella_campagne().mkdir(parents=True, exist_ok=True)
+    elenco = [riga, *storico_prove()][:MAX_PROVE]
+    (cartella_campagne() / "prove.json").write_text(json.dumps(elenco, ensure_ascii=False, indent=1),
+                                                    encoding="utf-8")

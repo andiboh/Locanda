@@ -9,6 +9,11 @@
 </head>
 <body>
   <span id="connessione" class="stato-connessione">collegamento...</span>
+  <!-- A test with bot players: the turn, the bill so far, and the button to stop -->
+  <div id="prova-bot" class="prova-bot" hidden>
+    <span id="prova-bot-testo"></span>
+    <button id="ferma-bot" type="button" class="secondario piccolo">Ferma i bot</button>
+  </div>
   <!-- L'immagine della scena, dietro a tutto: la disegna sfondi.js -->
   <div id="sfondo-scena" class="sfondo-scena" aria-hidden="true"></div>
   <main class="tv">
@@ -803,6 +808,21 @@
     });
     document.getElementById("salta-storia").addEventListener("click", () => canale.invia({ tipo: "storia_finita" }));
 
+    // A test with bots (see app/bots.py): a small bar with the turn and the bill.
+    // The bots' cost is apart: in a real evening there are no bots.
+    function drawBotTest(run) {
+      const bar = document.getElementById("prova-bot");
+      bar.hidden = !run;
+      if (!run) return;
+      const dollars = (n) => n.toFixed(2).replace(".", ",");
+      const table = run.modo === "teams" ? `${run.persone} a squadre` : `${run.persone} giocatori`;
+      document.getElementById("prova-bot-testo").textContent = run.attivi
+        ? `Prova con i bot, ${table}: turno ${run.turni} di ${run.max_turni}. Master ${dollars(run.dollari_master)} $, bot ${dollars(run.dollari_bot)} $`
+        : `Prova finita (${run.fine}): master ${dollars(run.dollari_master)} $, bot ${dollars(run.dollari_bot)} $`;
+      document.getElementById("ferma-bot").hidden = !run.attivi;
+    }
+    document.getElementById("ferma-bot").addEventListener("click", () => canale.invia({ tipo: "ferma_bot" }));
+
     const mappaTv = Mappa.crea(document.getElementById("mappa-tv"), { nomi: true });
     const canale = apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "tema") {
@@ -850,6 +870,7 @@
         drawAnswerTime(stato);
         riassumiImpostazioni(stato);
         drawPortraits(stato);
+        drawBotTest(stato.bots);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
