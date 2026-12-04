@@ -97,27 +97,59 @@ def test_no_key_no_portrait(client, monkeypatch):
 
 
 def test_portrait_drafted_then_kept(client, monkeypatch):
-    """Google's image is first a draft, shown on the TV; it becomes the portrait only when kept."""
+    """Google's image is first a version in the history, shown on the TV; it
+    becomes the portrait only when kept."""
     sent = fake_google(monkeypatch, [(200, image_answer(thought=True))])
     codice, stanza = open_room(client)
     risposta = client.post(f"/api/stanze/{codice}/ritratti",
                            json={"nome": "Mastro Oreste", "descrizione": "locandiere con i baffi"})
     assert risposta.status_code == 200 and risposta.json()["bozza"] == "mastro-oreste"
+    version = risposta.json()["versione"]
     # Not yet a portrait: the screens do not see it.
     assert "mastro-oreste" not in stanza.stato()["portraits"]
     # The final image, not the draft the model made while thinking.
-    bozza = client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste")
+    bozza = client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste/{version}")
     assert bozza.status_code == 200 and bozza.content == PNG
     assert stanza.costi["ritratti"] == 1 and stanza.costi["dollari"] > 0
     prompt_text = sent[0]["contents"][0]["parts"][0]["text"]
     assert "Mastro Oreste" in prompt_text and "locandiere con i baffi" in prompt_text
-    assert "white border" in prompt_text and "medieval" in prompt_text
-    # "Tieni questo": now it is the portrait.
-    assert client.post(f"/api/stanze/{codice}/ritratti/mastro-oreste/tieni").status_code == 200
+    assert "white border" in prompt_text and "medieval" in prompt_text and "Iconic" in prompt_text
+    # "Tieni questo": now it is the portrait, and it stays in the history.
+    assert client.post(f"/api/stanze/{codice}/ritratti/mastro-oreste/tieni",
+                       json={"versione": version}).status_code == 200
     assert "mastro-oreste" in stanza.stato()["portraits"]
     assert client.get(f"/api/stanze/{codice}/ritratti/mastro-oreste").content == PNG
-    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste").status_code == 404
-    assert client.post(f"/api/stanze/{codice}/ritratti/mastro-oreste/tieni").status_code == 404
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste").json()["versioni"] == [version]
+
+
+def test_every_version_is_kept(client, monkeypatch):
+    """December fourth: the first of two portraits was lost. Now every image stays,
+    and any of them can become the portrait."""
+    first, second = b"\x89PNG prima" + b"\x00" * 8, b"\x89PNG seconda" + b"\x00" * 8
+    fake_google(monkeypatch, [(200, image_answer(first)), (200, image_answer(second))])
+    codice, stanza = open_room(client)
+    one = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "master"}).json()["versione"]
+    two = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "master"}).json()["versione"]
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/master").json()["versioni"] == [two, one]
+    # Going back to the first one.
+    client.post(f"/api/stanze/{codice}/ritratti/master/tieni", json={"versione": one})
+    assert client.get(f"/api/stanze/{codice}/ritratti/master").content == first
+    # Without a version, the newest.
+    client.post(f"/api/stanze/{codice}/ritratti/master/tieni")
+    assert client.get(f"/api/stanze/{codice}/ritratti/master").content == second
+    assert client.post(f"/api/stanze/{codice}/ritratti/master/tieni",
+                       json={"versione": "123"}).status_code == 404
+
+
+def test_old_flat_drafts_become_versions(client):
+    """The drafts saved by the previous version (bozze/<name>.png) are not lost."""
+    codice, stanza = open_room(client)
+    old = portraits.drafts_folder(stanza.campagna)
+    old.mkdir(parents=True)
+    (old / "master.png").write_bytes(PNG)
+    versions = client.get(f"/api/stanze/{codice}/ritratti/bozze/master").json()["versioni"]
+    assert len(versions) == 1
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/master/{versions[0]}").content == PNG
 
 
 def test_kept_portrait_replaces_the_old_one(client, monkeypatch):
@@ -133,15 +165,17 @@ def test_kept_portrait_replaces_the_old_one(client, monkeypatch):
     assert sorted(f.name for f in folder.iterdir() if f.is_file()) == ["master.png"]
 
 
-def test_draft_thrown_away(client, monkeypatch):
+def test_version_thrown_away_only_when_asked(client, monkeypatch):
     fake_google(monkeypatch, [(200, image_answer())])
     codice, stanza = open_room(client)
-    client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "Luna"})
-    assert client.delete(f"/api/stanze/{codice}/ritratti/bozze/luna").status_code == 200
-    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/luna").status_code == 404
+    version = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "Luna"}).json()["versione"]
+    assert client.delete(f"/api/stanze/{codice}/ritratti/bozze/luna/{version}").status_code == 200
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/luna/{version}").status_code == 404
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/luna").json()["versioni"] == []
     assert stanza.stato()["portraits"] == {}
-    # Strange names are refused, not turned into paths.
+    # Strange names and versions are refused, not turned into paths.
     assert client.get(f"/api/stanze/{codice}/ritratti/bozze/..%2F..%2Fpersonaggi").status_code == 404
+    assert client.get(f"/api/stanze/{codice}/ritratti/bozze/luna/..%2Fx").status_code == 404
 
 
 def test_own_image_used_as_it_is(client, monkeypatch):
@@ -153,7 +187,7 @@ def test_own_image_used_as_it_is(client, monkeypatch):
     risposta = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "Luna", "modo": "carica", "foto": image})
     assert risposta.status_code == 200 and risposta.json()["costo"] == 0
     assert sent == [] and stanza.costi.get("ritratti", 0) == 0
-    client.post(f"/api/stanze/{codice}/ritratti/luna/tieni")
+    client.post(f"/api/stanze/{codice}/ritratti/luna/tieni", json={"versione": risposta.json()["versione"]})
     assert client.get(f"/api/stanze/{codice}/ritratti/luna").content == PNG
     # Without an image there is nothing to use.
     assert client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "Luna", "modo": "carica"}).status_code == 400
@@ -209,3 +243,14 @@ def test_photo_goes_to_google(client, monkeypatch):
     parts = sent[0]["contents"][0]["parts"]
     assert parts[1]["inline_data"]["data"] == base64.b64encode(b"foto").decode()
     assert "photo" in parts[0]["text"]
+
+
+def test_long_description_reaches_google(client, monkeypatch):
+    """A detailed description (well over the old 600 characters) arrives whole."""
+    sent = fake_google(monkeypatch, [(200, image_answer())])
+    codice, _ = open_room(client)
+    long_text = "Un locandiere saggio e potente, " * 45 + "con una lanterna che brilla in mano."
+    assert 1400 < len(long_text) < portraits.DESCRIPTION_LIMIT
+    risposta = client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "master", "descrizione": long_text})
+    assert risposta.status_code == 200
+    assert "con una lanterna che brilla in mano." in sent[0]["contents"][0]["parts"][0]["text"]

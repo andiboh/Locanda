@@ -381,12 +381,12 @@ async def make_portrait(codice: str, richiesta: PortraitRequest):
             if photo is None:
                 raise portraits.PortraitError("Scegliete l'immagine da usare.")
             key = portraits.key_for(name)
-            portraits.save(stanza.campagna, key, photo, richiesta.foto.tipo, draft=True)
+            version = portraits.save(stanza.campagna, key, photo, richiesta.foto.tipo, draft=True)
             costo = 0.0
         else:
             reference = richiesta.riferimento if richiesta.riferimento in (
                 portraits.REFERENCE_FACE, portraits.REFERENCE_DRAWING) else portraits.REFERENCE_FACE
-            key = await portraits.generate(stanza.campagna, name, richiesta.descrizione.strip()[:600], photo,
+            key, version = await portraits.generate(stanza.campagna, name, richiesta.descrizione.strip()[:portraits.DESCRIPTION_LIMIT], photo,
                                            richiesta.foto.tipo if richiesta.foto else "image/jpeg", reference)
             costo = portraits.price()
     except portraits.PortraitError as error:
@@ -395,36 +395,47 @@ async def make_portrait(codice: str, richiesta: PortraitRequest):
         stanza.costi["dollari"] = round(stanza.costi["dollari"] + costo, 4)
         stanza.costi["ritratti"] = stanza.costi.get("ritratti", 0) + 1
         stanza.salva()
-    return {"bozza": key, "costo": costo}
+    return {"bozza": key, "versione": version, "costo": costo}
 
 
 @app.get("/api/stanze/{codice}/ritratti/bozze/{key}")
-def portrait_draft(codice: str, key: str):
+def portrait_versions(codice: str, key: str):
+    """Every image made for this name, newest first: none is ever lost."""
     stanza = room_or_404(codice)
-    draft = portraits.draft_file(stanza.campagna, portrait_key_or_404(key))
-    if draft is None:
-        raise HTTPException(status_code=404, detail="Bozza non trovata")
-    # A draft changes every time it is made again: never keep an old copy.
-    return FileResponse(draft, headers={"Cache-Control": "no-store"})
+    return {"versioni": portraits.history(stanza.campagna, portrait_key_or_404(key))}
 
 
-@app.delete("/api/stanze/{codice}/ritratti/bozze/{key}")
-def discard_portrait(codice: str, key: str):
+@app.get("/api/stanze/{codice}/ritratti/bozze/{key}/{version}")
+def portrait_version(codice: str, key: str, version: str):
     stanza = room_or_404(codice)
-    portraits.discard(stanza.campagna, portrait_key_or_404(key))
-    return {"scartata": key}
+    found = portraits.version_file(stanza.campagna, portrait_key_or_404(key), version)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Versione non trovata")
+    # A version never changes: the browser can keep it.
+    return FileResponse(found, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.delete("/api/stanze/{codice}/ritratti/bozze/{key}/{version}")
+def discard_portrait(codice: str, key: str, version: str):
+    stanza = room_or_404(codice)
+    portraits.discard(stanza.campagna, portrait_key_or_404(key), version)
+    return {"scartata": version}
+
+
+class KeepRequest(BaseModel):
+    versione: str | None = None  # which version; the newest if missing
 
 
 @app.post("/api/stanze/{codice}/ritratti/{key}/tieni")
-async def keep_portrait(codice: str, key: str):
-    """The draft becomes the portrait, and every screen shows it at once."""
+async def keep_portrait(codice: str, key: str, richiesta: KeepRequest | None = None):
+    """A version becomes the portrait, and every screen shows it at once."""
     stanza = room_or_404(codice)
     try:
-        portraits.keep(stanza.campagna, portrait_key_or_404(key))
+        kept = portraits.keep(stanza.campagna, portrait_key_or_404(key), richiesta.versione if richiesta else None)
     except portraits.PortraitError as error:
         raise HTTPException(status_code=404, detail=str(error))
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
-    return {"ritratto": key}
+    return {"ritratto": key, "versione": kept}
 
 
 @app.get("/api/stanze/{codice}/ritratti/{nome}")
