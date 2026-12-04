@@ -234,7 +234,8 @@ def test_avventura_conclusa(con_master, client):
         visti = []
         ricevi_fino_a(tv, lambda m: visti.append(m) or (m["tipo"] == "stato" and m["stato"]["conclusa"]))
         testi = [m["voce"]["testo"] for m in visti if m["tipo"] == "voce" and m["voce"]["tipo"] == "master"]
-        assert testi == ["E la campana tace per sempre.", "Grazie per aver giocato."]
+        # The text written before concludi_avventura and the one after are one epilogue.
+        assert testi == ["E la campana tace per sempre.\n\nGrazie per aver giocato."]
         tv.send_json({"tipo": "chiudi_sessione"})
         fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa", massimo=30)
         assert fine["conclusa"] is True
@@ -258,7 +259,7 @@ def test_in_una_campagna_l_avventura_e_un_capitolo(con_master, client):
         stato = ricevi_fino_a(tv, lambda m: visti.append(m) or (m["tipo"] == "stato" and m["stato"]["avventure"]))
         assert stato["stato"]["conclusa"] is False
         testi = [m["voce"]["testo"] for m in visti if m["tipo"] == "voce"]
-        assert testi[-2:] == ["Tornati alla locanda, sentite parlare di un ponte crollato.",
+        assert testi[-2:] == ["Il mulino torna silenzioso.\n\nTornati alla locanda, sentite parlare di un ponte crollato.",
                               "Fine del capitolo: Il mulino delle lucciole. La storia continua."]
     salvataggio = campagne.leggi_salvataggio("prova")
     assert salvataggio["avventure"] == [{"titolo": "Il mulino delle lucciole", "sessione": 1}]
@@ -859,9 +860,114 @@ def test_campagna_in_corso_vuota_o_con_file_strani(con_master, client):
 
 def test_separa_turno():
     nomi = {"Franco": "franco", "Luna Bianca": "luna"}
-    assert master_mod.separa_turno("Che fate?\nTocca a: tutti", nomi) == ("Che fate?", ["franco", "luna"])
-    assert master_mod.separa_turno("Luna, cosa vedi?\n**Tocca a: Luna**", nomi) == ("Luna, cosa vedi?", ["luna"])
-    assert master_mod.separa_turno("Nessuna riga finale.", nomi) == ("Nessuna riga finale.", [])
+    assert master_mod.separa_turno("Che fate?\nTocca a: tutti", nomi) == ("Che fate?", ["franco", "luna"], "all")
+    assert master_mod.separa_turno("Luna, cosa vedi?\n**Tocca a: Luna**", nomi) == ("Luna, cosa vedi?", ["luna"], "all")
+    assert master_mod.separa_turno("Nessuna riga finale.", nomi) == ("Nessuna riga finale.", [], "all")
+    # The first answer is enough: from anyone, or from the first of some.
+    assert master_mod.separa_turno("Chi apre?\nTocca a: chiunque", nomi) == ("Chi apre?", ["franco", "luna"], "first")
+    assert master_mod.separa_turno("Chi?\nTocca a: il primo tra Franco e Luna", nomi)[1:] == (["franco", "luna"], "first")
+    # With one name only, "first" and "all" are the same thing.
+    assert master_mod.separa_turno("Tu?\nTocca a: il primo, Franco", nomi)[1:] == (["franco"], "all")
+
+
+def test_join_text():
+    # A sentence cut in half by a tool call continues on the same line.
+    assert master_mod.join_text("La campana tace, e la partita", "finisce qui.") == "La campana tace, e la partita finisce qui."
+    assert master_mod.join_text("Fine.", "Grazie.") == "Fine.\n\nGrazie."
+    assert master_mod.join_text("", "Grazie.") == "Grazie."
+
+
+def test_the_first_answer_is_enough(con_master, client):
+    finto = con_master([
+        risposta("end_turn", blocco_testo("Il guardiano chiede chi siete.\nTocca a: chiunque")),
+        risposta("end_turn", blocco_testo("Vi lascia passare.\nTocca a: tutti")),
+    ])
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    partita_iniziata(codice, "ilda", "pim")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=ilda") as uno, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=pim") as due:
+        for ws in (tv, uno, due):
+            ws.receive_json()
+        uno.send_json({"tipo": "azione", "testo": "Entriamo"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")["stato"]
+        assert (sorted(stato["attesi"]), stato["turn_mode"]) == (["ilda", "pim"], "first")
+        # Pim answers first: the master starts right away, without waiting for Ilda.
+        due.send_json({"tipo": "azione", "testo": "Viandanti della Locanda"})
+        voce = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert voce["voce"]["testo"] == "Vi lascia passare."
+    assert "Viandanti della Locanda" in finto.richieste[1]["messages"][-1]["content"]
+
+
+def test_the_demo_ending_asks_nobody(con_master, client):
+    con_master([
+        risposta("tool_use", blocco_testo("Siete stati bravissimi, e la partita"),
+                 strumento("t1", "concludi_avventura", {"titolo": "La campana di Valfonda"})),
+        risposta("end_turn", blocco_testo("finisce qui, tra i rintocchi.\nTocca a: tutti")),
+    ])
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    partita_iniziata(codice, "ilda", "pim")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=pim") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Suoniamo la campana"})
+        voce = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert voce["voce"]["testo"] == "Siete stati bravissimi, e la partita finisce qui, tra i rintocchi."
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["conclusa"])["stato"]
+        assert stato["attesi"] == []  # no "scrivete le vostre azioni" after the end
+
+
+def test_dice_wait_for_the_voice(con_master, client, monkeypatch):
+    import time
+    import app.stanze as stanze
+    monkeypatch.setattr(stanze, "reading_time", lambda text: 30)
+    con_master([
+        risposta("tool_use", blocco_testo("Il ponte scricchiola sotto i vostri piedi."),
+                 strumento("t1", "chiedi_tiro", {"personaggio": "brina", "facce": 20, "numero": 1,
+                                                 "modificatore": 2, "motivo": "Acrobazia", "cd": 12})),
+        risposta("end_turn", blocco_testo("Arrivi dall'altra parte.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    stanza = server.locanda.trova(codice)
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Attraverso il ponte"})
+        prima = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        numero = prima["voce"]["reading_id"]
+        time.sleep(0.3)
+        assert stanza.tiro_atteso is None  # the TV is still reading: no dice yet
+        tv.send_json({"tipo": "letto", "reading_id": numero - 1})  # an old reading changes nothing
+        time.sleep(0.2)
+        assert stanza.tiro_atteso is None
+        tv.send_json({"tipo": "letto", "reading_id": numero})
+        richiesta = ricevi_fino_a(telefono, lambda m: m["tipo"] == "stato" and m["stato"]["tiro_atteso"])
+        assert richiesta["stato"]["tiro_atteso"]["motivo"] == "Acrobazia"
+        telefono.send_json({"tipo": "dado"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+
+
+def test_without_voice_nothing_waits(con_master, client):
+    con_master([
+        risposta("tool_use", blocco_testo("Un topo sbuca dal buio."),
+                 strumento("t1", "tira_dado", {"facce": 20, "numero": 1, "modificatore": 0, "motivo": "morso"})),
+        risposta("end_turn", blocco_testo("Il topo manca il colpo.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    server.locanda.trova(codice).voce = "nessuna"
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Avanzo"})
+        prima = ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        assert "reading_id" not in prima["voce"]
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "dado")
 
 
 def test_il_master_aspetta_le_azioni_di_tutti(con_master, client):

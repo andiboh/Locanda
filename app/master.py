@@ -99,10 +99,17 @@ titoli o grassetti: la sintesi vocale li legge male.
 - Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
 - Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
 - Dai spazio a tutti i giocatori al tavolo: ognuno deve avere momenti propri.
-- Chiudi sempre il tuo racconto con un'ultima riga che dice a chi tocca, nella forma \
-"Tocca a: Nome" oppure "Tocca a: Nome, Nome" con i nomi dei personaggi, oppure "Tocca a: tutti". \
-Se chiedi a tutti cosa fanno, aspetterai l'azione di ognuno prima di continuare; se ti rivolgi a \
-uno solo, solo lui potra' scrivere. Quella riga non viene letta ad alta voce.
+- Racconta in ordine, come al tavolo: prima l'esito di quello che hanno fatto i giocatori, poi \
+cosa fanno PNG e nemici, poi l'eventuale tiro. La voce legge un pezzo alla volta e i dadi \
+compaiono solo quando ha finito di leggere il pezzo che li precede.
+- Chiudi sempre il tuo racconto con un'ultima riga che dice a chi tocca. Quella riga non viene \
+letta ad alta voce. Scegli ogni volta la forma giusta:
+  "Tocca a: Nome" quando ti rivolgi a un solo personaggio: solo lui potra' scrivere.
+  "Tocca a: tutti" oppure "Tocca a: Nome, Nome" quando ognuno deve dire cosa fa, per esempio \
+all'inizio di una scena nuova o in un piano di gruppo: aspetterai l'azione di ognuno.
+  "Tocca a: chiunque" oppure "Tocca a: il primo tra Nome, Nome" quando basta una risposta sola, \
+per esempio una domanda di un PNG, una porta da aprire o una decisione veloce: parti con la \
+prima azione che arriva.
 
 Regole e strumenti:
 - Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
@@ -179,14 +186,24 @@ def sistema(stanza: Stanza) -> str:
 # La demo e' una partita sola: quando l'avventura finisce, finisce tutto. In una
 # campagna invece le avventure sono capitoli di una storia piu' lunga.
 FINE_DEMO = """Questa e' una partita breve e completa. Quando l'avventura arriva alla sua fine \
-vera, scrivi l'epilogo e usa concludi_avventura: la partita finisce li'."""
+vera, usa subito concludi_avventura, senza scrivere niente prima. Solo dopo la sua risposta \
+scrivi l'epilogo, che e' l'ultima cosa che i giocatori sentono e merita il suo tempo: da tre a \
+cinque paragrafi su come si chiude la storia, cosa succede ai PNG incontrati, un momento per \
+ogni personaggio, e un saluto finale al tavolo. Niente riga "Tocca a": la partita finisce li'."""
 FINE_CAPITOLO = """Questa e' una campagna: ogni avventura e' un capitolo di una storia piu' lunga, e \
 gli stessi personaggi continuano da un'avventura all'altra, con quello che hanno guadagnato. \
-Quando un'avventura arriva alla sua fine, scrivi un breve epilogo e usa concludi_avventura con \
-il suo titolo. Poi riporta il gruppo in un luogo sicuro, per esempio una locanda, e proponi \
-uno o due ganci per l'avventura successiva, legati ai misteri ancora aperti, chiedendo ai \
-personaggi cosa vogliono fare. La campagna non la chiudi mai tu: decidono i giocatori quando \
-finisce."""
+Quando un'avventura arriva alla sua fine, usa subito concludi_avventura con il suo titolo, senza \
+scrivere niente prima. Dopo la sua risposta scrivi un epilogo di due o tre paragrafi, riporta il \
+gruppo in un luogo sicuro, per esempio una locanda, e proponi uno o due ganci per l'avventura \
+successiva, legati ai misteri ancora aperti, chiedendo ai personaggi cosa vogliono fare. La \
+campagna non la chiudi mai tu: decidono i giocatori quando finisce."""
+
+# What concludi_avventura answers: the model writes the epilogue only after
+# this, so the last text of the adventure is a complete one.
+EPILOGUE_DEMO = ("Ora scrivi l'epilogo completo, da tre a cinque paragrafi, e un saluto finale al "
+                 "tavolo. Niente riga Tocca a.")
+EPILOGUE_CHAPTER = ("Ora scrivi l'epilogo del capitolo, riporta il gruppo in un luogo sicuro e "
+                    "proponi i ganci per l'avventura successiva, poi la riga Tocca a.")
 
 
 def con_segno(n: int) -> str:
@@ -537,8 +554,9 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         # Non lo mostriamo subito: la TV lo scrive dopo l'ultimo testo del turno.
         stanza.fine_in_arrivo = dati.get("titolo") or "Avventura senza titolo"
         if stanza.campagna == campagne.ID_DEMO:
-            return json.dumps({"partita_finita": True})
-        return json.dumps({"capitolo_concluso": stanza.fine_in_arrivo, "la_campagna_continua": True})
+            return json.dumps({"partita_finita": True, "adesso": EPILOGUE_DEMO})
+        return json.dumps({"capitolo_concluso": stanza.fine_in_arrivo, "la_campagna_continua": True,
+                           "adesso": EPILOGUE_CHAPTER})
 
     raise ValueError(f"Strumento sconosciuto: {nome}")
 
@@ -601,22 +619,36 @@ class Master:
         return risposta.stop_reason, [a_dizionario(b) for b in risposta.content]
 
     async def _giri(self, stanza: Stanza, notifica: Notifica) -> str:
+        # Text held back until the end of the turn (see the ending below).
+        held = ""
         for _ in range(MAX_GIRI_STRUMENTI):
             stop_reason, contenuto = await self._chiama(stanza, stanza.storia)
             stanza.storia.append({"role": "assistant", "content": contenuto})
 
             if stop_reason == "tool_use":
-                # Il testo scritto prima degli strumenti va subito sulla TV: e' il
-                # momento di tensione prima di un tiro ("si stacca una polvere gelata...").
                 testo = testo_di(contenuto)
-                if testo:
+                ending = any(b["type"] == "tool_use" and b["name"] == "concludi_avventura" for b in contenuto)
+                if testo and ending:
+                    # The ending: the model sometimes stops mid-sentence to call
+                    # concludi_avventura ("...e la partita") and finishes after.
+                    # We keep the two pieces together and show them as one epilogue.
+                    held = join_text(held, testo)
+                elif testo:
+                    # Il testo scritto prima degli strumenti va subito sulla TV: e' il
+                    # momento di tensione prima di un tiro ("si stacca una polvere gelata...").
+                    # But first the TV finishes reading the previous one: no skipped paragraphs.
+                    await stanza.wait_reading()
                     voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                    stanza.start_reading(voce)
                     stanza.annota(voce)
                     await notifica({"tipo": "voce", "voce": voce})
                 risultati = []
                 for blocco in contenuto:
                     if blocco["type"] != "tool_use":
                         continue
+                    if blocco["name"] in DICE_TOOLS:
+                        # The dice appear only once the voice has finished the text before them.
+                        await stanza.wait_reading()
                     try:
                         esito = await esegui_strumento(stanza, blocco["name"], blocco["input"], notifica)
                         risultati.append({"type": "tool_result", "tool_use_id": blocco["id"], "content": esito})
@@ -635,11 +667,12 @@ class Master:
                 continue
 
             if stop_reason == "refusal":
-                return "Il master si ferma un attimo e preferisce non proseguire su questa strada. Provate qualcos'altro."
+                return join_text(held, "Il master si ferma un attimo e preferisce non proseguire su questa "
+                                       "strada. Provate qualcos'altro.")
 
-            return testo_di(contenuto)
+            return join_text(held, testo_di(contenuto))
 
-        return "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore."
+        return join_text(held, "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore.")
 
     async def risposta_json(self, stanza: Stanza, modello: str, istruzioni: str,
                             contenuto, schema: dict, max_tokens: int = 16000) -> dict:
@@ -710,22 +743,43 @@ class Master:
         return testo_di(contenuto)
 
 
-def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str]]:
+# The tools that show dice on the screens: they wait for the voice.
+DICE_TOOLS = {"chiedi_tiro", "tira_dado"}
+
+# Words in the "Tocca a" line that mean "the first answer is enough".
+FIRST_ANSWER_WORDS = ("chiunque", "il primo", "la prima", "uno di voi", "uno solo")
+
+
+def join_text(first: str, second: str) -> str:
+    """Joins two pieces of narration. A sentence cut in half continues on the same line."""
+    first, second = first.strip(), second.strip()
+    if not first or not second:
+        return first or second
+    if first[-1] in ".!?…»\"'":
+        return f"{first}\n\n{second}"
+    return f"{first} {second}"
+
+
+def separa_turno(testo: str, nomi: dict[str, str]) -> tuple[str, list[str], str]:
     """Toglie dal racconto l'ultima riga "Tocca a: ..." e dice a chi tocca.
 
     nomi va dal nome del personaggio alla sua chiave. Restituisce il racconto
-    pulito e le chiavi dei personaggi attesi (vuoto: chiunque puo' scrivere).
+    pulito, le chiavi dei personaggi attesi (vuoto: chiunque puo' scrivere) e
+    il modo di aspettarli: "all" (ognuno deve scrivere) o "first" (basta il primo).
     """
     righe = testo.rstrip().split("\n")
     ultima = righe[-1].strip().strip("*_ ") if righe else ""
     if not ultima.lower().startswith("tocca a"):
-        return testo, []
+        return testo, [], "all"
     pulito = "\n".join(righe[:-1]).rstrip()
     chi = ultima.split(":", 1)[-1].lower()
-    if "tutti" in chi:
-        return pulito, list(nomi.values())
+    mode = "first" if any(word in chi for word in FIRST_ANSWER_WORDS) else "all"
     attesi = [k for nome, k in nomi.items() if nome.lower().split()[0] in chi]
-    return pulito, attesi
+    if "tutti" in chi or (mode == "first" and not attesi):
+        attesi = list(nomi.values())
+    if len(attesi) < 2:
+        mode = "all"  # with one player the two modes are the same thing
+    return pulito, attesi, mode
 
 
 def testo_di(contenuto: list[dict]) -> str:
