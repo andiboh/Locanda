@@ -76,12 +76,17 @@ PRICE_PER_IMAGE = {"gemini-3.1-flash-image": 0.067, "gemini-3.1-flash-lite-image
 MAX_PHOTO_BYTES = 6 * 1024 * 1024
 EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
+# The house style, fixed with Andrea after the first real portrait (Franco,
+# December fourth): a comic postcard with a white border, in a medieval world.
 STYLE = (
-    "A square comic book portrait, bust from the chest up, facing the viewer, in the style of a "
-    "classic American superhero comic: bold black ink outlines, flat bright colours with cel "
-    "shading, a little halftone dot texture, a simple plain coloured background. Friendly and "
-    "warm, suitable for a family game night with small children: nothing scary or violent. "
-    "No text, no letters, no speech balloons, no frame."
+    "A square comic book portrait card, bust from the chest up, facing the viewer. Style: a "
+    "classic American comic, bold black ink outlines, rich flat colours with cel shading and a "
+    "little halftone dot texture. The world is medieval fantasy: clothes, armour, tools and "
+    "background belong to a storybook middle ages, with a warm, simple background such as a "
+    "tavern, a forest or a stone wall. The illustration sits inside a thick clean white border, "
+    "like a printed comic postcard, the same width on all four sides. Friendly and warm, "
+    "suitable for a family game night with small children: nothing scary or violent. No text, "
+    "no letters, no speech balloons."
 )
 
 
@@ -114,28 +119,36 @@ def price() -> float:
     return PRICE_PER_IMAGE.get(model(), 0.07)
 
 
-def prompt(name: str, description: str, is_master: bool, with_photo: bool) -> str:
+# What to do with an image given with the request.
+REFERENCE_FACE = "volto"       # a photo: the portrait must resemble that person
+REFERENCE_DRAWING = "disegno"  # a drawing: redraw it in the house style, keeping it
+
+
+def prompt(name: str, description: str, is_master: bool, reference: str | None) -> str:
     who = description.strip() or name
     if is_master:
         who = f"{who}. They are the storyteller of the game, the dungeon master"
     text = f"{STYLE}\nThe character: {name}. {who}."
-    if with_photo:
+    if reference == REFERENCE_FACE:
         text += ("\nUse the attached photo only as a reference for the face: keep the person "
                  "recognisable, but draw them as the comic character described.")
+    elif reference == REFERENCE_DRAWING:
+        text += ("\nThe attached image is a drawing of this character made by a player. Redraw it "
+                 "in the style above, keeping the same character: face, hair, clothes, colours, "
+                 "pose and the details that make it theirs. Change the style, not the character.")
     return text
 
 
 async def generate(id_campagna: str, name: str, description: str = "", photo: bytes | None = None,
-                   photo_type: str = "image/jpeg") -> str:
-    """Asks Gemini for a portrait and saves it in ritratti/. Returns the slug."""
+                   photo_type: str = "image/jpeg", reference: str = REFERENCE_FACE) -> str:
+    """Asks Gemini for a portrait and saves it as a draft (see keep). Returns the slug."""
     if not api_key():
         raise PortraitError("Manca la chiave di Google per i ritratti: aggiungi GEMINI_API_KEY nel file .env.")
-    key = MASTER if name == MASTER else slug(name)
-    if not key:
-        raise PortraitError("Serve un nome.")
+    key = key_for(name)
     if photo is not None and len(photo) > MAX_PHOTO_BYTES:
         raise PortraitError("La foto è troppo grande: al massimo sei megabyte.")
-    parts = [{"text": prompt(name if key != MASTER else "the master", description, key == MASTER, photo is not None)}]
+    parts = [{"text": prompt(name if key != MASTER else "the master", description, key == MASTER,
+                    reference if photo is not None else None)}]
     if photo is not None:
         parts.append({"inline_data": {"mime_type": photo_type, "data": base64.b64encode(photo).decode()}})
     # How to ask for a square image changes from model to model and from one API
@@ -169,7 +182,7 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     if image is None:
         # For example the safety filters refused the photo or the description.
         raise PortraitError("Google non ha restituito un'immagine: prova a cambiare la descrizione o la foto.")
-    save(id_campagna, key, image, mime)
+    save(id_campagna, key, image, mime, draft=True)
     log.info("Ritratto creato per %s (%s), circa %.3f dollari.", name, model(), price())
     return key
 
@@ -183,11 +196,52 @@ async def ask_google(body: dict) -> httpx.Response:
         raise PortraitError(f"Google non risponde: {error}") from error
 
 
-def save(id_campagna: str, key: str, image: bytes, mime: str) -> None:
-    """Saves the image as ritratti/<key>.<ext>, removing the old one with another extension."""
-    where = folder(id_campagna)
+def key_for(name: str) -> str:
+    key = MASTER if name == MASTER else slug(name)
+    if not key:
+        raise PortraitError("Serve un nome.")
+    return key
+
+
+def drafts_folder(id_campagna: str) -> Path:
+    """Drafts wait here until someone says "Tieni questo" on the TV."""
+    return folder(id_campagna) / "bozze"
+
+
+def draft_file(id_campagna: str, key: str) -> Path | None:
+    where = drafts_folder(id_campagna)
+    if not where.is_dir():
+        return None
+    return next((f for f in where.iterdir() if f.is_file() and f.stem.lower() == key
+                 and f.suffix.lower() in PORTRAIT_TYPES), None)
+
+
+def save(id_campagna: str, key: str, image: bytes, mime: str, draft: bool = False) -> None:
+    """Saves the image as <key>.<ext>, removing the old one with another extension.
+
+    A draft goes in ritratti/bozze/, where the TV does not look for portraits.
+    """
+    where = drafts_folder(id_campagna) if draft else folder(id_campagna)
     where.mkdir(parents=True, exist_ok=True)
     for old in where.glob(f"{key}.*"):
         if old.suffix.lower() in PORTRAIT_TYPES:
             old.unlink()
     (where / f"{key}{EXTENSIONS.get(mime, '.png')}").write_bytes(image)
+
+
+def keep(id_campagna: str, key: str) -> None:
+    """The draft becomes the portrait: from now on every screen shows it."""
+    draft = draft_file(id_campagna, key)
+    if draft is None:
+        raise PortraitError("Non c'è nessuna bozza da tenere: create prima il ritratto.")
+    final = folder(id_campagna)
+    for old in final.glob(f"{key}.*"):
+        if old.is_file() and old.suffix.lower() in PORTRAIT_TYPES:
+            old.unlink()
+    draft.replace(final / f"{key}{draft.suffix.lower()}")
+
+
+def discard(id_campagna: str, key: str) -> None:
+    draft = draft_file(id_campagna, key)
+    if draft is not None:
+        draft.unlink()

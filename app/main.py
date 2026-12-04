@@ -334,35 +334,97 @@ def immagine_mappa(codice: str, nome: str):
 class PortraitRequest(BaseModel):
     nome: str
     descrizione: str = ""
-    foto: FileCaricato | None = None  # a photo to resemble, optional
+    foto: FileCaricato | None = None  # an image, optional
+    # "genera": Google draws it; "carica": the image is used as it is, free.
+    modo: str = "genera"
+    # With "genera" and an image: "volto" (resemble this photo) or "disegno" (redraw this drawing).
+    riferimento: str = portraits.REFERENCE_FACE
+
+
+def room_or_404(codice: str) -> Stanza:
+    stanza = locanda.trova(codice)
+    if stanza is None:
+        raise HTTPException(status_code=404, detail="Stanza non trovata")
+    return stanza
+
+
+def portrait_key_or_404(key: str) -> str:
+    """Only keys that are already safe names: no paths from outside."""
+    try:
+        if portraits.key_for(key) == key:
+            return key
+    except portraits.PortraitError:
+        pass
+    raise HTTPException(status_code=404, detail="Ritratto non trovato")
 
 
 @app.post("/api/stanze/{codice}/ritratti")
 async def make_portrait(codice: str, richiesta: PortraitRequest):
-    """Makes a comic portrait with Google and saves it in the campaign. A few cents each."""
-    stanza = locanda.trova(codice)
-    if stanza is None:
-        raise HTTPException(status_code=404, detail="Stanza non trovata")
+    """Makes a draft portrait: drawn by Google (a few cents) or the image given, as it is.
+
+    The draft is shown big on the TV; it becomes the portrait only with "tieni".
+    """
+    stanza = room_or_404(codice)
     name = richiesta.nome.strip()[:60]
     photo = None
     if richiesta.foto is not None:
         if richiesta.foto.tipo not in portraits.EXTENSIONS:
-            raise HTTPException(status_code=400, detail="La foto deve essere PNG, JPEG o WebP.")
+            raise HTTPException(status_code=400, detail="L'immagine deve essere PNG, JPEG o WebP.")
         try:
             photo = base64.b64decode(richiesta.foto.dati.split(",")[-1], validate=True)
         except ValueError:
-            raise HTTPException(status_code=400, detail="La foto non si legge.")
+            raise HTTPException(status_code=400, detail="L'immagine non si legge.")
+        if len(photo) > portraits.MAX_PHOTO_BYTES:
+            raise HTTPException(status_code=400, detail="L'immagine è troppo grande: al massimo sei megabyte.")
     try:
-        key = await portraits.generate(stanza.campagna, name, richiesta.descrizione.strip()[:600],
-                                       photo, richiesta.foto.tipo if richiesta.foto else "image/jpeg")
+        if richiesta.modo == "carica":
+            if photo is None:
+                raise portraits.PortraitError("Scegliete l'immagine da usare.")
+            key = portraits.key_for(name)
+            portraits.save(stanza.campagna, key, photo, richiesta.foto.tipo, draft=True)
+            costo = 0.0
+        else:
+            reference = richiesta.riferimento if richiesta.riferimento in (
+                portraits.REFERENCE_FACE, portraits.REFERENCE_DRAWING) else portraits.REFERENCE_FACE
+            key = await portraits.generate(stanza.campagna, name, richiesta.descrizione.strip()[:600], photo,
+                                           richiesta.foto.tipo if richiesta.foto else "image/jpeg", reference)
+            costo = portraits.price()
     except portraits.PortraitError as error:
-        raise HTTPException(status_code=502, detail=str(error))
-    stanza.costi["dollari"] = round(stanza.costi["dollari"] + portraits.price(), 4)
-    stanza.costi["ritratti"] = stanza.costi.get("ritratti", 0) + 1
-    stanza.salva()
-    # Every screen gets the new list: the portrait appears at once.
+        raise HTTPException(status_code=502 if richiesta.modo != "carica" else 400, detail=str(error))
+    if costo:
+        stanza.costi["dollari"] = round(stanza.costi["dollari"] + costo, 4)
+        stanza.costi["ritratti"] = stanza.costi.get("ritratti", 0) + 1
+        stanza.salva()
+    return {"bozza": key, "costo": costo}
+
+
+@app.get("/api/stanze/{codice}/ritratti/bozze/{key}")
+def portrait_draft(codice: str, key: str):
+    stanza = room_or_404(codice)
+    draft = portraits.draft_file(stanza.campagna, portrait_key_or_404(key))
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Bozza non trovata")
+    # A draft changes every time it is made again: never keep an old copy.
+    return FileResponse(draft, headers={"Cache-Control": "no-store"})
+
+
+@app.delete("/api/stanze/{codice}/ritratti/bozze/{key}")
+def discard_portrait(codice: str, key: str):
+    stanza = room_or_404(codice)
+    portraits.discard(stanza.campagna, portrait_key_or_404(key))
+    return {"scartata": key}
+
+
+@app.post("/api/stanze/{codice}/ritratti/{key}/tieni")
+async def keep_portrait(codice: str, key: str):
+    """The draft becomes the portrait, and every screen shows it at once."""
+    stanza = room_or_404(codice)
+    try:
+        portraits.keep(stanza.campagna, portrait_key_or_404(key))
+    except portraits.PortraitError as error:
+        raise HTTPException(status_code=404, detail=str(error))
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
-    return {"ritratto": key, "costo": portraits.price()}
+    return {"ritratto": key}
 
 
 @app.get("/api/stanze/{codice}/ritratti/{nome}")
