@@ -68,8 +68,9 @@
             <div id="ritratti-elenco" class="ritratti-elenco"></div>
             <form id="ritratto-modulo" class="ritratto-modulo" hidden>
               <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
-              <label>Com'è fatto <textarea id="ritratto-descrizione" rows="3" maxlength="600"
+              <label>Com'è fatto <textarea id="ritratto-descrizione" rows="4" maxlength="2000"
                 placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
+              <p id="ritratto-conta" class="tenue piccolo conta-caratteri" aria-live="polite"></p>
               <label>Un'immagine, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
               <label id="ritratto-uso-riga" hidden>Che cosa farne
                 <select id="ritratto-uso">
@@ -90,13 +91,16 @@
         <!-- The new portrait, big, before it becomes the one everybody sees -->
         <dialog id="anteprima-ritratto" class="anteprima-ritratto">
           <p id="anteprima-titolo" class="anteprima-titolo"></p>
-          <img id="anteprima-immagine" alt="Il ritratto appena creato">
+          <img id="anteprima-immagine" alt="Il ritratto scelto">
+          <!-- Every version made for this name, newest first: nothing is lost -->
+          <div id="anteprima-versioni" class="anteprima-versioni" role="group" aria-label="Tutte le versioni"></div>
           <p class="tenue piccolo" id="anteprima-stato" aria-live="polite"></p>
           <div class="pulsanti-ritratto">
             <button type="button" id="anteprima-tieni">Tieni questo</button>
             <button type="button" class="secondario" id="anteprima-rifai">Rifallo</button>
             <button type="button" class="secondario" id="anteprima-modifica">Cambia la descrizione</button>
-            <button type="button" class="secondario" id="anteprima-scarta">Lascia stare</button>
+            <button type="button" class="secondario" id="anteprima-butta">Butta questa</button>
+            <button type="button" class="secondario" id="anteprima-scarta">Chiudi</button>
           </div>
         </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
@@ -621,7 +625,16 @@
         button.className = "secondario";
         button.textContent = has ? "Rifai" : "Crea";
         button.addEventListener("click", () => openPortraitForm(person));
-        row.append(Comic.portrait(person.name, person.isMaster), label, button);
+        // All the versions made so far for this name, to pick an older one.
+        const history = document.createElement("button");
+        history.type = "button";
+        history.className = "secondario";
+        history.textContent = "Versioni";
+        history.addEventListener("click", () => {
+          portraitTarget = person;
+          showVersions(person.isMaster ? "master" : Comic.slug(person.name), person.isMaster ? "il master" : person.name, null, true);
+        });
+        row.append(Comic.portrait(person.name, person.isMaster), label, button, history);
         return row;
       });
       const other = document.createElement("button");
@@ -639,6 +652,7 @@
       nameField.readOnly = Boolean(person.name) && !person.isMaster;
       nameField.required = !person.isMaster;
       document.getElementById("ritratto-descrizione").value = person.description;
+      countDescription();
       document.getElementById("ritratto-foto").value = "";
       document.getElementById("ritratto-stato").textContent = "";
       updateUse();
@@ -657,6 +671,15 @@
       document.getElementById("ritratto-crea").disabled = !canGenerate && !hasFile;
     }
     document.getElementById("ritratto-foto").addEventListener("change", updateUse);
+    // How much room is left in the description: shown only near the end, so
+    // nobody is cut off without knowing it.
+    const descriptionField = document.getElementById("ritratto-descrizione");
+    function countDescription() {
+      const left = descriptionField.maxLength - descriptionField.value.length;
+      document.getElementById("ritratto-conta").textContent =
+        left <= 300 ? (left > 0 ? `Restano ${left} caratteri.` : "Avete raggiunto il massimo di caratteri.") : "";
+    }
+    descriptionField.addEventListener("input", countDescription);
     useField.addEventListener("change", updateUse);
     document.getElementById("ritratto-annulla").addEventListener("click", () => { portraitForm.hidden = true; });
 
@@ -675,7 +698,7 @@
         const data = await answer.json();
         if (!answer.ok) throw new Error(data.detail || "Qualcosa non ha funzionato.");
         status.textContent = "";
-        showDraft(data.bozza, body);
+        showVersions(data.bozza, body.nome === "master" ? "il master" : body.nome, data.versione, body.modo !== "carica");
       } catch (error) {
         status.textContent = error.message;
       } finally {
@@ -704,39 +727,98 @@
       requestPortrait(body, document.getElementById("ritratto-stato"));
     });
 
-    // The preview: the new portrait big on the screen. Only "Tieni questo" makes
-    // it the portrait everybody sees; until then the old one stays.
+    // The preview: one version big on the screen, and below it every version
+    // made for this name, newest first. Nothing is thrown away by accident: only
+    // "Tieni questo" changes the portrait everybody sees, and only "Butta questa"
+    // (pressed twice) deletes a version.
     const preview = document.getElementById("anteprima-ritratto");
-    let draftKey = null;
-    function showDraft(key, body) {
+    const previewStatus = document.getElementById("anteprima-stato");
+    let draftKey = null, previewWho = "", previewRedo = false, chosen = null, versionList = [], binArmed = false;
+    const versionUrl = (key, version) => `/api/stanze/${codice}/ritratti/bozze/${key}/${version}`;
+    function choose(version) {
+      chosen = version;
+      binArmed = false;
+      document.getElementById("anteprima-butta").textContent = "Butta questa";
+      document.getElementById("anteprima-immagine").src = versionUrl(draftKey, version);
+      const position = versionList.indexOf(version);
+      const time = new Date(Number(version)).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      previewStatus.textContent = versionList.length > 1
+        ? `Versione ${versionList.length - position} di ${versionList.length}, del ${time}.` : "";
+      for (const thumb of document.querySelectorAll("#anteprima-versioni button")) {
+        thumb.setAttribute("aria-pressed", thumb.dataset.version === version);
+      }
+    }
+    async function showVersions(key, who, newest, canRedo) {
       draftKey = key;
-      const who = body.nome === "master" ? "il master" : body.nome;
+      previewWho = who;
+      previewRedo = canRedo;
       document.getElementById("anteprima-titolo").textContent = `Il ritratto di ${who}. Vi piace?`;
-      document.getElementById("anteprima-immagine").src = `/api/stanze/${codice}/ritratti/bozze/${key}?t=${Date.now()}`;
-      document.getElementById("anteprima-stato").textContent = "";
-      document.getElementById("anteprima-rifai").hidden = body.modo === "carica";
+      document.getElementById("anteprima-rifai").hidden = !canRedo || !lastRequest || !canGenerate
+        || (lastRequest.nome === "master" ? "master" : Comic.slug(lastRequest.nome)) !== key;
+      const answer = await fetch(`/api/stanze/${codice}/ritratti/bozze/${key}`);
+      versionList = answer.ok ? (await answer.json()).versioni : [];
+      const strip = document.getElementById("anteprima-versioni");
+      strip.replaceChildren(...versionList.map((version, i) => {
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.dataset.version = version;
+        thumb.setAttribute("aria-label", `Versione ${versionList.length - i}`);
+        const img = document.createElement("img");
+        img.alt = "";
+        img.loading = "lazy";
+        img.src = versionUrl(key, version);
+        thumb.append(img);
+        thumb.addEventListener("click", () => choose(version));
+        return thumb;
+      }));
+      strip.hidden = versionList.length < 2;
+      const empty = versionList.length === 0;
+      document.getElementById("anteprima-immagine").hidden = empty;
+      document.getElementById("anteprima-tieni").disabled = empty;
+      document.getElementById("anteprima-butta").disabled = empty;
+      if (empty) {
+        chosen = null;
+        previewStatus.textContent = "Non ci sono ancora versioni per questo nome. Le immagini fatte da adesso restano tutte qui.";
+      } else {
+        choose(versionList.includes(newest) ? newest : versionList[0]);
+      }
       if (!preview.open) preview.showModal();
     }
     document.getElementById("anteprima-tieni").addEventListener("click", async () => {
-      const answer = await fetch(`/api/stanze/${codice}/ritratti/${draftKey}/tieni`, { method: "POST" });
+      if (!chosen) return;
+      const answer = await fetch(`/api/stanze/${codice}/ritratti/${draftKey}/tieni`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ versione: chosen }),
+      });
       if (!answer.ok) {
-        document.getElementById("anteprima-stato").textContent = (await answer.json()).detail || "Non è stato salvato.";
+        previewStatus.textContent = (await answer.json()).detail || "Non è stato salvato.";
         return;
       }
       preview.close();
       portraitForm.hidden = true;
     });
     document.getElementById("anteprima-rifai").addEventListener("click", () => {
-      if (!portraitBusy && lastRequest) requestPortrait(lastRequest, document.getElementById("anteprima-stato"));
+      if (!portraitBusy && lastRequest) requestPortrait(lastRequest, previewStatus);
     });
     // Back to the form, with the same name and description, to change them.
     document.getElementById("anteprima-modifica").addEventListener("click", () => {
       preview.close();
+      // Opened from "Versioni": the form starts from that person.
+      if (portraitForm.hidden && portraitTarget) openPortraitForm(portraitTarget);
       portraitForm.hidden = false;
       document.getElementById("ritratto-descrizione").focus();
     });
+    // Deleting is the only step that loses an image, so it asks twice.
+    document.getElementById("anteprima-butta").addEventListener("click", async (e) => {
+      if (!chosen) return;
+      if (!binArmed) {
+        binArmed = true;
+        e.currentTarget.textContent = "Sicuri? Premete ancora";
+        return;
+      }
+      await fetch(versionUrl(draftKey, chosen), { method: "DELETE" });
+      showVersions(draftKey, previewWho, null, previewRedo);
+    });
     document.getElementById("anteprima-scarta").addEventListener("click", () => {
-      fetch(`/api/stanze/${codice}/ritratti/bozze/${draftKey}`, { method: "DELETE" });
       preview.close();
       portraitForm.hidden = true;
     });

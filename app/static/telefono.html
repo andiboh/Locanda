@@ -1358,7 +1358,7 @@
       const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.92));
       return { tipo: "image/jpeg", dati: await read(blob) };
     }
-    let myDraft = null;
+    let myDraft = null, myVersion = null;   // the image just uploaded, waiting for "Tieni"
     let currentName = null;      // the character whose sheet is on screen (see disegnaScheda)
     let phonePortraits = {};     // the names that have a portrait image, from the room state
     document.getElementById("cambia-ritratto").addEventListener("click", () => {
@@ -1379,7 +1379,8 @@
         const data = await answer.json();
         if (!answer.ok) throw new Error(data.detail || "Non sono riuscito a caricarla.");
         myDraft = data.bozza;
-        document.getElementById("ritratto-bozza").src = `/api/stanze/${codice}/ritratti/bozze/${myDraft}?t=${Date.now()}`;
+        myVersion = data.versione;
+        document.getElementById("ritratto-bozza").src = `/api/stanze/${codice}/ritratti/bozze/${myDraft}/${myVersion}`;
         document.getElementById("ritratto-prova").hidden = false;
         result.textContent = "";
       } catch (error) {
@@ -1391,15 +1392,18 @@
       document.getElementById("ritratto-file").value = "";
       document.getElementById("carica-ritratto").hidden = !text;
       document.getElementById("ritratto-esito").textContent = text || "";
-      myDraft = null;
+      myDraft = myVersion = null;
     }
     document.getElementById("ritratto-tieni").addEventListener("click", async () => {
       if (!myDraft) return;
-      const answer = await fetch(`/api/stanze/${codice}/ritratti/${myDraft}/tieni`, { method: "POST" });
+      const answer = await fetch(`/api/stanze/${codice}/ritratti/${myDraft}/tieni`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ versione: myVersion }),
+      });
       closePortraitUpload(answer.ok ? "Fatto: ora la TV usa il tuo ritratto." : "Non è stato salvato, riprova.");
     });
     document.getElementById("ritratto-lascia").addEventListener("click", () => {
-      if (myDraft) fetch(`/api/stanze/${codice}/ritratti/bozze/${myDraft}`, { method: "DELETE" });
+      // The player's own image: they still have it on the phone, so this copy can go.
+      if (myDraft) fetch(`/api/stanze/${codice}/ritratti/bozze/${myDraft}/${myVersion}`, { method: "DELETE" });
       closePortraitUpload("");
     });
 

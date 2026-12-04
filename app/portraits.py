@@ -12,6 +12,7 @@ When a character has no image, the TV draws a simple comic face by itself
 import base64
 import logging
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -100,13 +101,20 @@ EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
 # The house style, fixed with Andrea after the first real portrait (Franco,
 # December fourth): a comic postcard with a white border, in a medieval world.
+# How long a description may be: room for a detailed one, without letting
+# anyone send a novel (Google charges for the words too, a tiny amount).
+DESCRIPTION_LIMIT = 2000
+
 STYLE = (
     "A square comic book portrait card, bust from the chest up, facing the viewer. Style: a "
     "classic American comic, bold black ink outlines, rich flat colours with cel shading and a "
     "little halftone dot texture. The world is medieval fantasy: clothes, armour, tools and "
     "background belong to a storybook middle ages, with a warm, simple background such as a "
     "tavern, a forest or a stone wall. The illustration sits inside a thick clean white border, "
-    "like a printed comic postcard, the same width on all four sides. Friendly and warm, "
+    "like a printed comic postcard, the same width on all four sides. Iconic character design, "
+    "instantly recognisable even as a small icon: a strong simple silhouette, a confident pose "
+    "and expression, and one or two signature details (a hat, a staff, a lantern, a scar) that "
+    "say at a glance who this is. Friendly and warm, "
     "suitable for a family game night with small children: nothing scary or violent. No text, "
     "no letters, no speech balloons."
 )
@@ -162,8 +170,10 @@ def prompt(name: str, description: str, is_master: bool, reference: str | None) 
 
 
 async def generate(id_campagna: str, name: str, description: str = "", photo: bytes | None = None,
-                   photo_type: str = "image/jpeg", reference: str = REFERENCE_FACE) -> str:
-    """Asks Gemini for a portrait and saves it as a draft (see keep). Returns the slug."""
+                   photo_type: str = "image/jpeg", reference: str = REFERENCE_FACE) -> tuple[str, str]:
+    """Asks Gemini for a portrait and saves it as a new version (see keep).
+
+    Returns the slug of the name and the version."""
     if not api_key():
         raise PortraitError("Manca la chiave di Google per i ritratti: aggiungi GEMINI_API_KEY nel file .env.")
     key = key_for(name)
@@ -204,9 +214,9 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     if image is None:
         # For example the safety filters refused the photo or the description.
         raise PortraitError("Google non ha restituito un'immagine: prova a cambiare la descrizione o la foto.")
-    save(id_campagna, key, image, mime, draft=True)
+    version = save(id_campagna, key, image, mime, draft=True)
     log.info("Ritratto creato per %s (%s), circa %.3f dollari.", name, model(), price())
-    return key
+    return key, version
 
 
 async def ask_google(body: dict) -> httpx.Response:
@@ -225,45 +235,91 @@ def key_for(name: str) -> str:
     return key
 
 
-def drafts_folder(id_campagna: str) -> Path:
-    """Drafts wait here until someone says "Tieni questo" on the TV."""
-    return folder(id_campagna) / "bozze"
+def drafts_folder(id_campagna: str, key: str | None = None) -> Path:
+    """Every image made for a character is kept here, one file per version.
+
+    ritratti/bozze/<name>/<version>.png: the version is the moment it was made,
+    in milliseconds, so the names sort from the oldest to the newest. Nothing
+    is ever lost: each image was paid for, and the first one may be the best.
+    The TV does not look for portraits here; a version becomes the portrait
+    only when someone presses "Tieni questo".
+    """
+    where = folder(id_campagna) / "bozze"
+    return where / key if key else where
 
 
-def draft_file(id_campagna: str, key: str) -> Path | None:
+def _migrate(id_campagna: str, key: str) -> None:
+    """The drafts of the first version were one file per name: make it a version."""
     where = drafts_folder(id_campagna)
     if not where.is_dir():
+        return
+    for old in where.glob(f"{key}.*"):
+        if old.is_file() and old.suffix.lower() in PORTRAIT_TYPES:
+            target = drafts_folder(id_campagna, key)
+            target.mkdir(parents=True, exist_ok=True)
+            old.replace(target / f"{int(old.stat().st_mtime * 1000)}{old.suffix.lower()}")
+
+
+def history(id_campagna: str, key: str) -> list[str]:
+    """The versions of a character, newest first."""
+    _migrate(id_campagna, key)
+    where = drafts_folder(id_campagna, key)
+    if not where.is_dir():
+        return []
+    found = [f.stem for f in where.iterdir() if f.is_file() and f.suffix.lower() in PORTRAIT_TYPES and f.stem.isdigit()]
+    return sorted(found, key=int, reverse=True)
+
+
+def version_file(id_campagna: str, key: str, version: str) -> Path | None:
+    if not version.isdigit():
         return None
-    return next((f for f in where.iterdir() if f.is_file() and f.stem.lower() == key
+    where = drafts_folder(id_campagna, key)
+    if not where.is_dir():
+        return None
+    return next((f for f in where.iterdir() if f.is_file() and f.stem == version
                  and f.suffix.lower() in PORTRAIT_TYPES), None)
 
 
-def save(id_campagna: str, key: str, image: bytes, mime: str, draft: bool = False) -> None:
-    """Saves the image as <key>.<ext>, removing the old one with another extension.
+def save(id_campagna: str, key: str, image: bytes, mime: str, draft: bool = False) -> str:
+    """Saves an image. A draft is a new version in the history; returns its name.
 
-    A draft goes in ritratti/bozze/, where the TV does not look for portraits.
+    Without draft it becomes the portrait at once, replacing the old one.
     """
-    where = drafts_folder(id_campagna) if draft else folder(id_campagna)
-    where.mkdir(parents=True, exist_ok=True)
-    for old in where.glob(f"{key}.*"):
-        if old.suffix.lower() in PORTRAIT_TYPES:
-            old.unlink()
-    (where / f"{key}{EXTENSIONS.get(mime, '.png')}").write_bytes(image)
+    extension = EXTENSIONS.get(mime, ".png")
+    if draft:
+        where = drafts_folder(id_campagna, key)
+        where.mkdir(parents=True, exist_ok=True)
+        version = str(time.time_ns() // 1_000_000)
+        while (where / f"{version}{extension}").exists():
+            version = str(int(version) + 1)
+        (where / f"{version}{extension}").write_bytes(image)
+        return version
+    _replace_portrait(id_campagna, key, image, extension)
+    return ""
 
 
-def keep(id_campagna: str, key: str) -> None:
-    """The draft becomes the portrait: from now on every screen shows it."""
-    draft = draft_file(id_campagna, key)
-    if draft is None:
-        raise PortraitError("Non c'è nessuna bozza da tenere: create prima il ritratto.")
+def _replace_portrait(id_campagna: str, key: str, image: bytes, extension: str) -> None:
     final = folder(id_campagna)
+    final.mkdir(parents=True, exist_ok=True)
     for old in final.glob(f"{key}.*"):
         if old.is_file() and old.suffix.lower() in PORTRAIT_TYPES:
             old.unlink()
-    draft.replace(final / f"{key}{draft.suffix.lower()}")
+    (final / f"{key}{extension}").write_bytes(image)
 
 
-def discard(id_campagna: str, key: str) -> None:
-    draft = draft_file(id_campagna, key)
-    if draft is not None:
-        draft.unlink()
+def keep(id_campagna: str, key: str, version: str | None = None) -> str:
+    """A version becomes the portrait (the newest if none is named). It stays in
+    the history too, so one can always go back to it. Returns the version kept."""
+    chosen = version or next(iter(history(id_campagna, key)), None)
+    source = version_file(id_campagna, key, chosen) if chosen else None
+    if source is None:
+        raise PortraitError("Non c'è nessuna versione da tenere: create prima il ritratto.")
+    _replace_portrait(id_campagna, key, source.read_bytes(), source.suffix.lower())
+    return chosen
+
+
+def discard(id_campagna: str, key: str, version: str) -> None:
+    """Throws away one version, only when someone asks for it."""
+    source = version_file(id_campagna, key, version)
+    if source is not None:
+        source.unlink()
