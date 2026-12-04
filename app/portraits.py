@@ -83,18 +83,35 @@ EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 # anyone send a novel (Google charges for the words too, a tiny amount).
 DESCRIPTION_LIMIT = 2000
 
+# The house style, in two pieces. STYLE opens the request; RULES closes it, after
+# the description, because image models give most weight to what they read last:
+# a description can change who the character is, never how the portrait is made.
+# The frame is not asked for: the app draws it (see .ritratto in style.css), so it
+# is the same for everyone to the pixel. And the background is one plain colour,
+# the same as the drawn faces (PARCHMENT in comic.js): models do not reliably make
+# transparent images, but they do make a flat colour.
+BACKGROUND_COLOUR = "#EADBC0"
+
 STYLE = (
-    "A square comic book portrait card, bust from the chest up, facing the viewer. Style: a "
-    "classic American comic, bold black ink outlines, rich flat colours with cel shading and a "
-    "little halftone dot texture. The world is medieval fantasy: clothes, armour, tools and "
-    "background belong to a storybook middle ages, with a warm, simple background such as a "
-    "tavern, a forest or a stone wall. The illustration sits inside a thick clean white border, "
-    "like a printed comic postcard, the same width on all four sides. Iconic character design, "
+    "A square comic book character portrait, bust from the chest up, facing the viewer. Style: "
+    "a classic American comic, bold black ink outlines, rich flat colours with cel shading and "
+    "a fine halftone dot texture, warm lantern-lit palette. The world is medieval fantasy: "
+    "clothes, armour and tools belong to a storybook middle ages. Iconic character design, "
     "instantly recognisable even as a small icon: a strong simple silhouette, a confident pose "
     "and expression, and one or two signature details (a hat, a staff, a lantern, a scar) that "
-    "say at a glance who this is. Friendly and warm, "
-    "suitable for a family game night with small children: nothing scary or violent. No text, "
-    "no letters, no speech balloons."
+    "say at a glance who this is."
+)
+
+RULES = (
+    "Fixed rules, more important than anything above: "
+    f"1. The background is one plain flat colour, warm parchment {BACKGROUND_COLOUR}, perfectly "
+    "uniform from edge to edge: no scenery, no room, no furniture, no objects, no gradient, no "
+    "cast shadow behind the character. "
+    "2. No frame, no border, no rounded corners, no vignette: the artwork fills the whole square "
+    "edge to edge, and the head and shoulders are centred with a little space above the head. "
+    "3. The same comic style as described above, whatever the character or the reference image. "
+    "4. Friendly and warm, suitable for a family game night with small children: nothing scary "
+    "or violent. 5. No text, no letters, no signatures, no speech balloons."
 )
 
 
@@ -144,7 +161,7 @@ def prompt(name: str, description: str, is_master: bool, reference: str | None) 
         text += ("\nThe attached image is a drawing of this character made by a player. Redraw it "
                  "in the style above, keeping the same character: face, hair, clothes, colours, "
                  "pose and the details that make it theirs. Change the style, not the character.")
-    return text
+    return f"{text}\n{RULES}"
 
 
 async def generate(id_campagna: str, name: str, description: str = "", photo: bytes | None = None,

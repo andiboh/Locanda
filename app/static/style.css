@@ -745,12 +745,18 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
    same with every theme, as in a printed comic. */
 .battuta { display: flex; gap: 0.6em; align-items: flex-start; }
 .battuta.giocatore { justify-content: flex-end; }
+/* Every portrait is a little comic postcard, and the frame is drawn here, not by
+   Google: so it is identical for everyone, to the pixel, whatever the image.
+   A cream card with rounded corners, then a thin ink line around the picture.
+   --r is the size of the card; the frame grows with it. */
 .ritratto {
-  margin: 0; flex: none; width: 3.2em; height: 3.2em; overflow: hidden;
-  border: 3px solid #111; border-radius: 0.35em; background: #fff;
-  box-shadow: 0.12em 0.12em 0 #111; transition: transform 0.4s ease, box-shadow 0.4s ease;
+  --r: 3.2em;
+  margin: 0; flex: none; width: var(--r); height: var(--r); box-sizing: border-box;
+  padding: calc(var(--r) * 0.075); border-radius: calc(var(--r) * 0.09); background: #fbf8f1;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0.12em 0.12em 0 #111; transition: transform 0.4s ease, box-shadow 0.4s ease;
 }
-.ritratto img, .ritratto svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ritratto img, .ritratto svg { width: 100%; height: 100%; display: block; object-fit: cover; box-sizing: border-box;
+  border: clamp(1.5px, calc(var(--r) * 0.012), 3px) solid #111; border-radius: calc(var(--r) * 0.03); }
 .battuta.parla .ritratto { transform: scale(1.08); box-shadow: 0 0 0 3px var(--accento), 0 0 1.1em var(--accento); }
 /* The master's portrait only next to the latest story. */
 .voce.master:not(.ultima) .battuta.narratore .ritratto { display: none; }
@@ -783,7 +789,7 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .ritratti-tv summary { cursor: pointer; color: var(--accento); }
 .ritratti-elenco { display: grid; gap: 0.4em; margin: 0.5em 0; }
 .riga-ritratto { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.6em; }
-.riga-ritratto .ritratto { width: 2.4em; height: 2.4em; border-width: 2px; }
+.riga-ritratto .ritratto { --r: 2.4em; }
 .ritratto-modulo { display: grid; gap: 0.5em; }
 .ritratto-modulo label { display: grid; gap: 0.2em; }
 .pulsanti-ritratto { display: flex; gap: 0.5em; }
@@ -807,7 +813,7 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
   font-size: 1em; padding: 0.6em; display: grid; gap: 0.35em; justify-items: center; text-align: center;
   align-content: start;
 }
-.carta .ritratto { width: 5.5em; height: 5.5em; }
+.carta .ritratto { --r: 5.5em; }
 .telefono .galleria .carta strong { font-size: 1.2em; }
 .telefono .galleria .carta .frase { font-size: 0.85em; font-style: italic; opacity: 0.9; }
 .telefono .galleria .carta .descr { font-size: 0.75em; opacity: 0.8; }
@@ -843,12 +849,12 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .testata-squadra h1 { margin: 0; }
 .elenco-membri { display: grid; gap: 0.5em; }
 .membro { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6em; align-items: center; }
-.membro .ritratto { width: 3em; height: 3em; }
+.membro .ritratto { --r: 3em; }
 .membro span { display: grid; }
 .membro small { opacity: 0.8; }
 .chi-scrive { display: flex; gap: 0.4em; overflow-x: auto; padding-bottom: 0.2em; }
 .chi-scrive button { display: grid; justify-items: center; gap: 0.2em; padding: 0.35em 0.5em; font-size: 0.8em; min-width: 4.5em; }
-.chi-scrive button .ritratto { width: 2.4em; height: 2.4em; border-width: 2px; }
+.chi-scrive button .ritratto { --r: 2.4em; }
 .chi-scrive button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
 .chi-scrive button small { font-size: 0.75em; }
 .crea label.piccolo-check { display: flex; gap: 0.6em; align-items: center; }
@@ -900,9 +906,9 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
   background: var(--pannello); color: var(--testo); border: 1px solid var(--bordo); border-radius: 12px; padding: 1em 1.2em; }
 .anteprima-ritratto::backdrop { background: rgba(0, 0, 0, 0.75); }
 .anteprima-titolo { margin: 0 0 0.5em; font-size: 1.1em; color: var(--accento); }
-#anteprima-immagine { display: block; margin: 0 auto 0.5em; width: min(56vh, 100%); aspect-ratio: 1; object-fit: contain;
-  border-radius: 6px; background: #fff; }
-#anteprima-immagine[hidden] { display: none; }
+/* The big preview wears the same frame as every portrait: what you keep is what you see. */
+.ritratto.ritratto-grande { --r: min(56vh, 78vw, 26em); margin: 0 auto 0.6em; }
+.ritratto.ritratto-grande[hidden] { display: none; }
 /* Every version of the portrait, small, in a row that scrolls sideways */
 .anteprima-versioni { display: flex; gap: 0.4em; overflow-x: auto; padding: 0.2em; margin-bottom: 0.3em; justify-content: safe center; }
 .anteprima-versioni[hidden] { display: none; }
@@ -917,9 +923,9 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 /* Your portrait on the phone */
 .mio-ritratto { display: flex; gap: 0.8em; align-items: center; }
 .mio-ritratto h1 { margin: 0 0 0.3em; }
-.mio-ritratto .ritratto { width: 4.2em; height: 4.2em; }
+.mio-ritratto .ritratto { --r: 4.2em; }
 .carica-ritratto { margin-top: 0.6em; display: grid; gap: 0.5em; }
-.ritratto-prova img { display: block; width: 100%; max-width: 320px; margin: 0 auto 0.4em; border-radius: 8px; }
+.ritratto-prova .ritratto { --r: min(320px, 78vw); margin: 0 auto 0.5em; }
 /* A portrait shows the middle of the image, a little higher: faces are usually up there. */
 .ritratto img { object-position: 50% 30%; }
 .anteprima-ritratto .pulsanti-ritratto button { font-size: 0.75em; }

@@ -91,7 +91,7 @@
         <!-- The new portrait, big, before it becomes the one everybody sees -->
         <dialog id="anteprima-ritratto" class="anteprima-ritratto">
           <p id="anteprima-titolo" class="anteprima-titolo"></p>
-          <img id="anteprima-immagine" alt="Il ritratto scelto">
+          <figure class="ritratto ritratto-grande" id="anteprima-cornice"><img id="anteprima-immagine" alt="Il ritratto scelto"></figure>
           <!-- Every version made for this name, newest first: nothing is lost -->
           <div id="anteprima-versioni" class="anteprima-versioni" role="group" aria-label="Tutte le versioni"></div>
           <p class="tenue piccolo" id="anteprima-stato" aria-live="polite"></p>
@@ -766,7 +766,7 @@
       }));
       strip.hidden = versionList.length < 2;
       const empty = versionList.length === 0;
-      document.getElementById("anteprima-immagine").hidden = empty;
+      document.getElementById("anteprima-cornice").hidden = empty;
       document.getElementById("anteprima-tieni").disabled = empty;
       document.getElementById("anteprima-butta").disabled = empty;
       if (empty) {
