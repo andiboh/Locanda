@@ -78,6 +78,10 @@ scriverla. Con un proxy https davanti, avvia uvicorn con `--proxy-headers`.
 Per la voce Google aggiungi nello stesso file `GOOGLE_TTS_API_KEY`, una chiave di un
 progetto Google Cloud con l'API Text-to-Speech attiva. Senza, restano la voce gratis e
 la scelta senza voce.
+Per i ritratti a fumetto aggiungi `GEMINI_API_KEY`, una chiave di Google AI Studio: dalle
+impostazioni della partita sulla TV si crea il ritratto di ogni personaggio, anche da una
+foto, e si salva nella cartella `ritratti` della campagna. Senza chiave la TV disegna da
+sola un volto per ognuno.
 
 Poi:
 

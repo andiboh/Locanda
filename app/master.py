@@ -82,6 +82,8 @@ GUIDA_DIFFICOLTA = {
 AMBIENTI = ("locanda", "villaggio", "citta", "porto", "mare", "foresta", "palude", "montagna", "strada",
             "rovine", "castello", "tempio", "grotta", "sotterraneo")
 MOMENTI = ("giorno", "tramonto", "notte")
+# The weather drawn over the background (particles on the TV, see static/atmosphere.js).
+WEATHERS = ("sereno", "pioggia", "neve", "nebbia")
 
 TIPI_NEMICO = {"bestia", "non_morto", "umanoide", "mostro", "costrutto", "pianta", "drago", "spirito"}
 
@@ -98,6 +100,10 @@ Come narri:
 titoli o grassetti: la sintesi vocale li legge male.
 - Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
 - Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
+- Quando un PNG parla in prima persona, scrivi la sua battuta in un paragrafo a se', che comincia \
+con il suo nome, i due punti e la battuta tra caporali, per esempio: Mastro Oreste: «Benvenuti, \
+viandanti!». Sulla TV quel paragrafo diventa una nuvoletta con il ritratto del PNG. Usa sempre lo \
+stesso nome per lo stesso PNG, e lascia il resto del racconto in terza persona.
 - Dai spazio a tutti i giocatori al tavolo: ognuno deve avere momenti propri.
 - Racconta in ordine, come al tavolo: prima l'esito di quello che hanno fatto i giocatori, poi \
 cosa fanno PNG e nemici, poi l'eventuale tiro. La voce legge un pezzo alla volta e i dadi \
@@ -141,7 +147,7 @@ giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemic
 trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
 togli_nemici la mappa sparisce.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
-piu' vicino tra quelli disegnati e il momento del giorno: la TV cambia l'immagine di sfondo. Usalo \
+piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
 - Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
 con piu' di una soluzione possibile.
@@ -414,8 +420,11 @@ def strumenti(stanza: Stanza) -> list[dict]:
                     "ambiente": {"type": "string", "enum": list(AMBIENTI),
                                  "description": "Lo sfondo disegnato piu' vicino al luogo."},
                     "momento": {"type": "string", "enum": list(MOMENTI)},
+                    "meteo": {"type": "string", "enum": list(WEATHERS),
+                              "description": "Il tempo nella scena: sulla TV cade la pioggia o la neve, "
+                              "o sale la nebbia. Sereno anche al chiuso."},
                 },
-                "required": ["titolo", "ambiente", "momento"],
+                "required": ["titolo", "ambiente", "momento", "meteo"],
                 "additionalProperties": False,
             },
         },
@@ -547,6 +556,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             stanza.ambiente = dati["ambiente"]
         if dati.get("momento") in MOMENTI:
             stanza.momento = dati["momento"]
+        # A new place starts clear, unless the weather is said.
+        stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
 

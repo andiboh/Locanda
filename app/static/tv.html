@@ -42,6 +42,23 @@
           <div id="difficolta-tv" class="master-tv"></div>
           <div id="voce-tv" class="master-tv"></div>
           <div id="dadi-tv" class="master-tv"></div>
+          <!-- Comic portraits: made once with Google, saved in the campaign -->
+          <details id="ritratti-tv" class="ritratti-tv">
+            <summary>Ritratti a fumetto</summary>
+            <p id="ritratti-avviso" class="tenue piccolo"></p>
+            <div id="ritratti-elenco" class="ritratti-elenco"></div>
+            <form id="ritratto-modulo" class="ritratto-modulo" hidden>
+              <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
+              <label>Com'è fatto <textarea id="ritratto-descrizione" rows="3" maxlength="600"
+                placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
+              <label>Una foto a cui somigliare, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <div class="pulsanti-ritratto">
+                <button type="submit" id="ritratto-crea">Crea il ritratto</button>
+                <button type="button" class="secondario" id="ritratto-annulla">Annulla</button>
+              </div>
+              <p id="ritratto-stato" class="tenue piccolo" aria-live="polite"></p>
+            </form>
+          </details>
           <button id="chiudi-impostazioni" type="button">Fatto</button>
         </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
@@ -100,11 +117,15 @@
   <script src="/static/sfondi.js"></script>
   <script src="/static/musica.js"></script>
   <script src="/static/mappa.js"></script>
+  <script src="/static/dice.js"></script>
+  <script src="/static/atmosphere.js"></script>
+  <script src="/static/comic.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
     const VOCI_VISIBILI = 8;
     let firmaDiario = null;
+    let lastScene = null;  // to notice when the scene changes and show its title
     document.getElementById("codice").textContent = codice;
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
@@ -124,15 +145,26 @@
     mostraQr();
 
     function mostraVoce(voce) {
-      const p = document.createElement("p");
+      const p = document.createElement(voce.tipo === "dado" || voce.tipo === "sistema" ? "p" : "div");
       p.className = `voce ${voce.tipo}`;
       if (voce.tipo === "dado") {
         p.textContent = testoDado(voce);
       } else if (voce.tipo === "master") {
-        p.textContent = voce.testo;
+        // Like a comic: narration in captions, characters in balloons with their portrait.
+        const segments = Comic.renderStory(p, voce.testo);
+        // Only the latest story shows the master's portrait: the older ones are just text.
+        diario.querySelectorAll(".voce.master.ultima").forEach((e) => e.classList.remove("ultima"));
+        p.classList.add("ultima");
+        // While the voice reads it, the words light up as they are spoken.
+        if (narratore.staLeggendo(voce.testo)) {
+          Atmosphere.followVoice(segments, voce.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
+        }
         // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
         p.title = "Tocca per riascoltare";
         p.addEventListener("click", () => narratore.leggi(voce.testo));
+      } else if (voce.tipo === "azione") {
+        // What a player wrote: a balloon on the right, next to their character.
+        Comic.renderAction(p, voce.autore, voce.testo);
       } else {
         const autore = document.createElement("span");
         autore.className = "autore";
@@ -354,6 +386,91 @@
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
     }
 
+    // Comic portraits: the master, the characters of the campaign, and anyone else
+    // (a non player character) by name. Each one costs a few cents, so they are
+    // made only here, by hand, before the evening.
+    const portraitForm = document.getElementById("ritratto-modulo");
+    let portraitBusy = false;
+    function drawPortraits(stato) {
+      const can = stato.portraits_can_generate;
+      document.getElementById("ritratti-avviso").textContent = can
+        ? "Ogni ritratto lo disegna Google una volta sola e costa pochi centesimi. Chi non ce l'ha riceve un volto disegnato dalla Locanda."
+        : "Per creare i ritratti serve la chiave di Google: aggiungete GEMINI_API_KEY nel file .env. Intanto la Locanda disegna un volto per ognuno.";
+      const people = [{ name: "master", label: stato.master_name || "Il master", description: "", isMaster: true },
+        ...Object.values(stato.personaggi).map((p) => ({
+          name: p.nome, label: p.nome,
+          description: [p.specie, p.classe, p.descrizione].filter(Boolean).join(". "),
+        }))];
+      const rows = people.map((person) => {
+        const row = document.createElement("div");
+        row.className = "riga-ritratto";
+        const label = document.createElement("span");
+        label.textContent = person.label;
+        const has = (stato.portraits || {})[person.isMaster ? "master" : Comic.slug(person.name)] !== undefined;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondario";
+        button.textContent = has ? "Rifai" : "Crea";
+        button.disabled = !can;
+        button.addEventListener("click", () => openPortraitForm(person));
+        row.append(Comic.portrait(person.name, person.isMaster), label, button);
+        return row;
+      });
+      const other = document.createElement("button");
+      other.type = "button";
+      other.className = "secondario";
+      other.textContent = "Un altro personaggio";
+      other.disabled = !can;
+      other.addEventListener("click", () => openPortraitForm({ name: "", label: "", description: "" }));
+      document.getElementById("ritratti-elenco").replaceChildren(...rows, other);
+    }
+    let portraitTarget = null;
+    function openPortraitForm(person) {
+      portraitTarget = person;
+      const nameField = document.getElementById("ritratto-nome");
+      nameField.value = person.isMaster ? (person.label === "Il master" ? "" : person.label) : person.name;
+      nameField.readOnly = Boolean(person.name) && !person.isMaster;
+      nameField.required = !person.isMaster;
+      document.getElementById("ritratto-descrizione").value = person.description;
+      document.getElementById("ritratto-foto").value = "";
+      document.getElementById("ritratto-stato").textContent = "";
+      portraitForm.hidden = false;
+    }
+    document.getElementById("ritratto-annulla").addEventListener("click", () => { portraitForm.hidden = true; });
+    portraitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (portraitBusy) return;
+      const status = document.getElementById("ritratto-stato");
+      const typed = document.getElementById("ritratto-nome").value.trim();
+      const isMaster = portraitTarget && portraitTarget.isMaster;
+      let description = document.getElementById("ritratto-descrizione").value.trim();
+      // The master's portrait is saved as "master"; the name typed goes in the description.
+      if (isMaster && typed) description = `${typed}. ${description}`;
+      const body = { nome: isMaster ? "master" : typed, descrizione: description };
+      const file = document.getElementById("ritratto-foto").files[0];
+      if (file) {
+        body.foto = { nome: file.name, tipo: file.type,
+          dati: await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); }) };
+      }
+      portraitBusy = true;
+      document.getElementById("ritratto-crea").disabled = true;
+      status.textContent = "Google sta disegnando il ritratto, ci vuole qualche secondo...";
+      try {
+        const answer = await fetch(`/api/stanze/${codice}/ritratti`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const data = await answer.json();
+        if (!answer.ok) throw new Error(data.detail || "Qualcosa non ha funzionato.");
+        status.textContent = "Fatto! Il ritratto è salvato nella campagna.";
+        setTimeout(() => { portraitForm.hidden = true; }, 1500);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        portraitBusy = false;
+        document.getElementById("ritratto-crea").disabled = false;
+      }
+    });
+
     document.getElementById("voce-angolo").addEventListener("click", (e) => {
       canale.invia({ tipo: "scegli_voce", voce: e.currentTarget.dataset.prossima });
     });
@@ -467,6 +584,7 @@
       } else if (messaggio.tipo === "stato") {
         cambiaTema(messaggio.stato.tema);
         disegnaTemi(messaggio.stato.temi);
+        Comic.update(messaggio.stato, codice);
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
@@ -475,6 +593,13 @@
         mostraSfondo(document.getElementById("sfondo-scena"),
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "");
+        // Snow, rain, embers or fireflies over the background.
+        Atmosphere.particlesFor(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
+          messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");
+        // A new place during the game: its name in the middle, like a chapter title.
+        const sceneKey = messaggio.stato.iniziata ? messaggio.stato.scena : null;
+        if (sceneKey && lastScene !== null && sceneKey !== lastScene) Atmosphere.sceneTitle(sceneKey);
+        lastScene = sceneKey || "";
         // Con la mappa, lo schermo si divide: mappa a sinistra, racconto a destra.
         const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata;
         document.querySelector("main.tv").classList.toggle("con-mappa", conMappa);
@@ -496,6 +621,7 @@
         disegnaVoce(stato);
         disegnaDadi(stato);
         riassumiImpostazioni(stato);
+        drawPortraits(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
@@ -519,7 +645,10 @@
           const numero = messaggio.voce.reading_id;
           narratore.leggi(messaggio.voce.testo,
             numero ? () => canale.invia({ tipo: "letto", reading_id: numero }) : null);
+          DiceShow.hurry();
         }
+        // A roll just made: the die tumbles in the middle of the TV.
+        if (messaggio.voce.tipo === "dado") DiceShow.show(messaggio.voce);
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);

@@ -184,3 +184,32 @@ def test_sfondi_uguali_nel_codice_e_nel_disegno():
     disegni = (Path(__file__).parent.parent / "app" / "static" / "sfondi.js").read_text(encoding="utf-8")
     for ambiente in master.AMBIENTI:
         assert f"  {ambiente}:" in disegni or f"  {ambiente}(" in disegni, ambiente
+
+
+def test_weather_follows_the_scene():
+    """The weather comes with cambia_scena; a new place without it is clear again."""
+    import asyncio
+    from pathlib import Path
+
+    from app import master
+    from app.stanze import Stanza
+
+    stanza = Stanza(codice="METE", campagna="x", nome_campagna="x", personaggi={})
+
+    async def nobody(_):
+        return None
+
+    asyncio.run(master.esegui_strumento(stanza, "cambia_scena", {"titolo": "Il passo", "ambiente": "montagna",
+                                                                 "momento": "notte", "meteo": "neve"}, nobody))
+    assert stanza.weather == "neve" and stanza.stato()["weather"] == "neve"
+    # The human master screen may not send it: the new place is clear.
+    asyncio.run(master.esegui_strumento(stanza, "cambia_scena", {"titolo": "La valle", "ambiente": "foresta",
+                                                                 "momento": "giorno"}, nobody))
+    assert stanza.weather == "sereno"
+    asyncio.run(master.esegui_strumento(stanza, "cambia_scena", {"titolo": "Boh", "ambiente": "foresta",
+                                                                 "momento": "giorno", "meteo": "grandine"}, nobody))
+    assert stanza.weather == "sereno"
+    # Every weather the master can choose is drawn on the TV.
+    drawn = (Path(__file__).parent.parent / "app" / "static" / "atmosphere.js").read_text(encoding="utf-8")
+    for weather in master.WEATHERS[1:]:
+        assert f"    {weather}: {{" in drawn, weather

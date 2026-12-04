@@ -172,6 +172,32 @@ pagamento.
   quattro umori che seguono la scena. Le note sono programmate in anticipo
   sull'orologio audio, così il ritmo resta preciso, e il volume scende quando parla il
   narratore.
+- **La TV viva** (`app/static/atmosphere.js` e `app/static/dice.js`): lo sfondo si
+  avvicina lentamente come una telecamera su un quadro fermo; sopra lo sfondo una tela
+  disegna neve, pioggia, nebbia, braci vicino al fuoco, lucciole nel bosco di notte o
+  polvere nelle rovine, secondo il luogo, l'ora e il meteo che il master sceglie con
+  `cambia_scena`. A ogni cambio di luogo il titolo della scena compare al centro per
+  qualche secondo, e mentre la voce legge le parole non ancora lette restano più tenui.
+  Quando qualcuno tira, al centro della TV compare un dado della forma giusta che
+  rotola e si ferma sul risultato, con un suono sintetizzato. Il server ha già tirato:
+  la TV mette in scena solo il risultato. Chi ha chiesto al sistema di ridurre le
+  animazioni le vede ferme.
+- **Il fumetto** (`app/static/comic.js` e `app/portraits.py`): sulla TV il racconto segue
+  le convenzioni dei fumetti. La narrazione del master sta in una didascalia rettangolare
+  accanto al suo ritratto; le battute dei personaggi non giocanti stanno in nuvolette con
+  il ritratto di chi parla; le azioni dei giocatori in nuvolette a destra, con il ritratto
+  del personaggio. Il master scrive ogni battuta in un paragrafo che comincia con il nome e
+  i due punti, e la TV lo riconosce con un'espressione regolare: nessuno strumento in più,
+  nessun costo in più. I ritratti sono immagini nella cartella `ritratti/` della campagna,
+  con il nome del personaggio, preparate una volta e riusate; lo stato della stanza dice
+  quali esistono, con la data dell'ultima modifica, così un ritratto rifatto si vede
+  subito. Per chi non ha un'immagine la TV disegna in SVG un volto a fumetto, sempre
+  uguale per lo stesso nome. Mentre la voce legge, il ritratto di chi sta parlando si
+  illumina.
+  I ritratti si possono creare dalle impostazioni della partita con un modello di
+  immagini di Google (Gemini), partendo da una descrizione e, se si vuole, da una foto a
+  cui somigliare. Costano pochi centesimi l'uno, per questo si creano solo a mano, prima
+  della serata, e mai durante il gioco. Come per la voce, la chiave resta sul server.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si
@@ -265,6 +291,7 @@ app/
   su_misura.py     avventure su misura, importate e campagne già in corso
   campagne.py      cartelle delle campagne, salvataggi e riassunti
   mappa.py         generazione delle mappe e movimento sulla griglia
+  portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   dadi.py          tiro dei dadi
   voce.py          voce Google Text-to-Speech
   accesso.py       parola d'ordine
