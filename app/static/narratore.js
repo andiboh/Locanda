@@ -16,6 +16,10 @@
 //    e parte al primo tocco.
 // 3. Il narratore dice quanta parte del racconto ha letto (da zero a uno), cosi'
 //    lo scorrimento della TV segue la voce invece di indovinare.
+// 4. Reading pace: leggi(testo, whenDone) calls whenDone once the text is
+//    over, whatever happened (read to the end, replaced, silenced, voice
+//    off or blocked). The TV uses it to tell the server "letto", and only
+//    then the dice appear. It is called exactly once, never more.
 
 const narratore = (() => {
   const sintesi = window.speechSynthesis;
@@ -32,6 +36,14 @@ const narratore = (() => {
   let avanzamento = 0;    // quanto del racconto in corso e' stato letto
   let testoInCorso = null; // il racconto che la voce sta leggendo
   let generazione = 0;    // cresce a ogni nuovo racconto: le vecchie frasi tacciono
+  let whenDone = null;    // what to call when the current text is over
+
+  // The current text is over: say it once and forget the callback.
+  function readingOver() {
+    const callback = whenDone;
+    whenDone = null;
+    if (callback) callback();
+  }
 
   // La voce italiana migliore tra quelle installate: prima le "naturali"
   // (Edge, Windows 11), poi quella di Google, poi una qualsiasi in italiano.
@@ -70,17 +82,22 @@ const narratore = (() => {
     return !navigator.userActivation || navigator.userActivation.hasBeenActive;
   }
 
-  function leggi(testo) {
-    if (modo === "nessuna") return;
+  function leggi(testo, fatto = null) {
+    // A new text: the old one is over, whatever happens next.
+    readingOver();
+    if (modo === "nessuna") { if (fatto) fatto(); return; }
     if (!puoParlare()) {
       inSospeso = testo;
       // Sulla TV c'e' un avviso "tocca per attivare la voce"; sul telefono no.
       const avviso = document.getElementById("attiva-voce");
       if (avviso) avviso.hidden = false;
+      // Nobody can hear it yet: the game must not stop waiting for a touch.
+      if (fatto) fatto();
       return;
     }
     // Un racconto nuovo prende il posto di quello vecchio.
     fermaTutto();
+    whenDone = fatto;
     const mia = ++generazione;
     avanzamento = 0;
     testoInCorso = testo;
@@ -89,7 +106,7 @@ const narratore = (() => {
   }
 
   function leggiColBrowser(testo, mia) {
-    if (!sintesi) { testoInCorso = null; return; }
+    if (!sintesi) { testoInCorso = null; readingOver(); return; }
     const elenco = frasi(testo);
     const totale = elenco.reduce((somma, f) => somma + f.length, 0) || 1;
     let letti = 0;
@@ -109,12 +126,17 @@ const narratore = (() => {
         if (mia === generazione) avanzamento = (inizio + e.charIndex) / totale;
       };
       u.onend = () => {
-        if (mia === generazione) avanzamento = (inizio + frase.length) / totale;
+        if (mia !== generazione) return;
+        avanzamento = (inizio + frase.length) / totale;
+        if (i === elenco.length - 1) readingOver();  // the last sentence: done
       };
       // Se la voce si blocca (per esempio nessuna voce installata), lo
       // scorrimento torna a seguire il "lettore immaginario" a tempo.
       u.onerror = (e) => {
-        if (mia === generazione && e.error !== "interrupted" && e.error !== "canceled") testoInCorso = null;
+        if (mia === generazione && e.error !== "interrupted" && e.error !== "canceled") {
+          testoInCorso = null;
+          readingOver();  // the voice is stuck: do not keep the dice waiting
+        }
       };
       sintesi.speak(u);
     });
@@ -160,7 +182,7 @@ const narratore = (() => {
         URL.revokeObjectURL(url);
         letti += lunghezze[pezzo];
       }
-      if (mia === generazione) avanzamento = 1;
+      if (mia === generazione) { avanzamento = 1; readingOver(); }
     } catch (errore) {
       // Il browser non lascia suonare: aspettiamo un tocco invece di tacere.
       if (errore && errore.name === "NotAllowedError") {
@@ -169,6 +191,7 @@ const narratore = (() => {
           inSospeso = testo;
           const avviso = document.getElementById("attiva-voce");
           if (avviso) avviso.hidden = false;
+          readingOver();  // waiting for a touch must not stop the game
         }
         return;
       }
@@ -184,6 +207,7 @@ const narratore = (() => {
   }
 
   function zitto() {
+    readingOver();
     generazione++;
     inSospeso = null;
     testoInCorso = null;

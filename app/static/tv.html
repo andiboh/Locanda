@@ -154,6 +154,8 @@
       const racconti = diario.querySelectorAll(".voce.master");
       const ultimo = racconti[racconti.length - 1];
       clearInterval(scorrimento);
+      scorrimento = null;
+      manualScroll = false;
       if (ultimo && ultimo === diario.lastElementChild) {
         diario.style.scrollBehavior = "auto";
         diario.scrollTop = ultimo.offsetTop;
@@ -176,9 +178,21 @@
     let scorrimento = null;
     // Se qualcuno scorre a mano (rotella, dito, tasti), lo scorrimento automatico
     // si ferma e lascia fare: riparte solo con il prossimo racconto.
+    let manualScroll = false;
     for (const evento of ["wheel", "touchstart", "mousedown", "keydown"]) {
-      diario.addEventListener(evento, () => clearInterval(scorrimento), { passive: true });
+      diario.addEventListener(evento, () => { clearInterval(scorrimento); manualScroll = true; }, { passive: true });
     }
+    // When the lines under the story appear ("Avventura conclusa", whose turn
+    // it is), the story gets shorter and its last line could end up hidden
+    // underneath. That is what cut the demo ending at "e la partita". So when
+    // the story changes height we frame it again, unless someone is scrolling
+    // by hand or the text is already scrolling with the voice.
+    let lastHeight = 0;
+    new ResizeObserver(() => {
+      if (diario.clientHeight === lastHeight) return;
+      lastHeight = diario.clientHeight;
+      if (!manualScroll && !scorrimento) inquadra();
+    }).observe(diario);
     // Se la voce sta leggendo proprio questo racconto, il lettore immaginario
     // diventa la voce vera: il testo scorre insieme a quello che si sente.
     function scorriLeggendo(racconto) {
@@ -194,7 +208,7 @@
         diario.style.scrollBehavior = "auto";
         diario.scrollTop = Math.min(obiettivo, fine);
         diario.style.scrollBehavior = "";
-        if (letto >= 1 || diario.scrollTop >= fine - 1) clearInterval(scorrimento);
+        if (letto >= 1 || diario.scrollTop >= fine - 1) { clearInterval(scorrimento); scorrimento = null; }
       }, 50);
     }
 
@@ -212,10 +226,14 @@
       const attesi = stato.attesi || [], scritto = (stato.hanno_scritto || []).length;
       const nomi = attesi.map((k) => stato.personaggi[k]?.nome || k).join(", ");
       const riga = document.getElementById("turno");
-      riga.hidden = attesi.length === 0 || stato.master_al_lavoro;
-      riga.textContent = attesi.length > 1
-        ? `${nomi}: scrivete le vostre azioni. Hanno scritto ${IN_PAROLE[scritto] || scritto} su ${IN_PAROLE[attesi.length] || attesi.length}.`
-        : `Tocca a ${nomi}: scrivi la tua azione.`;
+      riga.hidden = attesi.length === 0 || stato.master_al_lavoro || stato.conclusa;
+      if (attesi.length > 1 && stato.turn_mode === "first") {
+        riga.textContent = `${nomi}: basta che risponda uno di voi.`;
+      } else {
+        riga.textContent = attesi.length > 1
+          ? `${nomi}: scrivete le vostre azioni. Hanno scritto ${IN_PAROLE[scritto] || scritto} su ${IN_PAROLE[attesi.length] || attesi.length}.`
+          : `Tocca a ${nomi}: scrivi la tua azione.`;
+      }
     }
 
     // Prima di cominciare: i pulsanti da uno a cinque e chi ha gia' premuto Inizia.
@@ -496,7 +514,12 @@
       } else if (messaggio.tipo === "voce") {
         // Si leggono ad alta voce solo i racconti nuovi del master, non quelli
         // che ricompaiono quando la pagina si ricarica.
-        if (messaggio.voce.tipo === "master") narratore.leggi(messaggio.voce.testo);
+        if (messaggio.voce.tipo === "master") {
+          // With reading_id the server keeps the dice until we say we have read it.
+          const numero = messaggio.voce.reading_id;
+          narratore.leggi(messaggio.voce.testo,
+            numero ? () => canale.invia({ tipo: "letto", reading_id: numero }) : null);
+        }
         mostraVoce(messaggio.voce);
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);

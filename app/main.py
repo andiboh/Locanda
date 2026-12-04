@@ -674,6 +674,8 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
     await ws.accept()
     if personaggio is not None:
         stanza.telefoni[ws] = personaggio
+    elif m is None:
+        stanza.tv_screens.add(ws)  # the TV reads aloud: the dice wait for it
     stanza.connessioni.add(ws)
     await ws.send_json({"tipo": "stato", "stato": stanza.stato()})
 
@@ -691,11 +693,19 @@ async def canale_stanza(ws: WebSocket, codice: str, personaggio: str | None = No
     finally:
         stanza.connessioni.discard(ws)
         stanza.telefoni.pop(ws, None)
+        stanza.tv_screens.discard(ws)
+        if not stanza.tv_screens:
+            # No TV left to read aloud: nobody waits for the voice anymore.
+            stanza.reading_done.set()
 
 
 async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
     """La TV non manda azioni: sceglie il tema, quanti giocatori, e chiude la sessione."""
     tipo = messaggio.get("tipo")
+    if tipo == "letto":
+        # The narrator finished reading a master text: the dice can appear.
+        stanza.finish_reading(messaggio.get("reading_id"))
+        return
     if tipo == "tema" and messaggio.get("tema") in TEMI:
         stanza.tema = messaggio["tema"]
         stanza.salva()
@@ -783,11 +793,13 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
     stanza.novita.append(descrivi(voce))
     stanza.salva()
     if voce["tipo"] == "azione" and master_di(stanza) is not None and stanza.iniziata:
-        # Se il master ha chiesto a piu' giocatori, parte solo quando hanno scritto tutti.
-        if stanza.attesi and len(stanza.hanno_scritto) < len(stanza.attesi):
+        # Se il master ha chiesto a piu' giocatori, parte solo quando hanno scritto tutti,
+        # unless he said the first answer is enough.
+        everyone = stanza.turn_mode != "first"
+        if everyone and stanza.attesi and len(stanza.hanno_scritto) < len(stanza.attesi):
             await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
             return
-        stanza.attesi, stanza.hanno_scritto = [], []
+        stanza.attesi, stanza.hanno_scritto, stanza.turn_mode = [], [], "all"
         avvia_in_sottofondo(turno_master(stanza))
 
 
@@ -953,8 +965,11 @@ async def turno_master(stanza: Stanza) -> None:
             testo = await master_di(stanza).turno(stanza, novita, stanza.trasmetti)
             # L'ultima riga "Tocca a: ..." dice di chi e' il turno, e non si legge.
             al_tavolo = {stanza.personaggi[k]["nome"]: k for k in stanza.chi_al_tavolo()}
-            testo, stanza.attesi = separa_turno(testo or "", al_tavolo)
+            testo, stanza.attesi, stanza.turn_mode = separa_turno(testo or "", al_tavolo)
             stanza.hanno_scritto = []
+            if stanza.fine_in_arrivo and stanza.campagna == campagne.ID_DEMO:
+                # The demo is over: nobody has to write anything anymore.
+                stanza.attesi, stanza.turn_mode = [], "all"
             voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
         except TiroAnnullato:
             # La sessione si sta chiudendo mentre il master aspettava un dado.
@@ -967,6 +982,10 @@ async def turno_master(stanza: Stanza) -> None:
                 "tipo": "sistema", "autore": "Locanda",
                 "testo": "Il master non risponde. Controllate la connessione e riprovate.",
             }
+        if voce is not None and voce["tipo"] == "master":
+            # The TV first finishes reading the text before, then this one starts.
+            await stanza.wait_reading()
+            stanza.start_reading(voce)
         await imposta_al_lavoro(stanza, False)
         if voce is not None:
             stanza.annota(voce)
@@ -1032,7 +1051,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
         stanza.storia, stanza.novita, stanza.diario = [], [], []
-        stanza.attesi, stanza.hanno_scritto = [], []
+        stanza.attesi, stanza.hanno_scritto, stanza.turn_mode = [], [], "all"
         # La prossima sessione riparte dalla scelta dei giocatori e da "Inizia".
         stanza.partecipanti, stanza.iniziata, stanza.fine_in_arrivo = [], False, None
         if testo:

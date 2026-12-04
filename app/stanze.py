@@ -7,6 +7,7 @@ server si spegne la partita riprende da dove era rimasta.
 """
 
 import asyncio
+import logging
 import random
 import secrets
 from dataclasses import dataclass, field
@@ -41,6 +42,28 @@ def voci_disponibili() -> dict:
     if voce_google.disponibile():
         return VOCI
     return {k: v for k, v in VOCI.items() if k != "a_consumo"}
+
+
+log = logging.getLogger("locanda.stanze")
+
+# Reading pace. While the TV reads a master text aloud, the dice wait. If the
+# TV never says it has finished (tab closed, voice stuck), we stop waiting
+# after a time estimated from the text: a few seconds for the voice to start,
+# plus about ten characters per second, never more than two and a half minutes.
+READING_START_S = 8.0
+READING_CHARS_PER_S = 10.0
+READING_MAX_S = 150.0
+
+
+def reading_time(text: str) -> float:
+    """How long the TV may take to read a text aloud, at most."""
+    return min(READING_MAX_S, READING_START_S + len(text) / READING_CHARS_PER_S)
+
+
+def _finished_event() -> asyncio.Event:
+    event = asyncio.Event()
+    event.set()  # at the start nothing is being read
+    return event
 
 
 class TiroAnnullato(Exception):
@@ -129,6 +152,16 @@ class Stanza:
     # e chi di loro ha gia' scritto. Vuoto: chiunque puo' scrivere. Non si salva.
     attesi: list = field(default_factory=list)
     hanno_scritto: list = field(default_factory=list)
+    # How the master waits for those players: "all" (everyone must write) or
+    # "first" (the first answer is enough). Not saved.
+    turn_mode: str = "all"
+    # The TV screens connected now (not phones, not the human master's screen).
+    tv_screens: set = field(default_factory=set)
+    # The master text the TV is reading aloud: its number, an event set when
+    # the reading is over, and the moment we stop waiting anyway. Not saved.
+    reading_id: int = 0
+    reading_done: asyncio.Event = field(default_factory=_finished_event)
+    reading_deadline: float = 0.0
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
     costi: dict = field(default_factory=costi_vuoti)
     # La chiave dello schermo del master umano: sta nel suo codice QR, e senza
@@ -246,6 +279,40 @@ class Stanza:
         if self.attesa_tiro is not None and not self.attesa_tiro.done():
             self.attesa_tiro.set_exception(TiroAnnullato())
         self.tiro_atteso = self.attesa_tiro = None
+        # The session is closing: nobody needs to wait for the voice anymore.
+        self.reading_done.set()
+
+    # Reading pace -----------------------------------------------------------
+
+    def start_reading(self, entry: dict) -> None:
+        """A master text is about to reach the TV: from now on, dice wait for it.
+
+        Only if someone will actually read it aloud: voice on and a TV
+        connected. The entry gets a reading_id that the TV sends back with
+        "letto" when its narrator has finished.
+        """
+        if self.voce == "nessuna" or not self.tv_screens:
+            return
+        self.reading_id += 1
+        entry["reading_id"] = self.reading_id
+        self.reading_done.clear()
+        self.reading_deadline = asyncio.get_running_loop().time() + reading_time(entry.get("testo", ""))
+
+    def finish_reading(self, reading_id) -> None:
+        """The TV says it finished reading. Old or unknown numbers are ignored."""
+        if reading_id == self.reading_id:
+            self.reading_done.set()
+
+    async def wait_reading(self) -> None:
+        """Waits until the TV has finished reading the last master text, if any."""
+        if self.reading_done.is_set():
+            return
+        left = self.reading_deadline - asyncio.get_running_loop().time()
+        try:
+            await asyncio.wait_for(self.reading_done.wait(), max(0.0, left))
+        except asyncio.TimeoutError:
+            log.info("Stanza %s: the TV did not confirm the reading, moving on.", self.codice)
+            self.reading_done.set()
 
     def salva(self) -> None:
         campagne.scrivi_salvataggio(self.campagna, {
@@ -299,6 +366,7 @@ class Stanza:
             "master_al_lavoro": self.master_al_lavoro,
             "attesi": self.attesi,
             "hanno_scritto": self.hanno_scritto,
+            "turn_mode": self.turn_mode,
             "tema": self.tema,
             "temi": TEMI,
             "voce": self.voce,

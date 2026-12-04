@@ -77,9 +77,20 @@ Alcuni principi guidano il disegno:
 - **Il testo prima del tiro.** Quello che Claude scrive prima di chiedere uno strumento
   compare subito sulla TV, così il giocatore sa perché sta tirando e quale soglia deve
   superare.
-- **I turni.** Il master chiude ogni racconto indicando a chi tocca. Il server tiene il
-  conto di chi ha già scritto e fa ripartire il master solo quando hanno agito tutti
-  quelli attesi. Se l'indicazione manca, nessuno resta bloccato.
+- **I turni.** Il master chiude ogni racconto con una riga che dice a chi tocca e come
+  aspettare: un solo personaggio (gli altri non possono scrivere), tutti (il master
+  riparte quando hanno scritto tutti) oppure il primo che risponde (utile per una
+  domanda o una decisione veloce). Il server tiene il conto di chi ha già scritto; se
+  l'indicazione manca, nessuno resta bloccato.
+- **Il ritmo del racconto.** Con la voce attiva, ogni racconto mandato alla TV ha un
+  numero di lettura. Prima di mostrare un dado, del master o di un giocatore, e prima del
+  racconto successivo, il server aspetta che la TV dica di aver finito di leggere quel
+  numero. Se la conferma non arriva, smette di aspettare dopo un tempo stimato dalla
+  lunghezza del testo. Senza voce, o senza TV collegata, non aspetta niente.
+- **La fine dell'avventura.** Il master chiama lo strumento di chiusura prima di scrivere
+  l'epilogo, e la risposta dello strumento gli chiede un epilogo completo. Se il modello
+  spezza comunque una frase attorno allo strumento, il server ricuce i due pezzi in un
+  solo racconto. Alla fine della demo nessuno è più atteso.
 - **La storia si aggiunge solo in fondo.** I messaggi già inviati non si modificano mai,
   lo stato che cambia viaggia in fondo a ogni messaggio e il prompt di sistema resta
   identico per tutta la serata. Così la cache dei prompt funziona e i costi restano bassi.
@@ -184,7 +195,12 @@ una soglia gratuita mensile ampia).
 - I browser permettono il suono solo dopo un gesto della persona. La TV prepara un unico
   lettore audio al primo tocco e lo riusa per tutta la serata; se il suono viene bloccato,
   mostra un avviso invece di restare muta.
-- Lo scorrimento automatico si ferma appena qualcuno scorre a mano.
+- Lo scorrimento automatico si ferma appena qualcuno scorre a mano. Quando le righe sotto
+  il racconto cambiano altezza, l'ultimo racconto viene inquadrato di nuovo, perché la sua
+  fine non resti nascosta.
+- Il narratore avvisa una sola volta quando un racconto è finito, comunque sia andata
+  (letto fino in fondo, sostituito, voce spenta o bloccata). La TV lo inoltra al server,
+  che regola su questo il momento dei dadi.
 
 Se il servizio esterno non risponde, la TV passa da sola alla voce del browser.
 
