@@ -1,0 +1,27 @@
+{
+  "nome": "Natale alla Locanda",
+  "campagna": "natale-alla-locanda",
+  "crea_da": "guado-delle-lucciole",
+  "tema": "natale",
+  "master_nome": "Pieraldo",
+  "home": {
+    "titolo": "Natale alla Locanda",
+    "sottotitolo": "Un evento di prova: la storia vera si scrive a parte.",
+    "benvenuto": "Fuori nevica e la strada è sparita sotto la neve. Dentro il fuoco è acceso, la zuppa è sul tavolo, e il master ha una storia da raccontare.",
+    "ambiente": "villaggio",
+    "momento": "notte",
+    "meteo": "neve",
+    "pulsante": "Entrate nella Locanda"
+  },
+  "al_tavolo": {
+    "titolo": "Oggi al tavolo",
+    "nomi": ["Viandante uno", "Viandante due", "Viandante tre"]
+  },
+  "partita": {
+    "master": "pieno",
+    "modo": "teams",
+    "difficolta": "facile",
+    "voce": "a_consumo",
+    "tempo_risposta": 120
+  }
+}

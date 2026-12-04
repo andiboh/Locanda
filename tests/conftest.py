@@ -11,6 +11,9 @@ def ambiente_di_prova(monkeypatch, tmp_path):
     Il master vero non parte mai nei test, anche se nel .env c'e' una chiave.
     """
     monkeypatch.setenv("LOCANDA_CAMPAGNE", str(tmp_path / "campagne"))
+    # A day out of every season: the default theme stays the usual Locanda,
+    # whatever the real date. The tests about seasons choose their own day.
+    monkeypatch.setenv("LOCANDA_OGGI", "2026-06-15")
     monkeypatch.setattr(server, "master", None)
     monkeypatch.setattr(server, "locanda", server.Locanda())
 

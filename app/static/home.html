@@ -14,6 +14,8 @@
     <header>
       <h1>La Locanda dei Viandanti</h1>
       <p class="tenue">Un tavolo, un fuoco acceso e una storia da raccontare insieme.</p>
+      <!-- The season's greeting (see app/seasons.py): in December, Christmas. -->
+      <p id="saluto-stagione" class="saluto-stagione" hidden></p>
     </header>
 
     <section class="pannello">
@@ -29,6 +31,10 @@
       <button type="button" id="apri-demo" class="secondario pulsante-demo" aria-controls="pannello-demo" aria-expanded="false">
         <strong>Prima volta? Provate la demo</strong>
         <span>Mezz'ora, da uno a cinque giocatori, personaggi già pronti</span>
+      </button>
+      <button type="button" id="apri-prove" class="secondario pulsante-demo" aria-controls="pannello-prove" aria-expanded="false">
+        <strong>Provate un'avventura con i bot</strong>
+        <span>Il master gioca da solo con giocatori finti: si vede se la storia gira e quanto costa</span>
       </button>
       </div>
 
@@ -113,6 +119,39 @@
         <button type="button" class="secondario torna-inizio">Indietro</button>
       </div>
 
+      <!-- Tests with bot players (see app/bots.py): on a copy, never on the real adventure -->
+      <div id="pannello-prove" class="sotto-pannello" hidden>
+        <p>Il master gioca da solo con dei bot al posto dei giocatori, su una copia dell'avventura: quella vera resta com'è. Alla fine la TV mostra quanto è costato, e il conto resta qui sotto.</p>
+        <form id="modulo-prova" class="modulo-prova">
+          <label for="prova-sorgente">Che avventura provate?</label>
+          <select id="prova-sorgente"></select>
+          <label for="prova-modo">Come si gioca?</label>
+          <select id="prova-modo">
+            <option value="teams">A squadre, da tre a venti persone</option>
+            <option value="single">Un telefono a testa, da uno a cinque</option>
+          </select>
+          <label for="prova-persone">Quante persone al tavolo?</label>
+          <input id="prova-persone" type="number" min="3" max="20" value="9">
+          <label for="prova-bambini">Quanti bambini piccoli tra loro?</label>
+          <input id="prova-bambini" type="number" min="0" max="10" value="0">
+          <label for="prova-master">Quale master provate?</label>
+          <select id="prova-master">
+            <option value="pieno">Master pieno, quello delle serate importanti</option>
+            <option value="economico">Master economico</option>
+          </select>
+          <label for="prova-turni">Quanti turni del master, al massimo?</label>
+          <select id="prova-turni"></select>
+          <label class="scelta-voce"><input id="prova-voce" type="checkbox"> Con la voce sulla TV, al ritmo di una serata vera (più lenta)</label>
+          <div class="pulsanti-demo">
+            <button type="submit" id="prova-via">Fate giocare i bot</button>
+            <button type="button" class="secondario torna-inizio">Indietro</button>
+          </div>
+          <p id="errore-prova" class="errore"></p>
+        </form>
+        <h3>Le prove fatte</h3>
+        <div class="contenitore-storico"><table id="storico-prove" class="storico-prove"></table></div>
+      </div>
+
       <div id="pannello-demo" class="sotto-pannello" hidden>
         <p id="demo-testo"></p>
         <p>Chi fa il master?</p>
@@ -142,9 +181,22 @@
   <script src="/static/comune.js"></script>
   <script src="/static/sfondi.js"></script>
   <script src="/static/musica.js"></script>
+  <script src="/static/atmosphere.js"></script>
   <script>
     Musica.collegaPulsanti();
     mostraSfondo(document.getElementById("sfondo-scena"), "locanda", "notte", "");
+
+    // The season dresses up the home page: theme, background, weather, greeting.
+    // Out of every season it stays the usual Locanda by the fire.
+    function vestiStagione(stagione) {
+      if (!stagione) return;
+      applicaTema(stagione.theme);
+      mostraSfondo(document.getElementById("sfondo-scena"), stagione.place, stagione.moment, stagione.id);
+      Atmosphere.particlesFor(stagione.place, stagione.moment, stagione.weather);
+      const saluto = document.getElementById("saluto-stagione");
+      saluto.textContent = stagione.greeting;
+      saluto.hidden = !stagione.greeting;
+    }
     function vaiAllaTv(dati) {
       window.location.href = `/tv/${dati.codice}`;
     }
@@ -163,6 +215,7 @@
     // il riquadro del telefono si vede solo all'inizio, per non affollare.
     const pannelli = {
       "apri-nuova": "pannello-nuova", "apri-continua": "pannello-continua", "apri-demo": "pannello-demo",
+      "apri-prove": "pannello-prove",
     };
     function mostraSchermata(idPannello) {
       const inizio = idPannello === null;
@@ -299,8 +352,9 @@
     }
 
     async function mostraCampagne() {
-      const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni, ambientazioni_scritte } =
-        await (await fetch("/api/campagne")).json();
+      const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni, ambientazioni_scritte,
+              stagione } = await (await fetch("/api/campagne")).json();
+      vestiStagione(stagione);
       // Il catalogo delle ambientazioni: titolo, descrizione e per chi e' adatta.
       gruppi.ambientazione = [];
       gruppi.gruppo = [];
@@ -503,6 +557,81 @@
       }
       const schede = await Promise.all(files.map(async (f) => ({ nome: f.name, tipo: f.type, dati: await inBase64(f) })));
       return { testo, pdf, finora, schede, note: document.getElementById("note-in_corso").value };
+    }
+
+    // Tests with the bots --------------------------------------------------
+    const euro = (n) => `${Number(n).toFixed(2).replace(".", ",")} $`;
+    async function mostraProve(scelta) {
+      const dati = await (await fetch("/api/prove")).json();
+      const select = document.getElementById("prova-sorgente");
+      select.replaceChildren();
+      const gruppiProva = {};
+      for (const s of dati.sorgenti) {
+        if (!gruppiProva[s.gruppo]) {
+          gruppiProva[s.gruppo] = document.createElement("optgroup");
+          gruppiProva[s.gruppo].label = s.gruppo;
+          select.append(gruppiProva[s.gruppo]);
+        }
+        gruppiProva[s.gruppo].append(new Option(s.nome, s.id, false, s.id === scelta));
+      }
+      // From an event page: the event itself, at the top of the list.
+      if (scelta && scelta.startsWith("evento:") && !dati.sorgenti.some((s) => s.id === scelta)) {
+        select.prepend(new Option(`L'evento: ${scelta.slice(7)}`, scelta, true, true));
+      }
+      document.getElementById("prova-turni").replaceChildren(
+        ...dati.turni.map((n) => new Option(`${n} turni`, n, false, n === 10)));
+      document.getElementById("prova-via").disabled = !dati.master_disponibile;
+      document.getElementById("errore-prova").textContent = dati.master_disponibile
+        ? "" : "Per provare con i bot serve il master Claude, cioè la chiave API.";
+      const tabella = document.getElementById("storico-prove");
+      if (!dati.storico.length) {
+        tabella.innerHTML = '<tr><td class="tenue">Ancora nessuna prova.</td></tr>';
+        return;
+      }
+      const intestazione = ["Quando", "Avventura", "Tavolo", "Master", "Turni", "Costo del master", "Ogni dieci turni", "Bot", "Fine"];
+      const righe = dati.storico.map((r) => [
+        r.data.replace("T", " ").slice(0, 16), r.avventura,
+        `${r.persone} ${r.modo === "teams" ? "a squadre" : "con un telefono a testa"}${r.bambini ? `, ${r.bambini} bambini` : ""}`,
+        r.master, r.turni, euro(r.dollari_master), euro(r.dollari_ogni_dieci_turni), euro(r.dollari_bot), r.fine]);
+      tabella.replaceChildren(...[intestazione, ...righe].map((celle, i) => {
+        const tr = document.createElement("tr");
+        tr.append(...celle.map((c) => { const td = document.createElement(i ? "td" : "th"); td.textContent = c; return td; }));
+        return tr;
+      }));
+    }
+    const campoPersone = document.getElementById("prova-persone");
+    document.getElementById("prova-modo").addEventListener("change", (e) => {
+      const squadre = e.target.value === "teams";
+      campoPersone.min = squadre ? 3 : 1;
+      campoPersone.max = squadre ? 20 : 5;
+      campoPersone.value = squadre ? 9 : 2;
+    });
+    document.getElementById("apri-prove").addEventListener("click", () => mostraProve());
+    document.getElementById("modulo-prova").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const pulsante = document.getElementById("prova-via");
+      pulsante.disabled = true;
+      const { ok, dati } = await invia("/api/prove", {
+        sorgente: document.getElementById("prova-sorgente").value,
+        modo: document.getElementById("prova-modo").value,
+        persone: Number(campoPersone.value),
+        bambini: Number(document.getElementById("prova-bambini").value),
+        master: document.getElementById("prova-master").value,
+        turni: Number(document.getElementById("prova-turni").value),
+        voce: document.getElementById("prova-voce").checked,
+      });
+      pulsante.disabled = false;
+      if (!ok) {
+        document.getElementById("errore-prova").textContent = dati.detail || "Qualcosa non ha funzionato. Riprovate.";
+        return;
+      }
+      vaiAllaTv(dati);
+    });
+    // From a special event page: /?prova=campagna:ID opens the tests with that adventure chosen.
+    const provaChiesta = new URLSearchParams(window.location.search).get("prova");
+    if (provaChiesta) {
+      mostraSchermata("pannello-prove");
+      mostraProve(provaChiesta);
     }
 
     document.getElementById("entra").addEventListener("submit", async (evento) => {

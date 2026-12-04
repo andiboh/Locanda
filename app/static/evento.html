@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locanda</title>
+  <link rel="icon" href="/static/icone/locanda-neve.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- The home page of a special event (see app/events.py): everything is
+       already prepared, so there is only one big button. -->
+  <div id="sfondo-scena" class="sfondo-scena" aria-hidden="true"></div>
+  <div class="pulsanti-angolo angolo-home"><button class="secondario" data-musica>Musica</button></div>
+  <main class="home evento">
+    <header>
+      <h1 id="titolo">La Locanda dei Viandanti</h1>
+      <p id="sottotitolo" class="tenue"></p>
+    </header>
+
+    <section class="pannello">
+      <p id="benvenuto" class="benvenuto-evento" hidden></p>
+      <div id="al-tavolo" class="al-tavolo" hidden>
+        <h2 id="titolo-tavolo">Oggi al tavolo</h2>
+        <ul id="nomi" class="nomi-evento"></ul>
+      </div>
+      <button type="button" id="entra-evento" class="pulsante-evento" disabled>Un momento...</button>
+      <p id="errore" class="errore" role="alert"></p>
+      <p class="tenue piccolo">
+        <a id="prova-bot" href="/">Provate prima la storia con i bot</a> ·
+        <a href="/">La pagina iniziale della Locanda</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="/static/comune.js"></script>
+  <script src="/static/sfondi.js"></script>
+  <script src="/static/musica.js"></script>
+  <script src="/static/atmosphere.js"></script>
+  <script>
+    Musica.collegaPulsanti();
+    const idEvento = codiceDallIndirizzo().toLowerCase();
+    const errore = document.getElementById("errore");
+    const pulsante = document.getElementById("entra-evento");
+
+    async function mostraEvento() {
+      const risposta = await fetch(`/api/eventi/${idEvento}`);
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        errore.textContent = dati.detail || "Questo evento non esiste.";
+        pulsante.textContent = "Evento non trovato";
+        return;
+      }
+      const home = dati.home;
+      document.title = dati.nome;
+      if (dati.tema) applicaTema(dati.tema);
+      mostraSfondo(document.getElementById("sfondo-scena"), home.ambiente, home.momento, dati.id);
+      Atmosphere.particlesFor(home.ambiente, home.momento, home.meteo);
+      document.getElementById("titolo").textContent = home.titolo;
+      document.getElementById("sottotitolo").textContent = home.sottotitolo;
+      const benvenuto = document.getElementById("benvenuto");
+      benvenuto.textContent = home.benvenuto;
+      benvenuto.hidden = !home.benvenuto;
+      // The names of everybody at the table, one little card each.
+      const nomi = dati.al_tavolo.nomi;
+      document.getElementById("al-tavolo").hidden = nomi.length === 0;
+      document.getElementById("titolo-tavolo").textContent = dati.al_tavolo.titolo;
+      document.getElementById("nomi").replaceChildren(...nomi.map((n) => {
+        const li = document.createElement("li");
+        li.textContent = n;
+        return li;
+      }));
+      document.getElementById("prova-bot").href = `/?prova=${encodeURIComponent(`evento:${dati.id}`)}`;
+      if (!dati.pronta) {
+        pulsante.textContent = "La storia non è ancora pronta";
+        errore.textContent = "Va scritta e salvata prima: poi questa pagina apre la partita.";
+        return;
+      }
+      pulsante.textContent = dati.in_corso ? "Riprendete la partita" : home.pulsante;
+      pulsante.disabled = false;
+    }
+
+    pulsante.addEventListener("click", async () => {
+      pulsante.disabled = true;
+      errore.textContent = "";
+      const risposta = await fetch(`/api/eventi/${idEvento}/apri`, { method: "POST" });
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) {
+        errore.textContent = dati.detail || "Qualcosa non ha funzionato. Riprovate.";
+        pulsante.disabled = false;
+        return;
+      }
+      window.location.href = `/tv/${dati.codice}`;
+    });
+
+    mostraEvento();
+  </script>
+</body>
+</html>

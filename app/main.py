@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, campagne, creazione, dadi, mappa, portraits, preparazione, prologue, rete, su_misura, voce
+from app import accesso, bots, campagne, creazione, dadi, events, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, voce
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -150,6 +150,12 @@ def pagina_master(codice: str):
     return FileResponse(CARTELLA_STATIC / "master.html")
 
 
+@app.get("/evento/{event_id}")
+def event_page(event_id: str):
+    """The home page of a special event (see app/events.py), opened by its launcher."""
+    return FileResponse(CARTELLA_STATIC / "evento.html")
+
+
 # API -----------------------------------------------------------------------
 
 class FileCaricato(BaseModel):
@@ -243,6 +249,8 @@ def elenco_campagne():
             "conclusa": demo is not None and demo.conclusa,
         },
         "campagne": campagne.elenca(),
+        # The season of today, if any: the home page dresses up by itself.
+        "stagione": seasons.for_home(),
     }
 
 
@@ -706,6 +714,233 @@ async def prepara_storia(codice: str, m: str | None = None):
     return pronta
 
 
+# Special events (see app/events.py) ----------------------------------------
+
+def load_event_or_404(event_id: str) -> dict:
+    try:
+        return events.load(event_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:  # a JSON file written badly
+        raise HTTPException(500, f"Il file dell'evento non si legge: {error}") from error
+
+
+@app.get("/api/eventi/{event_id}")
+def event_info(event_id: str):
+    """What the event page shows: title, welcome, names, background, and if the story is ready."""
+    event = load_event_or_404(event_id)
+    open_room = stanza_aperta(event["campagna"])
+    return {**{k: event[k] for k in ("id", "nome", "tema", "master_nome", "home", "al_tavolo")},
+            "campagna": event["campagna"],
+            "pronta": events.campaign_ready(event) or bool(event["crea_da"]),
+            "in_corso": open_room is not None and open_room.iniziata,
+            "master_disponibile": master is not None}
+
+
+@app.post("/api/eventi/{event_id}/apri")
+async def open_event(event_id: str):
+    """Opens the game of the event, with its settings, and returns the room code for the TV."""
+    event = load_event_or_404(event_id)
+    try:
+        events.make_campaign(event)
+    except LookupError as error:
+        raise HTTPException(409, str(error)) from error
+    except (ValueError, FileExistsError) as error:
+        raise HTTPException(400, str(error)) from error
+    stanza = locanda.apri(event["campagna"])
+    apply_event(stanza, event)
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"codice": stanza.codice}
+
+
+def apply_event(stanza: Stanza, event: dict) -> None:
+    """The settings of the event. A game already started keeps its own: only the names change."""
+    if event["tema"] in TEMI:
+        stanza.tema, stanza.theme_chosen = event["tema"], True
+    stanza.master_name = event["master_nome"]
+    if stanza.iniziata:
+        return
+    game = event["partita"]
+    if "master" in game:
+        scegli_master(stanza, game["master"])
+    if "difficolta" in game:
+        scegli_difficolta(stanza, game["difficolta"])
+    if game.get("voce") in voci_disponibili():
+        stanza.voce = game["voce"]
+    elif game.get("voce") == "a_consumo":
+        stanza.voce = "gratis"  # the Google voice is not set up: the free one
+    if game.get("dadi") in DADI:
+        stanza.dadi = game["dadi"]
+    if game.get("modo") in ("single", "teams") and game["modo"] != stanza.play_mode:
+        stanza.play_mode = game["modo"]
+        stanza.people, stanza.teams, stanza.partecipanti, stanza.giocatori_attesi = None, [], [], None
+    if game.get("tempo_risposta") in squadre.ANSWER_TIMES:
+        stanza.answer_seconds = game["tempo_risposta"]
+    elif stanza.play_mode == "teams" and not stanza.answer_seconds:
+        stanza.answer_seconds = squadre.DEFAULT_ANSWER_SECONDS
+
+
+# Tests with bot players (see app/bots.py) ----------------------------------
+
+class BotTest(BaseModel):
+    sorgente: str               # "campagna:ID", "demo:demo" or "ambientazione:ID"
+    modo: str = "teams"         # "single" or "teams"
+    persone: int = 6
+    bambini: int = 0
+    master: str = "pieno"       # "pieno" or "economico": the master being tried
+    turni: int = bots.DEFAULT_TURNS
+    voce: bool = False          # False: fast, silent; True: at the pace of the voice on the TV
+
+
+@app.get("/api/prove")
+def bot_tests():
+    """What can be tried with the bots, and the bills of the tests done so far."""
+    return {"sorgenti": campagne.sorgenti_prova(), "storico": campagne.storico_prove(),
+            "turni": bots.TURN_CHOICES, "master_disponibile": master is not None,
+            "max_squadre": squadre.MAX_PEOPLE, "max_singoli": bots.MAX_SINGLE}
+
+
+@app.post("/api/prove")
+async def start_bot_test(richiesta: BotTest):
+    """Copies the adventure, fills the table with bots and lets the master start.
+
+    The TV then opens the room and simply watches. Everything runs on the
+    copy: the real adventure, its save and its bill are not touched.
+    """
+    if master is None:
+        raise HTTPException(503, "Per provare con i bot serve il master Claude, cioè la chiave API.")
+    if richiesta.master not in ("pieno", "economico"):
+        raise HTTPException(400, "Con i bot il master è Claude: pieno o economico.")
+    try:
+        bots.check(richiesta.modo, richiesta.persone, richiesta.bambini, richiesta.turni)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    if richiesta.sorgente.startswith("evento:"):
+        # From the page of a special event: its campaign, made first if it is still missing.
+        event = load_event_or_404(richiesta.sorgente.split(":", 1)[1])
+        try:
+            events.make_campaign(event)
+        except LookupError as error:
+            raise HTTPException(409, str(error)) from error
+        richiesta.sorgente = f"campagna:{event['campagna']}"
+    # A test of the same adventure still open: it stops, and the copy starts again.
+    try:
+        id_prova = campagne.da_nome_a_id(f"prova bot {richiesta.sorgente.replace(':', ' ')}")
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    stanza = stanza_aperta(id_prova)
+    if stanza is not None:
+        if stanza.bots:
+            stanza.bots["attivi"] = False
+        stanza.annulla_tiro()
+        async with stanza.turno_master:
+            stanza.storia, stanza.novita = [], []
+    try:
+        id_prova, nome = campagne.crea_prova(richiesta.sorgente)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    if stanza is None:
+        stanza = locanda.apri(id_prova)
+    else:
+        stanza.ricarica()
+        stanza.new_turn()
+    stanza.master = richiesta.master
+    stanza.voce = ("a_consumo" if "a_consumo" in voci_disponibili() else "gratis") if richiesta.voce else "nessuna"
+    stanza.prologue_done = True  # the bots do not need the story told before the characters
+    if richiesta.modo == "teams" and not stanza.answer_seconds:
+        stanza.answer_seconds = squadre.DEFAULT_ANSWER_SECONDS
+    bots.seat(stanza, richiesta.modo, richiesta.persone, richiesta.bambini)
+    stanza.bots = bots.new_run(nome, richiesta.modo, richiesta.persone, richiesta.bambini, richiesta.turni,
+                               richiesta.master, MODELLI[richiesta.master], stanza.voce, costi_vuoti())
+    stanza.salva()
+    await avvia_sessione(stanza)
+    return {"codice": stanza.codice}
+
+
+async def bots_after_master(stanza: Stanza, ended: bool, failed: bool) -> None:
+    """After every master turn of a test: go on, or write the bill and stop."""
+    run = stanza.bots
+    if not run or not run["attivi"]:
+        return
+    if failed:
+        run["errori"] += 1
+    else:
+        run["turni"] += 1
+        run["errori"] = 0
+    if ended or stanza.conclusa:
+        await finish_bot_test(stanza, "avventura conclusa")
+    elif run["errori"] >= bots.MAX_ERRORS:
+        await finish_bot_test(stanza, "il master non risponde")
+    elif run["turni"] >= run["max_turni"]:
+        await finish_bot_test(stanza, "turni finiti")
+    elif failed:
+        # The actions are still there (see turno_master): the master tries again in a moment.
+        avvia_in_sottofondo(retry_master(stanza))
+    else:
+        avvia_in_sottofondo(bots_play(stanza, stanza.turn_serial))
+
+
+async def retry_master(stanza: Stanza) -> None:
+    await asyncio.sleep(bots.PAUSE_S)
+    if stanza.bots and stanza.bots["attivi"]:
+        await turno_master(stanza)
+
+
+async def bots_play(stanza: Stanza, serial: int) -> None:
+    """The bots answer the master, as if they wrote from their phones.
+
+    One call to the cheap model writes the actions of everybody the master is
+    waiting for. Its cost goes in the bill of the bots, apart from the master's.
+    """
+    await stanza.wait_reading()
+    await asyncio.sleep(bots.PAUSE_S)
+    if not (stanza.bots and stanza.bots["attivi"]) or stanza.turn_serial != serial or not stanza.iniziata:
+        return
+    answers = bots.who_answers(stanza)
+    if not answers:
+        return
+    texts = {key: bots.FALLBACK for key, _ in answers}
+    try:
+        conto = SimpleNamespace(costi=stanza.bots["costi"], codice=f"{stanza.codice} (bot)")
+        answer = await master.risposta_json(conto, MODELLI["economico"], bots.INSTRUCTIONS,
+                                            bots.request(stanza, answers), bots.schema(answers), max_tokens=4000)
+        texts = bots.actions(answer, answers)
+    except Exception:
+        log.exception("I bot non hanno risposto: azioni di riserva")
+    for key, speaker in answers:
+        if not (stanza.bots and stanza.bots["attivi"]) or stanza.turn_serial != serial:
+            return  # stopped, or the turn went on without them (time out)
+        await bot_says(stanza, key, speaker, texts[key])
+
+
+async def bot_says(stanza: Stanza, key: str, speaker: str, text: str) -> None:
+    """A bot action takes the same road as a phone's: same checks, same turn."""
+    if stanza.play_mode == "teams":
+        team = (squadre.find(stanza.teams, key.split(":", 1)[1]) if key.startswith("squadra:")
+                else squadre.team_of(stanza.teams, speaker))
+        if team is not None:
+            await message_from_team(stanza, None, team["id"], {"tipo": "azione", "chi": speaker, "testo": text})
+        return
+    await messaggio_dal_telefono(stanza, speaker, {"tipo": "azione", "testo": text})
+
+
+async def finish_bot_test(stanza: Stanza, reason: str) -> None:
+    """The test is over: the bill goes in the history and on the TV."""
+    run = stanza.bots
+    if not run or not run["attivi"]:
+        return
+    run["attivi"], run["fine"] = False, reason
+    row = bots.report(run, stanza.costi, stanza.codice)
+    campagne.registra_prova(row)
+    voce = {"tipo": "sistema", "autore": "Locanda", "testo": bots.in_words(row)}
+    stanza.annota(voce)
+    stanza.new_turn()
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "voce", "voce": voce})
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+
+
 # Tempo reale ---------------------------------------------------------------
 
 @app.websocket("/ws/{codice}")
@@ -798,7 +1033,7 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         return
     if tipo == "tema" and messaggio.get("tema") in TEMI:
-        stanza.tema = messaggio["tema"]
+        stanza.tema, stanza.theme_chosen = messaggio["tema"], True
         stanza.salva()
         await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
     elif tipo == "scegli_voce" and messaggio.get("voce") in voci_disponibili():
@@ -872,6 +1107,10 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "inizia_ora" and not stanza.iniziata and stanza.partecipanti:
         await avvia_sessione(stanza)
+    elif tipo == "ferma_bot":
+        # The test with the bots stops here: the bill is written at once.
+        stanza.annulla_tiro()
+        await finish_bot_test(stanza, "fermata dalla TV")
     elif tipo == "tira_al_posto":
         # Il telefono di chi doveva tirare e' spento: la TV tira al suo posto.
         await risolvi_tiro(stanza, tutti=True)
@@ -1272,6 +1511,9 @@ async def turno_master(stanza: Stanza) -> None:
         if stanza.attesi and stanza.answer_seconds:
             # The safety net: if nobody answers in time, the master goes on.
             avvia_in_sottofondo(turn_timer(stanza, stanza.turn_serial))
+        if stanza.bots:
+            # A test with bots: they answer, or the test ends here.
+            await bots_after_master(stanza, ended=bool(titolo), failed=voce is not None and voce["tipo"] == "sistema")
 
 
 async def turn_timer(stanza: Stanza, serial: int) -> None:
@@ -1313,6 +1555,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
     # Se il master sta aspettando un dado, il turno si interrompe: altrimenti
     # terrebbe occupato il turno per sempre e la sessione non si chiuderebbe.
     stanza.annulla_tiro()
+    await finish_bot_test(stanza, "sessione chiusa")
     async with stanza.turno_master:
         if not stanza.iniziata:
             # Nessuno ha giocato (il master non ha mai aperto la storia): non c'e'

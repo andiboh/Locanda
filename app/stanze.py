@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, mappa as mappe, portraits, prologue, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, dadi, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -26,6 +26,7 @@ TEMI = {
     "bosco": "Bosco fatato",
     "marea": "Marea",
     "bordo": "Diario di bordo",
+    "natale": "Natale",
 }
 
 # Chi legge ad alta voce il racconto del master sulla TV: nessuno (si legge e
@@ -107,6 +108,12 @@ class Stanza:
     # Weather over the scene: the TV draws rain, snow or fog on top of the background.
     weather: str = "sereno"
     tema: str = "locanda"
+    # Whether the theme was chosen on the TV. If not, the room follows the
+    # season (see app/seasons.py): Christmas in December, the Locanda after.
+    theme_chosen: bool = False
+    # The master's name on the screens and in the story ("Pieraldo"): set by a
+    # special event (see app/events.py). Empty: simply "the master".
+    master_name: str = ""
     voce: str = "gratis"
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
     # il giocatore scrive il numero uscito e la Locanda aggiunge i bonus).
@@ -193,6 +200,9 @@ class Stanza:
     reading_deadline: float = 0.0
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
     costi: dict = field(default_factory=costi_vuoti)
+    # A test with bot players (see app/bots.py): how it is going and its bill.
+    # None in a real game. Not saved: after a restart the test is simply over.
+    bots: dict | None = None
     # La chiave dello schermo del master umano: sta nel suo codice QR, e senza
     # non si vedono i segreti della storia. Nuova a ogni apertura, non si salva.
     chiave_master: str = field(default_factory=lambda: secrets.token_urlsafe(9))
@@ -216,6 +226,10 @@ class Stanza:
             momento=s.get("momento", "notte"),
             weather=s.get("weather", "sereno"),
             tema=s.get("tema", "locanda"),
+            # Old saves have no theme_chosen: a theme other than the old
+            # default ("locanda") was surely chosen by hand.
+            theme_chosen=s.get("theme_chosen", s.get("tema", "locanda") != "locanda"),
+            master_name=s.get("master_name", ""),
             voce=s.get("voce", "gratis"),
             dadi=s.get("dadi", "virtuali"),
             storia=storia_coerente(s.get("storia", [])),
@@ -237,8 +251,9 @@ class Stanza:
             answer_seconds=s.get("answer_seconds", 0),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
-        if stanza.tema not in TEMI:
-            stanza.tema = "locanda"
+        if not stanza.theme_chosen or stanza.tema not in TEMI:
+            stanza.tema = seasons.default_theme()
+            stanza.theme_chosen = False
         if stanza.voce not in voci_disponibili():
             stanza.voce = "gratis"
         return stanza
@@ -251,7 +266,7 @@ class Stanza:
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
-                      "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
+                      "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
@@ -361,6 +376,8 @@ class Stanza:
             "momento": self.momento,
             "weather": self.weather,
             "tema": self.tema,
+            "theme_chosen": self.theme_chosen,
+            "master_name": self.master_name,
             "voce": self.voce,
             "dadi": self.dadi,
             "personaggi": self.personaggi,
@@ -428,9 +445,11 @@ class Stanza:
             "countdown": self.countdown(),
             "tema": self.tema,
             "temi": TEMI,
+            "master_name": self.master_name,
             "voce": self.voce,
             "dadi": self.dadi,
             "voci": voci_disponibili(),
+            "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.
             "portraits": portraits.versions(self.campagna),
             "portraits_can_generate": portraits.api_key() is not None,

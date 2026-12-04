@@ -56,7 +56,7 @@ function testoDado(voce) {
   const conto = mod || numero > 1 ? `: ${parti}${mod} = ${r.totale}` : ` e ottiene ${r.totale}`;
   const soglia = voce.cd ? ` (serviva ${voce.cd})` : "";
   // Nobody rolled in time: the Locanda rolled for them (the safety net of the teams).
-  const auto = voce.automatico ? " Tempo scaduto: ha tirato la Locanda." : "";
+  const auto = voce.automatico ? " Tempo scaduto: ha tirato la Locanda." : voce.bot ? " (tiro di un bot)" : "";
   return `${voce.autore} tira ${dadi}${motivo}${conto}${soglia}.${auto}`;
 }
 
