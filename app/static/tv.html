@@ -70,7 +70,14 @@
               <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
               <label>Com'è fatto <textarea id="ritratto-descrizione" rows="3" maxlength="600"
                 placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
-              <label>Una foto a cui somigliare, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <label>Un'immagine, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <label id="ritratto-uso-riga" hidden>Che cosa farne
+                <select id="ritratto-uso">
+                  <option value="volto">Una foto: il ritratto le somiglia</option>
+                  <option value="disegno">Un disegno: ridisegnalo nello stile della Locanda</option>
+                  <option value="carica">Usala così com'è, gratis</option>
+                </select>
+              </label>
               <div class="pulsanti-ritratto">
                 <button type="submit" id="ritratto-crea">Crea il ritratto</button>
                 <button type="button" class="secondario" id="ritratto-annulla">Annulla</button>
@@ -79,6 +86,18 @@
             </form>
           </details>
           <button id="chiudi-impostazioni" type="button">Fatto</button>
+        </dialog>
+        <!-- The new portrait, big, before it becomes the one everybody sees -->
+        <dialog id="anteprima-ritratto" class="anteprima-ritratto">
+          <p id="anteprima-titolo" class="anteprima-titolo"></p>
+          <img id="anteprima-immagine" alt="Il ritratto appena creato">
+          <p class="tenue piccolo" id="anteprima-stato" aria-live="polite"></p>
+          <div class="pulsanti-ritratto">
+            <button type="button" id="anteprima-tieni">Tieni questo</button>
+            <button type="button" class="secondario" id="anteprima-rifai">Rifallo</button>
+            <button type="button" class="secondario" id="anteprima-modifica">Cambia la descrizione</button>
+            <button type="button" class="secondario" id="anteprima-scarta">Lascia stare</button>
+          </div>
         </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
@@ -573,11 +592,12 @@
     // made only here, by hand, before the evening.
     const portraitForm = document.getElementById("ritratto-modulo");
     let portraitBusy = false;
+    let canGenerate = false;
     function drawPortraits(stato) {
-      const can = stato.portraits_can_generate;
+      const can = canGenerate = stato.portraits_can_generate;
       document.getElementById("ritratti-avviso").textContent = can
-        ? "Ogni ritratto lo disegna Google una volta sola e costa pochi centesimi. Chi non ce l'ha riceve un volto disegnato dalla Locanda."
-        : "Per creare i ritratti serve la chiave di Google: aggiungete GEMINI_API_KEY nel file .env. Intanto la Locanda disegna un volto per ognuno.";
+        ? "Google disegna il ritratto per pochi centesimi, e prima di tenerlo lo vedete in grande. Potete anche usare un'immagine vostra. Chi non ha un ritratto riceve un volto disegnato dalla Locanda."
+        : "Per farli disegnare a Google serve la chiave GEMINI_API_KEY nel file .env. Intanto potete usare un'immagine vostra, e chi non ha un ritratto riceve un volto disegnato dalla Locanda.";
       const people = [{ name: "master", label: stato.master_name || "Il master", description: "", isMaster: true },
         ...Object.values(stato.personaggi).map((p) => ({
           name: p.nome, label: p.nome,
@@ -593,7 +613,6 @@
         button.type = "button";
         button.className = "secondario";
         button.textContent = has ? "Rifai" : "Crea";
-        button.disabled = !can;
         button.addEventListener("click", () => openPortraitForm(person));
         row.append(Comic.portrait(person.name, person.isMaster), label, button);
         return row;
@@ -602,7 +621,6 @@
       other.type = "button";
       other.className = "secondario";
       other.textContent = "Un altro personaggio";
-      other.disabled = !can;
       other.addEventListener("click", () => openPortraitForm({ name: "", label: "", description: "" }));
       document.getElementById("ritratti-elenco").replaceChildren(...rows, other);
     }
@@ -616,41 +634,104 @@
       document.getElementById("ritratto-descrizione").value = person.description;
       document.getElementById("ritratto-foto").value = "";
       document.getElementById("ritratto-stato").textContent = "";
+      updateUse();
       portraitForm.hidden = false;
     }
+    // With an image the form asks what to do with it. Without the Google key the
+    // only choice is to use it as it is.
+    const useField = document.getElementById("ritratto-uso");
+    function updateUse() {
+      const hasFile = document.getElementById("ritratto-foto").files.length > 0;
+      document.getElementById("ritratto-uso-riga").hidden = !hasFile;
+      for (const option of useField.options) option.disabled = !canGenerate && option.value !== "carica";
+      if (!canGenerate) useField.value = "carica";
+      const asItIs = hasFile && useField.value === "carica";
+      document.getElementById("ritratto-crea").textContent = asItIs ? "Usa questa immagine" : "Crea il ritratto";
+      document.getElementById("ritratto-crea").disabled = !canGenerate && !hasFile;
+    }
+    document.getElementById("ritratto-foto").addEventListener("change", updateUse);
+    useField.addEventListener("change", updateUse);
     document.getElementById("ritratto-annulla").addEventListener("click", () => { portraitForm.hidden = true; });
-    portraitForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (portraitBusy) return;
-      const status = document.getElementById("ritratto-stato");
-      const typed = document.getElementById("ritratto-nome").value.trim();
-      const isMaster = portraitTarget && portraitTarget.isMaster;
-      let description = document.getElementById("ritratto-descrizione").value.trim();
-      // The master's portrait is saved as "master"; the name typed goes in the description.
-      if (isMaster && typed) description = `${typed}. ${description}`;
-      const body = { nome: isMaster ? "master" : typed, descrizione: description };
-      const file = document.getElementById("ritratto-foto").files[0];
-      if (file) {
-        body.foto = { nome: file.name, tipo: file.type,
-          dati: await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); }) };
-      }
+
+    // The request, kept so that "Rifallo" can send it again as it is.
+    let lastRequest = null;
+    async function requestPortrait(body, status) {
       portraitBusy = true;
       document.getElementById("ritratto-crea").disabled = true;
-      status.textContent = "Google sta disegnando il ritratto, ci vuole qualche secondo...";
+      document.getElementById("anteprima-rifai").disabled = true;
+      status.textContent = body.modo === "carica" ? "Carico l'immagine..."
+        : "Google sta disegnando il ritratto, ci vuole qualche secondo...";
       try {
         const answer = await fetch(`/api/stanze/${codice}/ritratti`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
         });
         const data = await answer.json();
         if (!answer.ok) throw new Error(data.detail || "Qualcosa non ha funzionato.");
-        status.textContent = "Fatto! Il ritratto è salvato nella campagna.";
-        setTimeout(() => { portraitForm.hidden = true; }, 1500);
+        status.textContent = "";
+        showDraft(data.bozza, body);
       } catch (error) {
         status.textContent = error.message;
       } finally {
         portraitBusy = false;
-        document.getElementById("ritratto-crea").disabled = false;
+        document.getElementById("anteprima-rifai").disabled = false;
+        updateUse();
       }
+    }
+    portraitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (portraitBusy) return;
+      const typed = document.getElementById("ritratto-nome").value.trim();
+      const isMaster = portraitTarget && portraitTarget.isMaster;
+      let description = document.getElementById("ritratto-descrizione").value.trim();
+      // The master's portrait is saved as "master"; the name typed goes in the description.
+      if (isMaster && typed) description = `${typed}. ${description}`;
+      const body = { nome: isMaster ? "master" : typed, descrizione: description, modo: "genera" };
+      const file = document.getElementById("ritratto-foto").files[0];
+      if (file) {
+        body.foto = { nome: file.name, tipo: file.type,
+          dati: await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); }) };
+        if (useField.value === "carica") body.modo = "carica";
+        else body.riferimento = useField.value;
+      }
+      lastRequest = body;
+      requestPortrait(body, document.getElementById("ritratto-stato"));
+    });
+
+    // The preview: the new portrait big on the screen. Only "Tieni questo" makes
+    // it the portrait everybody sees; until then the old one stays.
+    const preview = document.getElementById("anteprima-ritratto");
+    let draftKey = null;
+    function showDraft(key, body) {
+      draftKey = key;
+      const who = body.nome === "master" ? "il master" : body.nome;
+      document.getElementById("anteprima-titolo").textContent = `Il ritratto di ${who}. Vi piace?`;
+      document.getElementById("anteprima-immagine").src = `/api/stanze/${codice}/ritratti/bozze/${key}?t=${Date.now()}`;
+      document.getElementById("anteprima-stato").textContent = "";
+      document.getElementById("anteprima-rifai").hidden = body.modo === "carica";
+      if (!preview.open) preview.showModal();
+    }
+    document.getElementById("anteprima-tieni").addEventListener("click", async () => {
+      const answer = await fetch(`/api/stanze/${codice}/ritratti/${draftKey}/tieni`, { method: "POST" });
+      if (!answer.ok) {
+        document.getElementById("anteprima-stato").textContent = (await answer.json()).detail || "Non è stato salvato.";
+        return;
+      }
+      preview.close();
+      portraitForm.hidden = true;
+    });
+    document.getElementById("anteprima-rifai").addEventListener("click", () => {
+      if (!portraitBusy && lastRequest) requestPortrait(lastRequest, document.getElementById("anteprima-stato"));
+    });
+    // Back to the form, with the same name and description, to change them.
+    document.getElementById("anteprima-modifica").addEventListener("click", () => {
+      preview.close();
+      portraitForm.hidden = false;
+      document.getElementById("ritratto-descrizione").focus();
+    });
+    document.getElementById("anteprima-scarta").addEventListener("click", () => {
+      fetch(`/api/stanze/${codice}/ritratti/bozze/${draftKey}`, { method: "DELETE" });
+      preview.close();
+      portraitForm.hidden = true;
     });
 
     document.getElementById("voce-angolo").addEventListener("click", (e) => {

@@ -895,3 +895,21 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 }
 .pulsante-evento { width: 100%; font-size: 1.35em; padding: 0.8em 1em; margin: 0.4em 0 0.8em; }
 .evento a { color: var(--accento); }
+/* The new portrait, big, waiting for "Tieni questo" */
+.anteprima-ritratto { max-width: min(92vw, 34em); max-height: 94vh; overflow: auto; text-align: center;
+  background: var(--pannello); color: var(--testo); border: 1px solid var(--bordo); border-radius: 12px; padding: 1em 1.2em; }
+.anteprima-ritratto::backdrop { background: rgba(0, 0, 0, 0.75); }
+.anteprima-titolo { margin: 0 0 0.5em; font-size: 1.1em; color: var(--accento); }
+.anteprima-ritratto img { display: block; margin: 0 auto 0.5em; width: min(62vh, 100%); aspect-ratio: 1; object-fit: contain;
+  border-radius: 6px; background: #fff; }
+.anteprima-ritratto .pulsanti-ritratto { flex-wrap: wrap; justify-content: center; }
+.ritratto-modulo select { font: inherit; }
+/* Your portrait on the phone */
+.mio-ritratto { display: flex; gap: 0.8em; align-items: center; }
+.mio-ritratto h1 { margin: 0 0 0.3em; }
+.mio-ritratto .ritratto { width: 4.2em; height: 4.2em; }
+.carica-ritratto { margin-top: 0.6em; display: grid; gap: 0.5em; }
+.ritratto-prova img { display: block; width: 100%; max-width: 320px; margin: 0 auto 0.4em; border-radius: 8px; }
+/* A portrait shows the middle of the image, a little higher: faces are usually up there. */
+.ritratto img { object-position: 50% 30%; }
+.anteprima-ritratto .pulsanti-ritratto button { font-size: 0.75em; }

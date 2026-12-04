@@ -99,7 +99,27 @@
       </div>
 
       <div class="pannello">
-        <h1 id="nome"></h1>
+        <!-- Your portrait: free, from an image of yours (a drawing, a photo, one made elsewhere) -->
+        <div class="mio-ritratto">
+          <div id="mio-ritratto-immagine"></div>
+          <div>
+            <h1 id="nome"></h1>
+            <button type="button" class="secondario piccolo" id="cambia-ritratto">Usa una tua immagine</button>
+          </div>
+        </div>
+        <div id="carica-ritratto" class="carica-ritratto" hidden>
+          <p class="tenue piccolo">Scegli un disegno, una foto o un'immagine fatta altrove: diventa il ritratto del tuo personaggio sulla TV, così com'è. È gratis.</p>
+          <input id="ritratto-file" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="ritratto-prova" class="ritratto-prova" hidden>
+            <img id="ritratto-bozza" alt="Il tuo nuovo ritratto">
+            <p class="tenue piccolo">Sulla TV si vede la parte centrale, in un quadrato.</p>
+            <div class="pulsanti">
+              <button type="button" id="ritratto-tieni">Tieni questo</button>
+              <button type="button" class="secondario" id="ritratto-lascia">Lascia stare</button>
+            </div>
+          </div>
+          <p id="ritratto-esito" class="tenue piccolo" aria-live="polite"></p>
+        </div>
         <p id="descrizione" class="tenue"></p>
         <div class="pf">
           Punti ferita <strong id="pf"></strong>
@@ -675,6 +695,7 @@
           ultimoStato = stato;
           applicaTema(stato.tema);
           Comic.update(stato, codice);
+          phonePortraits = stato.portraits || {};
           if (teamId && !drawTeam(stato)) return;
           disegnaScheda(stato.personaggi[attivo]);
           disegnaMomento(stato);
@@ -1236,8 +1257,77 @@
       }));
     }
 
+    // Your own portrait, from the phone. The image is used as it is: only a very
+    // big photo is made smaller first, so that it travels fast; nothing is cut.
+    // On the TV the portrait shows the middle of the image, in a square.
+    const MAX_SIDE = 1600;
+    async function imageToSend(file) {
+      const read = (blob) => new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); });
+      if (file.size < 2 * 1024 * 1024) return { tipo: file.type, dati: await read(file) };
+      const bitmap = await createImageBitmap(file);
+      const ratio = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * ratio);
+      canvas.height = Math.round(bitmap.height * ratio);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.92));
+      return { tipo: "image/jpeg", dati: await read(blob) };
+    }
+    let myDraft = null;
+    let currentName = null;      // the character whose sheet is on screen (see disegnaScheda)
+    let phonePortraits = {};     // the names that have a portrait image, from the room state
+    document.getElementById("cambia-ritratto").addEventListener("click", () => {
+      const box = document.getElementById("carica-ritratto");
+      box.hidden = !box.hidden;
+    });
+    document.getElementById("ritratto-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      const result = document.getElementById("ritratto-esito");
+      if (!file || !currentName) return;
+      result.textContent = "Carico l'immagine...";
+      try {
+        const name = currentName;
+        const answer = await fetch(`/api/stanze/${codice}/ritratti`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome: name, modo: "carica", foto: await imageToSend(file) }),
+        });
+        const data = await answer.json();
+        if (!answer.ok) throw new Error(data.detail || "Non sono riuscito a caricarla.");
+        myDraft = data.bozza;
+        document.getElementById("ritratto-bozza").src = `/api/stanze/${codice}/ritratti/bozze/${myDraft}?t=${Date.now()}`;
+        document.getElementById("ritratto-prova").hidden = false;
+        result.textContent = "";
+      } catch (error) {
+        result.textContent = error.message;
+      }
+    });
+    function closePortraitUpload(text) {
+      document.getElementById("ritratto-prova").hidden = true;
+      document.getElementById("ritratto-file").value = "";
+      document.getElementById("carica-ritratto").hidden = !text;
+      document.getElementById("ritratto-esito").textContent = text || "";
+      myDraft = null;
+    }
+    document.getElementById("ritratto-tieni").addEventListener("click", async () => {
+      if (!myDraft) return;
+      const answer = await fetch(`/api/stanze/${codice}/ritratti/${myDraft}/tieni`, { method: "POST" });
+      closePortraitUpload(answer.ok ? "Fatto: ora la TV usa il tuo ritratto." : "Non è stato salvato, riprova.");
+    });
+    document.getElementById("ritratto-lascia").addEventListener("click", () => {
+      if (myDraft) fetch(`/api/stanze/${codice}/ritratti/bozze/${myDraft}`, { method: "DELETE" });
+      closePortraitUpload("");
+    });
+
     function disegnaScheda(p) {
       document.getElementById("nome").textContent = p.nome;
+      // The portrait next to the name: redrawn only when it changes.
+      const portraitBox = document.getElementById("mio-ritratto-immagine");
+      currentName = p.nome;
+      const portraitSign = `${p.nome}|${JSON.stringify(phonePortraits)}`;
+      if (portraitBox.dataset.firma !== portraitSign) {
+        portraitBox.dataset.firma = portraitSign;
+        portraitBox.replaceChildren(Comic.portrait(p.nome));
+      }
       document.getElementById("descrizione").textContent = p.descrizione;
       document.getElementById("pf").textContent = `${p.pf} su ${p.pf_max}`;
       document.getElementById("barra-pf").style.width = `${(100 * p.pf) / p.pf_max}%`;

@@ -344,6 +344,13 @@ pagamento.
   immagini di Google (Gemini), partendo da una descrizione e, se si vuole, da una foto a
   cui somigliare. Costano pochi centesimi l'uno, per questo si creano solo a mano, prima
   della serata, e mai durante il gioco. Come per la voce, la chiave resta sul server.
+  Ogni ritratto nuovo è prima una **bozza** (`ritratti/bozze/`), che la TV mostra in
+  grande con quattro scelte: tenerlo, rifarlo, cambiare la descrizione o lasciar stare.
+  Solo "Tieni questo" lo sposta al suo posto e lo manda a tutti gli schermi. Lo stile
+  della casa è fisso nelle istruzioni a Google: una cartolina a fumetto con il bordo
+  bianco, in un mondo medievale. In alternativa si usa un'immagine propria, gratis e così
+  com'è, anche dal telefono di ogni giocatore; un'immagine propria si può anche far
+  ridisegnare da Google nello stile della Locanda, tenendo il personaggio.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si
