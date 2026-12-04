@@ -120,11 +120,22 @@ def test_portrait_made_again_replaces_the_old_one(client, monkeypatch):
     assert sorted(f.name for f in folder.iterdir()) == ["master.png"]
 
 
-def test_older_model_without_size_options(client, monkeypatch):
-    sent = fake_google(monkeypatch, [(400, "Unknown name \"responseFormat\""), (200, image_answer())])
+def test_image_options_refused_then_plain(client, monkeypatch):
+    """The real answer of December fourth: the size options refused with an error 400.
+
+    The portrait must still be made, asking again with fewer options.
+    """
+    refused = ('{"error": {"code": 400, "message": "Invalid value at '
+               "'generation_config.response_format.image.aspect_ratio' "
+               '(type.googleapis.com/google.ai.generativelanguage.v1.ImageResponseFormat.AspectRatio), \\"1:1\\""}}')
+    unknown = '{"error": {"code": 400, "message": "Unknown name \\"imageConfig\\" at generation_config"}}'
+    sent = fake_google(monkeypatch, [(400, unknown), (200, image_answer())])
     codice, _ = open_room(client)
     assert client.post(f"/api/stanze/{codice}/ritratti", json={"nome": "Luna"}).status_code == 200
-    assert "responseFormat" in sent[0]["generationConfig"] and "responseFormat" not in sent[1]["generationConfig"]
+    assert "imageConfig" in sent[0]["generationConfig"] and "imageConfig" not in sent[1]["generationConfig"]
+    assert portraits.refuses_options(refused)
+    # An error about something else (a wrong key, a refused prompt) is not retried.
+    assert not portraits.refuses_options('{"error": {"code": 400, "message": "API key not valid"}}')
 
 
 def test_refused_or_wrong_answers(client, monkeypatch):

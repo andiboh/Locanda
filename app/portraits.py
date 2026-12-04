@@ -85,6 +85,19 @@ STYLE = (
 )
 
 
+# The ways to ask for a square image, tried in order (see generate).
+IMAGE_OPTIONS = (
+    {"imageConfig": {"aspectRatio": "1:1"}},
+    {},
+)
+
+
+def refuses_options(text: str) -> bool:
+    """An error 400 about the image options, not about the key or the prompt."""
+    return any(word in text for word in ("image_config", "imageConfig", "response_format", "responseFormat",
+                                         "aspect_ratio", "aspectRatio", "image_size", "imageSize"))
+
+
 class PortraitError(Exception):
     """The portrait could not be made: the message says why, in Italian, for the TV."""
 
@@ -125,17 +138,18 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     parts = [{"text": prompt(name if key != MASTER else "the master", description, key == MASTER, photo is not None)}]
     if photo is not None:
         parts.append({"inline_data": {"mime_type": photo_type, "data": base64.b64encode(photo).decode()}})
-    body = {
-        "contents": [{"parts": parts}],
-        # Text and image, as in Google's examples: we keep only the image.
-        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"],
-                             "responseFormat": {"image": {"aspectRatio": "1:1", "imageSize": "1K"}}},
-    }
-    answer = await ask_google(body)
-    if answer.status_code == 400 and "responseFormat" in answer.text:
-        # An older model that does not know the size options: the prompt already asks for a square.
-        plain = {"responseModalities": body["generationConfig"]["responseModalities"]}
-        answer = await ask_google({**body, "generationConfig": plain})
+    # How to ask for a square image changes from model to model and from one API
+    # version to the next, and a wrong option is refused with an error 400. So
+    # we try the known ways in order, and as a last resort ask with no options
+    # at all: the prompt already asks for a square, and the TV crops anyway.
+    answer = None
+    for options in IMAGE_OPTIONS:
+        body = {"contents": [{"parts": parts}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], **options}}
+        answer = await ask_google(body)
+        if not (answer.status_code == 400 and refuses_options(answer.text)):
+            break
+        log.info("Google non accetta queste opzioni dell'immagine, riprovo: %s", answer.text[:300])
     if answer.status_code != 200:
         log.warning("Ritratto non creato, Google ha risposto %s: %s", answer.status_code, answer.text[:500])
         raise PortraitError(f"Google ha risposto {answer.status_code}. Controlla la chiave e il nome del modello "
