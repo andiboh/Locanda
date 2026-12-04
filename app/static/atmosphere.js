@@ -146,28 +146,36 @@ const Atmosphere = (() => {
   }
 
   // The story filling up with the voice -------------------------------------
-  // The text is split into words; each word remembers where it starts. While
-  // the narrator reads this text, the words beyond what it has read stay dim.
+  // Every piece of text on screen (a "segment", see comic.js) is split into
+  // words, and each word remembers where it starts in the original text. While
+  // the narrator reads this text, the words beyond what it has read stay dim,
+  // and the block being read (a caption or a balloon) is marked as speaking:
+  // its portrait lights up.
   let following = null;
-  function followVoice(element, text, isReading, progress) {
+  function followVoice(segments, text, isReading, progress) {
     if (still()) return;
     const words = [];
-    let offset = 0;
-    element.replaceChildren(...text.split(/(\s+)/).map((piece) => {
-      const start = offset;
-      offset += piece.length;
-      if (!piece.trim()) return document.createTextNode(piece);
-      const span = document.createElement("span");
-      span.textContent = piece;
-      span.className = "da-leggere";
-      words.push({ span, start });
-      return span;
-    }));
-    const length = offset || 1;
+    for (const segment of segments) {
+      let offset = segment.start;
+      segment.el.replaceChildren(...segment.text.split(/(\s+)/).map((piece) => {
+        const start = offset;
+        offset += piece.length;
+        if (!piece.trim()) return document.createTextNode(piece);
+        const span = document.createElement("span");
+        span.textContent = piece;
+        span.className = "da-leggere";
+        words.push({ span, start });
+        return span;
+      }));
+    }
+    const length = text.length || 1;
     const mine = following = {};
     const began = performance.now();
     let started = false;
-    const reveal = () => words.forEach((w) => w.span.classList.remove("da-leggere"));
+    const reveal = () => {
+      words.forEach((w) => w.span.classList.remove("da-leggere"));
+      segments.forEach((s) => s.block && s.block.classList.remove("parla"));
+    };
     (function step() {
       if (following !== mine) return reveal();
       const reading = isReading(text);
@@ -179,6 +187,9 @@ const Atmosphere = (() => {
         const done = progress() * length;
         // A few words ahead of the voice, so the eyes lead the ears a little.
         for (const w of words) w.span.classList.toggle("da-leggere", w.start > done + 25);
+        // The block the voice is in: the last one that starts before this point.
+        const current = segments.filter((s) => s.start <= done).pop() || segments[0];
+        segments.forEach((s) => s.block && s.block.classList.toggle("parla", s.block === current.block));
       }
       requestAnimationFrame(step);
     })();

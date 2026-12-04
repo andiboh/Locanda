@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import campagne, dadi, mappa as mappe, voce as voce_google
+from app import campagne, dadi, mappa as mappe, portraits, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -377,6 +377,8 @@ class Stanza:
             "voce": self.voce,
             "dadi": self.dadi,
             "voci": voci_disponibili(),
+            # The names that have a portrait image; the others are drawn by the TV.
+            "portraits": portraits.versions(self.campagna),
         }
 
     def chi_al_tavolo(self) -> list[str]:

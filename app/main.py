@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, campagne, creazione, dadi, mappa, preparazione, rete, su_misura, voce
+from app import accesso, campagne, creazione, dadi, mappa, portraits, preparazione, rete, su_misura, voce
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -320,6 +320,18 @@ def immagine_mappa(codice: str, nome: str):
     if stanza is None or nome not in campagne.mappe_caricate(stanza.campagna):
         raise HTTPException(status_code=404, detail="Mappa non trovata")
     return FileResponse(campagne.cartella(stanza.campagna) / "mappe" / nome)
+
+
+@app.get("/api/stanze/{codice}/ritratti/{nome}")
+def portrait_image(codice: str, nome: str):
+    """A portrait of the campaign. Only names we know: no paths from outside."""
+    stanza = locanda.trova(codice)
+    found = portraits.available(stanza.campagna) if stanza else {}
+    if nome not in found:
+        raise HTTPException(status_code=404, detail="Ritratto non trovato")
+    # Portraits never change during the evening: the browser can keep them.
+    return FileResponse(portraits.folder(stanza.campagna) / found[nome],
+                        headers={"Cache-Control": "max-age=3600"})
 
 
 async def campagna_scritta(richiesta: NuovaCampagna, pronti: bool, costi: dict) -> str:

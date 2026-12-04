@@ -701,3 +701,43 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
   .die.rolling, .die.landed { animation: none; }
   .titolo-scena { transition: opacity 0.6s ease; }
 }
+
+/* The comic on the TV ----------------------------------------------------- */
+/* Comic conventions: the narrator speaks in rectangular captions, the
+   characters in round balloons that point at them. Paper and black ink, the
+   same with every theme, as in a printed comic. */
+.battuta { display: flex; gap: 0.6em; align-items: flex-start; }
+.battuta.giocatore { justify-content: flex-end; }
+.ritratto {
+  margin: 0; flex: none; width: 3.2em; height: 3.2em; overflow: hidden;
+  border: 3px solid #111; border-radius: 0.35em; background: #fff;
+  box-shadow: 0.12em 0.12em 0 #111; transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+.ritratto img, .ritratto svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.battuta.parla .ritratto { transform: scale(1.08); box-shadow: 0 0 0 3px var(--accento), 0 0 1.1em var(--accento); }
+/* The master's portrait only next to the latest story. */
+.voce.master:not(.ultima) .battuta.narratore .ritratto { display: none; }
+.tv .diario .didascalia, .tv .diario .nuvoletta { text-shadow: none; color: #1b1712; }
+.didascalia {
+  flex: 1; background: #f7e7a9; border: 3px solid #111; border-radius: 0.15em;
+  padding: 0.35em 0.6em; box-shadow: 0.12em 0.12em 0 #111;
+}
+.voce.master:not(.ultima) .didascalia { background: color-mix(in srgb, #f7e7a9 80%, transparent); }
+.nuvoletta {
+  position: relative; max-width: 80%; background: #fffdf6; border: 3px solid #111;
+  border-radius: 1.2em; padding: 0.35em 0.8em; box-shadow: 0.12em 0.12em 0 #111;
+}
+.nuvoletta .chi { display: block; font-family: "Alegreya SC", serif; font-size: 0.7em; color: #8a3b1e; }
+/* The tail of the balloon, pointing at whoever speaks. */
+.nuvoletta::before {
+  content: ""; position: absolute; top: 0.9em; width: 0.9em; height: 0.9em;
+  background: #fffdf6; border: 3px solid #111; border-width: 0 0 3px 3px;
+}
+.battuta.png .nuvoletta::before { left: -0.55em; transform: skewY(35deg) rotate(15deg); }
+.battuta.giocatore .nuvoletta::before { right: -0.55em; transform: scaleX(-1) skewY(35deg) rotate(15deg); }
+.tv .voce.azione { color: inherit; }
+.battuta.giocatore .nuvoletta { font-size: 0.9em; }
+@media (prefers-reduced-motion: reduce) { .ritratto { transition: none; } }
+.tv .voce.master { display: flex; flex-direction: column; gap: 0.45em; }
+/* One master portrait per story: the later captions keep the space, not the face. */
+.voce.master .battuta.narratore ~ .battuta.narratore .ritratto { visibility: hidden; height: 0; }

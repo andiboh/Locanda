@@ -102,6 +102,7 @@
   <script src="/static/mappa.js"></script>
   <script src="/static/dice.js"></script>
   <script src="/static/atmosphere.js"></script>
+  <script src="/static/comic.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
@@ -127,19 +128,26 @@
     mostraQr();
 
     function mostraVoce(voce) {
-      const p = document.createElement("p");
+      const p = document.createElement(voce.tipo === "dado" || voce.tipo === "sistema" ? "p" : "div");
       p.className = `voce ${voce.tipo}`;
       if (voce.tipo === "dado") {
         p.textContent = testoDado(voce);
       } else if (voce.tipo === "master") {
-        p.textContent = voce.testo;
+        // Like a comic: narration in captions, characters in balloons with their portrait.
+        const segments = Comic.renderStory(p, voce.testo);
+        // Only the latest story shows the master's portrait: the older ones are just text.
+        diario.querySelectorAll(".voce.master.ultima").forEach((e) => e.classList.remove("ultima"));
+        p.classList.add("ultima");
         // While the voice reads it, the words light up as they are spoken.
         if (narratore.staLeggendo(voce.testo)) {
-          Atmosphere.followVoice(p, voce.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
+          Atmosphere.followVoice(segments, voce.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
         }
         // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
         p.title = "Tocca per riascoltare";
         p.addEventListener("click", () => narratore.leggi(voce.testo));
+      } else if (voce.tipo === "azione") {
+        // What a player wrote: a balloon on the right, next to their character.
+        Comic.renderAction(p, voce.autore, voce.testo);
       } else {
         const autore = document.createElement("span");
         autore.className = "autore";
@@ -474,6 +482,7 @@
       } else if (messaggio.tipo === "stato") {
         cambiaTema(messaggio.stato.tema);
         disegnaTemi(messaggio.stato.temi);
+        Comic.update(messaggio.stato, codice);
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
