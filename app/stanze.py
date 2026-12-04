@@ -171,6 +171,9 @@ class Stanza:
     play_mode: str = "single"
     people: int | None = None
     teams: list = field(default_factory=list)
+    # The names written on the TV for the draw, one list per group that stays
+    # together (saved, so a new draw starts from the same names).
+    lineup: list = field(default_factory=list)
     # Which team every team phone belongs to (not saved, like telefoni).
     team_phones: dict = field(default_factory=dict)
     # How long the master waits for an answer or a roll before going on, in
@@ -230,6 +233,7 @@ class Stanza:
             play_mode=s.get("play_mode", "single"),
             people=s.get("people"),
             teams=s.get("teams", []),
+            lineup=s.get("lineup", []),
             answer_seconds=s.get("answer_seconds", 0),
             costi={**costi_vuoti(), **s.get("costi", {})},
         )
@@ -250,7 +254,7 @@ class Stanza:
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "voce", "dadi",
                       "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
-                      "play_mode", "people", "teams", "answer_seconds"):
+                      "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
 
     def siede(self, personaggio: str) -> bool:
@@ -376,6 +380,7 @@ class Stanza:
             "play_mode": self.play_mode,
             "people": self.people,
             "teams": self.teams,
+            "lineup": self.lineup,
             "answer_seconds": self.answer_seconds,
             "mappa": self.mappa,
             "mappe_proprie": self.mappe_proprie,
@@ -417,6 +422,7 @@ class Stanza:
             "play_mode": self.play_mode,
             "people": self.people,
             "teams": self.teams,
+            "lineup": self.lineup,
             "answer_seconds": self.answer_seconds,
             # Seconds left to answer or roll, or None: the screens count down by themselves.
             "countdown": self.countdown(),

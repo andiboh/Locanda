@@ -791,6 +791,12 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .squadra-tv strong { color: var(--colore-squadra); filter: brightness(1.3); }
 .squadra-tv .posti, .squadra-tv .capogruppo { font-size: 0.85em; opacity: 0.85; }
 .squadra-tv .membri { font-size: 0.85em; }
+.squadra-tv .estratti { font-size: 0.85em; font-style: italic; }
+/* The draw: the teams come out one by one, like names from a hat. */
+.squadra-tv.estratta { animation: estrazione 0.7s ease-out both; }
+@keyframes estrazione { from { opacity: 0; transform: scale(0.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
+.sorteggio { display: flex; flex-direction: column; gap: 0.5em; margin: 0.8em 0; }
+.sorteggio textarea { font: inherit; padding: 0.5em; border-radius: 8px; }
 .squadra-tv.pronta { box-shadow: 0 0 0 2px var(--colore-squadra); }
 .squadra-tv.pronta .capogruppo { color: var(--accento); opacity: 1; }
 
@@ -815,3 +821,8 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 /* Turn-based map: the pawns whose turn it is glow. */
 .pedina.di-turno circle { stroke: var(--accento); stroke-width: 1.4; animation: respiro 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pedina.di-turno circle { animation: none; } }
+
+/* The names drawn on the TV, on the team phone: tap yours. */
+.nomi-estratti { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.nomi-estratti:empty { display: none; }
+.nomi-estratti button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accento); }

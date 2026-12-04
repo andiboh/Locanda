@@ -30,6 +30,16 @@
         <div id="modo-gioco" class="master-tv modo-gioco"></div>
         <p id="domanda-numero">In quanti giocate stasera?</p>
         <div id="numero-giocatori" class="numero-giocatori"></div>
+        <!-- Or the TV draws the teams from everybody's names -->
+        <div id="sorteggio" class="sorteggio" hidden>
+          <label for="nomi-sorteggio">Oppure scrivete i nomi e la TV sorteggia le squadre. Una riga per ogni gruppo che deve stare insieme, per esempio una bambina con i genitori; i nomi separati da virgole.</label>
+          <textarea id="nomi-sorteggio" rows="6" placeholder="Andrea&#10;Lucia, Marco, Sofia&#10;Nonno Piero"></textarea>
+          <button type="button" id="sorteggia" class="secondario">Sorteggia le squadre</button>
+        </div>
+        <div id="sorteggio-fatto" class="sorteggio" hidden>
+          <button type="button" id="rifai-sorteggio" class="secondario">Cambia i nomi o rifai il sorteggio</button>
+          <p id="errore-sorteggio" class="errore" role="alert"></p>
+        </div>
         <div id="squadre-tv" class="squadre-tv" hidden></div>
         <p id="pronti" class="tenue"></p>
         <!-- Le impostazioni sono gia' state scelte creando la partita: qui si
@@ -337,11 +347,12 @@
         return b;
       }));
       drawTeams(stato);
+      drawLineup(stato);
       if (teamsMode) {
         const pronte = stato.teams.filter((t) => t.pronta).length;
         document.getElementById("pronti").textContent = stato.teams.length
           ? `Squadre pronte: ${IN_PAROLE[pronte] || pronte} su ${IN_PAROLE[stato.teams.length] || stato.teams.length}.`
-          : "Scegliete quante persone giocano: il master forma le squadre, al massimo quattro persone ciascuna.";
+          : "Scegliete quante persone giocano, oppure scrivete i nomi e sorteggiate: al massimo quattro persone per squadra.";
         document.getElementById("inizia-ora").hidden = !stato.teams.some((t) => t.membri.length);
         return;
       }
@@ -352,11 +363,41 @@
       document.getElementById("pronti").textContent = testo;
       document.getElementById("inizia-ora").hidden = nomi.length === 0;
     }
+    // The draw: one line per group that stays together, names split by commas.
+    function drawLineup(stato) {
+      const drawn = (stato.teams || []).some((t) => (t.persone || []).length);
+      const teamsMode = stato.play_mode === "teams" && !stato.iniziata;
+      // After the draw the names fold away, so the teams fit on the screen.
+      document.getElementById("sorteggio").hidden = !teamsMode || (drawn && !editingLineup);
+      document.getElementById("sorteggio-fatto").hidden = !teamsMode || !drawn || editingLineup;
+      const area = document.getElementById("nomi-sorteggio");
+      if (!area.value && document.activeElement !== area && (stato.lineup || []).length) {
+        area.value = stato.lineup.map((g) => g.join(", ")).join("\n");
+      }
+    }
+    document.getElementById("sorteggia").addEventListener("click", () => {
+      const gruppi = document.getElementById("nomi-sorteggio").value.split("\n")
+        .map((riga) => riga.split(",").map((n) => n.trim()).filter(Boolean))
+        .filter((g) => g.length);
+      document.getElementById("errore-sorteggio").textContent = "";
+      lineupDrawn = true;
+      editingLineup = false;
+      canale.invia({ tipo: "sorteggio", gruppi });
+    });
+    let editingLineup = false;
+    document.getElementById("rifai-sorteggio").addEventListener("click", () => {
+      editingLineup = true;
+      document.getElementById("sorteggio").hidden = false;
+      document.getElementById("sorteggio-fatto").hidden = true;
+      document.getElementById("nomi-sorteggio").focus();
+    });
+    let lineupDrawn = false;   // the next teams come from a draw: they appear one by one
+
     // The teams on the TV: colour, name, seats, who has joined, the captain.
     function drawTeams(stato) {
       const box = document.getElementById("squadre-tv");
       box.hidden = stato.play_mode !== "teams" || !stato.teams.length;
-      box.replaceChildren(...stato.teams.map((t) => {
+      box.replaceChildren(...stato.teams.map((t, i) => {
         const card = document.createElement("div");
         card.className = "squadra-tv" + (t.pronta ? " pronta" : "");
         card.style.setProperty("--colore-squadra", t.colore);
@@ -373,6 +414,13 @@
           return p.giocatore ? `${p.giocatore} (${p.nome})` : p.nome || k;
         }).join(", ") || "Nessuno ancora";
         card.append(title, seats, people);
+        if ((t.persone || []).length) {
+          // Drawn names: who must take this team's phone.
+          const drawn = document.createElement("span");
+          drawn.className = "estratti";
+          drawn.textContent = `Sorteggiati: ${t.persone.join(", ")}`;
+          card.append(drawn);
+        }
         if (t.capogruppo) {
           const captain = document.createElement("span");
           captain.className = "capogruppo";
@@ -380,8 +428,13 @@
           captain.textContent = `Capogruppo: ${p.giocatore || p.nome}`;
           card.append(captain);
         }
+        if (lineupDrawn) {
+          card.classList.add("estratta");
+          card.style.animationDelay = `${i * 0.6}s`;
+        }
         return card;
       }));
+      if ((stato.teams || []).some((t) => (t.persone || []).length)) lineupDrawn = false;
     }
 
     // The safety net: how long the master waits for an answer or a roll.
@@ -812,6 +865,12 @@
         }
         mostraMasterAlLavoro(stato.master_al_lavoro);
         mostraTurno(stato);
+      } else if (messaggio.tipo === "errore") {
+        document.getElementById("errore-sorteggio").textContent = messaggio.testo;
+        lineupDrawn = false;
+        editingLineup = true;
+        document.getElementById("sorteggio").hidden = false;
+        document.getElementById("sorteggio-fatto").hidden = true;
       } else if (messaggio.tipo === "prologo") {
         tellStory(messaggio.testo);
       } else if (messaggio.tipo === "voce") {

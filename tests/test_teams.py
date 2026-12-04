@@ -241,3 +241,43 @@ def test_a_phone_in_the_gallery_is_not_a_tv(client):
         phone.send_json({"tipo": "modo_gioco", "modo": "teams"})  # only the TV can
         assert not stanza.tv_screens
     assert stanza.play_mode == "single"
+
+
+def test_the_draw_keeps_groups_together_and_teams_even():
+    rng = random.Random(7)
+    gruppi = [["Andrea"], ["Lucia", "Marco", "Sofia"], ["Piero"], ["Anna", "Giulia"],
+              ["Luca"], ["Davide"], ["Miryam"], ["Elena", "Bruno"], ["Rita"]]
+    drawn = teams.draw(gruppi, rng)
+    assert sorted(len(t["persone"]) for t in drawn) == [3, 3, 3, 4]
+    for gruppo in gruppi:
+        assert any(set(gruppo) <= set(t["persone"]) for t in drawn)
+    assert all(t["posti"] == len(t["persone"]) and not t["membri"] for t in drawn)
+
+
+def test_the_draw_opens_one_more_team_when_groups_do_not_fit():
+    gruppi = [["A", "B", "C"], ["D", "E", "F"], ["G", "H", "I"], ["L", "M", "N"], ["O", "P", "Q"]]
+    drawn = teams.draw(gruppi, random.Random(1))
+    assert len(drawn) == 5 and all(len(t["persone"]) == 3 for t in drawn)
+
+
+def test_the_draw_refuses_bad_lists():
+    with pytest.raises(ValueError):
+        teams.draw([["A", "B", "C", "D", "E"]])
+    with pytest.raises(ValueError):
+        teams.draw([["A"], ["B"]])
+    with pytest.raises(ValueError):
+        teams.draw([["Anna"], ["anna"], ["Bruno"]])
+
+
+def test_the_tv_draws_the_teams(client):
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    with client.websocket_connect(f"/ws/{codice}") as tv:
+        tv.receive_json()
+        tv.send_json({"tipo": "modo_gioco", "modo": "teams"})
+        tv.send_json({"tipo": "sorteggio", "gruppi": [["Andrea"], ["Lucia", "Sofia"], ["Piero"], ["Rita"], ["Luca"]]})
+        stato = ricevi_fino_a(tv, lambda m: m["tipo"] == "stato" and m["stato"]["lineup"])["stato"]
+        assert stato["people"] == 6 and len(stato["teams"]) == 2
+        tv.send_json({"tipo": "sorteggio", "gruppi": [["Andrea"]]})
+        assert "da tre a venti" in ricevi_fino_a(tv, lambda m: m["tipo"] == "errore")["testo"]
+    stanza = server.locanda.trova(codice)
+    assert stanza.lineup[1] == ["Lucia", "Sofia"]

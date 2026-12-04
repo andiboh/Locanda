@@ -36,6 +36,7 @@
       <div id="membri" class="elenco-membri"></div>
       <button type="button" id="aggiungi-persona"><strong>Aggiungi una persona</strong><span>Il tuo nome e il tuo personaggio</span></button>
       <div id="nuova-persona" class="pannello crea" hidden>
+        <div id="nomi-estratti" class="nomi-estratti"></div>
         <label>Come ti chiami?
           <input id="persona-nome" maxlength="40" autocomplete="off" placeholder="Il tuo nome">
         </label>
@@ -222,7 +223,7 @@
           else if (messaggio.tipo === "stato") {
             applicaTema(messaggio.stato.tema);
             const story = Boolean(messaggio.stato.story_phase);
-            const teamsNow = JSON.stringify([messaggio.stato.play_mode, messaggio.stato.teams.map((t) => [t.id, t.membri.length])]);
+            const teamsNow = JSON.stringify([messaggio.stato.play_mode, messaggio.stato.teams.map((t) => [t.id, t.membri.length, t.persone || []])]);
             if ((inStory !== null && story !== inStory) || (teamsSeen !== null && teamsNow !== teamsSeen)) mostraScelta();
             teamsSeen = teamsNow;
           }
@@ -278,7 +279,9 @@
         b.style.setProperty("--colore-squadra", t.colore);
         b.innerHTML = "<strong></strong><span></span>";
         b.querySelector("strong").textContent = t.nome;
-        b.querySelector("span").textContent = t.membri.length
+        b.querySelector("span").textContent = (t.persone || []).length
+          ? t.persone.join(", ")
+          : t.membri.length
           ? `Già dentro: ${IN_LETTERE[t.membri.length]} su ${IN_LETTERE[t.posti]}`
           : `Per ${IN_LETTERE[t.posti]} persone`;
         b.addEventListener("click", () => { window.location.search = `?squadra=${t.id}`; });
@@ -756,6 +759,8 @@
         const n = team.membri.length;
         document.getElementById("squadra-frase").textContent = n >= 4
           ? "La squadra è al completo: quattro persone al massimo."
+          : (team.persone || []).length
+          ? `Siete ${team.persone.join(", ")}. Passatevi il telefono: ognuno tocca il suo nome e sceglie il suo personaggio.`
           : `Siete in ${IN_LETTERE[team.posti] || team.posti}. Passatevi il telefono: ognuno aggiunge il suo nome e il suo personaggio.`;
         document.getElementById("membri").replaceChildren(...team.membri.map((k) => {
           const p = stato.personaggi[k];
@@ -777,6 +782,24 @@
         }));
         document.getElementById("aggiungi-persona").hidden = n >= 4 || !document.getElementById("nuova-persona").hidden;
         document.getElementById("squadra-pronta").hidden = n === 0 || !document.getElementById("nuova-persona").hidden;
+        // Drawn on the TV: the names of this team still without a character,
+        // one tap to fill the name.
+        const used = new Set(team.membri.map((k) => (stato.personaggi[k].giocatore || "").toLowerCase()));
+        document.getElementById("nomi-estratti").replaceChildren(...(team.persone || [])
+          .filter((n) => !used.has(n.toLowerCase()))
+          .map((n) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "secondario piccolo";
+            b.textContent = n;
+            b.setAttribute("aria-pressed", document.getElementById("persona-nome").value === n);
+            b.addEventListener("click", () => {
+              document.getElementById("persona-nome").value = n;
+              document.getElementById("errore-squadra").textContent = "";
+              drawTeam(ultimoStato);
+            });
+            return b;
+          }));
         // The gallery: the characters nobody has taken yet, in any team.
         const presi = new Set((stato.teams || []).flatMap((t) => t.membri));
         document.getElementById("galleria-squadra").replaceChildren(...Object.entries(stato.personaggi)

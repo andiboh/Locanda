@@ -829,6 +829,27 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
             stanza.partecipanti = [k for k in stanza.partecipanti if k in members]
             stanza.salva()
             await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "sorteggio" and not stanza.iniziata and stanza.play_mode == "teams":
+        # The TV draws the teams from the names, keeping each group together.
+        gruppi = messaggio.get("gruppi")
+        if not isinstance(gruppi, list) or not all(isinstance(g, list) for g in gruppi):
+            return
+        gruppi = [[str(n).strip()[:40] for n in g if str(n).strip()] for g in gruppi[:squadre.MAX_PEOPLE]]
+        gruppi = [g for g in gruppi if g]
+        try:
+            teams = squadre.draw(gruppi)
+        except ValueError as error:
+            for tv in list(stanza.tv_screens):
+                await tv.send_json({"tipo": "errore", "testo": str(error)})
+            return
+        for team in stanza.teams:
+            for key in team["membri"]:
+                stanza.personaggi.get(key, {}).pop("giocatore", None)
+        stanza.lineup, stanza.teams = gruppi, teams
+        stanza.people = sum(len(g) for g in gruppi)
+        stanza.partecipanti = []
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "tempo_risposta" and messaggio.get("secondi") in squadre.ANSWER_TIMES:
         stanza.answer_seconds = messaggio["secondi"]
         stanza.salva()

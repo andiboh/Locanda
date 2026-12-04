@@ -8,6 +8,9 @@ voices at once would drown the master. So the people are split into teams:
 - the program makes the teams: at most four people each (a fixed rule), and
   as few teams as possible, never more than five. Thirteen people become four
   teams, one of four and three of three;
+- or the TV draws the teams: Andrea writes everybody's name, one line per
+  group of people who must stay together (a small child with a parent), and
+  the program draws the teams keeping each group whole;
 - every team has one phone. The people of the team pass it around once to add
   themselves: their name and their character. Then the team says it is ready
   and the master draws a captain at random, who keeps the phone and speaks
@@ -47,7 +50,7 @@ def sizes(people: int) -> list[int]:
     teams of four make only twelve), and the remainder goes to the first ones.
     """
     if not MIN_PEOPLE <= people <= MAX_PEOPLE:
-        raise ValueError(f"Da {MIN_PEOPLE} a {MAX_PEOPLE} persone")
+        raise ValueError("Si gioca a squadre da tre a venti persone.")
     count = math.ceil(people / MAX_PER_TEAM)
     base, extra = divmod(people, count)
     return [base + 1 if i < extra else base for i in range(count)]
@@ -68,6 +71,52 @@ def make(people: int, old: list[dict] | None = None) -> list[dict]:
         if team_id in previous:
             team["membri"] = previous[team_id]["membri"][:MAX_PER_TEAM]
         teams.append(team)
+    return teams
+
+
+def draw(groups: list[list[str]], rng: random.Random | None = None) -> list[dict]:
+    """The teams drawn at random from the names, keeping each group together.
+
+    groups: [["Andrea"], ["Lucia", "Marco", "Sofia"], ...]: a group is a few
+    people who must be in the same team (a small child with the parents).
+    Each team gets "persone", the names drawn for it, and "posti" as many.
+
+    The bigger groups are placed first, each in the team with the most room
+    left (ties broken at random): so the teams come out as even as possible.
+    If the groups do not fit (five groups of three in four teams of four
+    seats), one more team is opened, up to five.
+    """
+    rng = rng or random
+    groups = [[n for n in g if n] for g in groups]
+    groups = [g for g in groups if g]
+    if any(len(g) > MAX_PER_TEAM for g in groups):
+        raise ValueError("Un gruppo che sta insieme ha al massimo quattro persone.")
+    people = sum(len(g) for g in groups)
+    every_name = [n.casefold() for g in groups for n in g]
+    if len(set(every_name)) != len(every_name):
+        raise ValueError("Ci sono due nomi uguali: aggiungete una lettera per distinguerli.")
+    count = len(sizes(people))           # raises if fewer than three or more than twenty
+    order = groups[:]
+    rng.shuffle(order)                   # random among the groups of the same size...
+    order.sort(key=len, reverse=True)    # ...but the big ones first (the sort is stable)
+    for count in range(count, MAX_TEAMS + 1):
+        seats: list[list[str]] = [[] for _ in range(count)]
+        for group in order:
+            room = max(MAX_PER_TEAM - len(s) for s in seats)
+            if room < len(group):
+                break
+            best = [s for s in seats if MAX_PER_TEAM - len(s) == room]
+            rng.choice(best).extend(group)
+        else:
+            break
+    else:
+        raise ValueError("Questi gruppi non entrano in cinque squadre da quattro: provate a dividere un gruppo.")
+    seats = [s for s in seats if s]
+    rng.shuffle(seats)                   # which colour each team gets is random too
+    teams = []
+    for (team_id, name, colour), names in zip(COLOURS, seats):
+        teams.append({"id": team_id, "nome": name, "colore": colour, "posti": len(names),
+                      "persone": names, "membri": [], "capogruppo": None, "pronta": False})
     return teams
 
 

@@ -55,6 +55,11 @@ voci insieme coprirebbero il master. Per questo esiste il gioco a squadre (`app/
 - il programma forma le squadre: **al massimo quattro persone per squadra**, il minor
   numero di squadre possibile e mai più di cinque. Tredici persone diventano quattro
   squadre, una da quattro e tre da tre;
+- in alternativa la TV **sorteggia** le squadre: si scrivono i nomi, una riga per ogni
+  gruppo che deve restare unito (un bambino con i genitori). `teams.draw` mette prima i
+  gruppi più grandi, ognuno nella squadra con più posti liberi (scelta a caso tra quelle
+  pari), e apre una squadra in più se i gruppi non entrano; i nomi estratti restano nella
+  squadra (`persone`) e compaiono come pulsanti sul suo telefono;
 - ogni squadra ha un telefono. Le persone se lo passano per aggiungersi, con il proprio
   nome, il personaggio e l'indicazione se si tratta di un bambino piccolo;
 - quando la squadra è pronta, il master estrae a caso il **capogruppo**, che tiene il
