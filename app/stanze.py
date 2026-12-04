@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import bots as bot_players, campagne, dadi, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -111,8 +111,8 @@ class Stanza:
     # Whether the theme was chosen on the TV. If not, the room follows the
     # season (see app/seasons.py): Christmas in December, the Locanda after.
     theme_chosen: bool = False
-    # The master's name on the screens and in the story ("Pieraldo"): set by a
-    # special event (see app/events.py). Empty: simply "the master".
+    # The master's name set by a special event (see app/events.py). Empty: the
+    # default, Pieraldo the innkeeper when Claude is the master (app/innkeeper.py).
     master_name: str = ""
     voce: str = "gratis"
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
@@ -425,6 +425,10 @@ class Stanza:
             # The story phase: before choosing the characters the TV tells the
             # story, and the phones wait. Only if there is a story to tell.
             "story_phase": self.story_phase(),
+            # First how many are playing, then the innkeeper tells the story;
+            # after it (prologue_heard) the TV asks who volunteers.
+            "count_chosen": prologue.count_chosen(self),
+            "prologue_heard": self.prologue_done and self.prologue_told,
             "prologue": prologue.read(self.campagna) if prologue.still_to_tell(self) else None,
             "prologue_writing": self.prologue_writing,
             "avventure": self.avventure,
@@ -445,7 +449,8 @@ class Stanza:
             "countdown": self.countdown(),
             "tema": self.tema,
             "temi": TEMI,
-            "master_name": self.master_name,
+            # Pieraldo by default when Claude is the master (see app/innkeeper.py).
+            "master_name": innkeeper.name_of(self),
             "voce": self.voce,
             "dadi": self.dadi,
             "voci": voci_disponibili(),

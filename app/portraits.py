@@ -22,6 +22,15 @@ log = logging.getLogger("locanda.ritratti")
 
 PORTRAIT_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 MASTER = "master"
+# Pieraldo has two faces (see app/innkeeper.py): the innkeeper, who tells the
+# story before the characters, and the master, who narrates the game.
+INNKEEPER = "master-locandiere"
+# Those two have default images in the repository (esempi/pieraldo/: Pieraldo,
+# the young blackbird wizard who is the mascot of the Locanda). They can be
+# replaced for every campaign in campagne/_locanda/ritratti/ (outside Git), or
+# for one campaign in its own ritratti/ folder. The nearest one wins.
+SHARED_KEYS = (MASTER, INNKEEPER)
+DEFAULT_FOLDER = campagne.RADICE / "esempi" / "pieraldo"
 
 
 def slug(name: str) -> str:
@@ -33,29 +42,42 @@ def folder(id_campagna: str) -> Path:
     return campagne.cartella(id_campagna) / "ritratti"
 
 
-def available(id_campagna: str) -> dict[str, str]:
-    """The portraits of a campaign: from the slug of the name to the file name."""
-    try:
-        where = folder(id_campagna)
-    except ValueError:
-        return {}
+def shared_folder() -> Path:
+    """Pieraldo's portraits for every campaign. The underscore keeps it apart:
+    no campaign name ever becomes a folder that starts with one."""
+    return campagne.cartella_campagne() / "_locanda" / "ritratti"
+
+
+def _images(where: Path) -> dict[str, Path]:
     if not where.is_dir():
         return {}
     found = {}
     for f in sorted(where.iterdir()):
         if f.is_file() and f.suffix.lower() in PORTRAIT_TYPES:
-            found.setdefault(f.stem.lower(), f.name)
+            found.setdefault(f.stem.lower(), f)
     return found
+
+
+def paths(id_campagna: str) -> dict[str, Path]:
+    """The portraits a campaign can show: its own, plus Pieraldo's faces it lacks
+    (first the ones chosen for every campaign, then the defaults of the repository)."""
+    try:
+        own = _images(folder(id_campagna))
+    except ValueError:
+        return {}
+    pieraldo = {**_images(DEFAULT_FOLDER), **_images(shared_folder())}
+    return {**{k: pieraldo[k] for k in SHARED_KEYS if k in pieraldo}, **own}
+
+
+def available(id_campagna: str) -> dict[str, str]:
+    """The portraits of a campaign: from the slug of the name to the file name."""
+    return {key: path.name for key, path in paths(id_campagna).items()}
 
 
 def versions(id_campagna: str) -> dict[str, int]:
     """Slug -> when the file last changed. The TV adds it to the address, so a
     portrait made again shows up at once instead of the old one kept by the browser."""
-    where = None
-    found = available(id_campagna)
-    if found:
-        where = folder(id_campagna)
-    return {name: int((where / file).stat().st_mtime) for name, file in found.items()}
+    return {key: int(path.stat().st_mtime) for key, path in paths(id_campagna).items()}
 
 
 # Making a portrait with Google Gemini -------------------------------------

@@ -32,6 +32,36 @@ Ogni partita vive in una **stanza** identificata da un codice di quattro lettere
 tra quelle che non si confondono a voce. Ai telefoni basta inquadrare il codice QR
 mostrato dalla TV.
 
+## Pieraldo, il locandiere che fa da master
+
+La cornice di ogni partita è la Locanda stessa. I giocatori sono viandanti seduti nella
+sala; il locandiere, **Pieraldo** (un giovane merlo mago, la mascotte della Locanda), è
+anche il master. Ogni nuova avventura si apre sempre allo stesso modo:
+
+1. la TV chiede in quanti si gioca (o quante persone, a squadre);
+2. Pieraldo si alza dal bancone, chiede silenzio, cerca volontari e racconta l'incarico;
+3. poi chiede chi si fa avanti: dal telefono ognuno sceglie un personaggio pronto, ne crea
+   uno nuovo su misura per quella storia, oppure porta un **viandante** che ha già
+   viaggiato in un'altra avventura della Locanda.
+
+Il nome è "Pieraldo" quando il master è Claude; si cambia con `LOCANDA_MASTER_NOME` nel
+`.env` o con `master_nome` in un evento speciale. Con il master umano il nome resta vuoto,
+perché il master è una persona vera al tavolo. Nelle istruzioni del master Claude c'è la
+sua identità: il locandiere che ha mandato in viaggio i volontari e ora li guida.
+
+Pieraldo ha **due ritratti**: `master-locandiere` (grembiule e boccale), mostrato mentre
+racconta la storia prima dei personaggi, e `master` (il narratore con il libro aperto),
+mostrato durante il gioco. Quelli di base stanno in `esempi/pieraldo/`; si sostituiscono
+per tutte le campagne in `campagne/_locanda/ritratti/` (fuori da Git) o per una sola nella
+sua cartella `ritratti/`. Vince il più vicino. Il trattino basso tiene la cartella comune
+al riparo dai nomi delle campagne, che non cominciano mai con un trattino basso.
+
+Un viandante che torna è una **copia** della sua scheda: l'altra avventura non cambia.
+Arriva riposato (punti ferita pieni), senza il nome di chi lo giocava là, con il suo
+ritratto se c'era, e con l'elenco delle avventure già vissute (`viaggi`), che il master
+legge nella scheda. La creazione di un personaggio nuovo riceve anche la storia appena
+raccontata, così il master lo costruisce adatto all'incarico.
+
 ## Prima la storia, poi i personaggi
 
 Ogni avventura comincia raccontando ai viandanti la storia che stanno per vivere, e solo
@@ -446,6 +476,8 @@ app/
   mappa.py         generazione delle mappe e movimento sulla griglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   prologue.py      la storia raccontata prima dei personaggi
+  innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
+  travellers.py    i viandanti che tornano da un'altra avventura
   teams.py         il gioco a squadre: formazione, capogruppo, istruzioni per il master
   bots.py          i giocatori bot per provare un'avventura, e il conto della prova
   seasons.py       i temi stagionali (Natale a dicembre)
@@ -459,6 +491,7 @@ esempi/
   ambientazioni/   il catalogo delle ambientazioni pronte
   demo/            l'avventura dimostrativa
   eventi/          un evento di esempio
+  pieraldo/        i due ritratti di base di Pieraldo, locandiere e master
 lanciatori/        i file .bat e PowerShell che avviano tutto, e l'icona
 tests/             test automatici
 ```

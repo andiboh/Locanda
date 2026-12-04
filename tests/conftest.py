@@ -2,6 +2,7 @@ import pytest
 
 import app.main as server
 import app.stanze as stanze
+from app import portraits
 
 
 @pytest.fixture(autouse=True)
@@ -16,6 +17,9 @@ def ambiente_di_prova(monkeypatch, tmp_path):
     monkeypatch.setenv("LOCANDA_OGGI", "2026-06-15")
     monkeypatch.setattr(server, "master", None)
     monkeypatch.setattr(server, "locanda", server.Locanda())
+    # Pieraldo's default faces (esempi/pieraldo/) stay out of the tests: a room
+    # without portraits must really have none.
+    monkeypatch.setattr(portraits, "DEFAULT_FOLDER", tmp_path / "pieraldo")
 
 
 @pytest.fixture(autouse=True)
