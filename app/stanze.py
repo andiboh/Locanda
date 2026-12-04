@@ -379,6 +379,7 @@ class Stanza:
             "voci": voci_disponibili(),
             # The names that have a portrait image; the others are drawn by the TV.
             "portraits": portraits.versions(self.campagna),
+            "portraits_can_generate": portraits.api_key() is not None,
         }
 
     def chi_al_tavolo(self) -> list[str]:

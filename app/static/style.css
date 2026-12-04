@@ -741,3 +741,13 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .tv .voce.master { display: flex; flex-direction: column; gap: 0.45em; }
 /* One master portrait per story: the later captions keep the space, not the face. */
 .voce.master .battuta.narratore ~ .battuta.narratore .ritratto { visibility: hidden; height: 0; }
+/* Portraits in the TV settings */
+.ritratti-tv { font-size: 0.75em; }
+.ritratti-tv summary { cursor: pointer; color: var(--accento); }
+.ritratti-elenco { display: grid; gap: 0.4em; margin: 0.5em 0; }
+.riga-ritratto { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6em; }
+.riga-ritratto .ritratto { width: 2.4em; height: 2.4em; border-width: 2px; }
+.ritratto-modulo { display: grid; gap: 0.5em; }
+.ritratto-modulo label { display: grid; gap: 0.2em; }
+.pulsanti-ritratto { display: flex; gap: 0.5em; }
+.riga-ritratto span { text-align: left; }

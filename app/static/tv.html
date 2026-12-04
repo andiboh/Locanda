@@ -42,6 +42,23 @@
           <div id="difficolta-tv" class="master-tv"></div>
           <div id="voce-tv" class="master-tv"></div>
           <div id="dadi-tv" class="master-tv"></div>
+          <!-- Comic portraits: made once with Google, saved in the campaign -->
+          <details id="ritratti-tv" class="ritratti-tv">
+            <summary>Ritratti a fumetto</summary>
+            <p id="ritratti-avviso" class="tenue piccolo"></p>
+            <div id="ritratti-elenco" class="ritratti-elenco"></div>
+            <form id="ritratto-modulo" class="ritratto-modulo" hidden>
+              <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
+              <label>Com'è fatto <textarea id="ritratto-descrizione" rows="3" maxlength="600"
+                placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
+              <label>Una foto a cui somigliare, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <div class="pulsanti-ritratto">
+                <button type="submit" id="ritratto-crea">Crea il ritratto</button>
+                <button type="button" class="secondario" id="ritratto-annulla">Annulla</button>
+              </div>
+              <p id="ritratto-stato" class="tenue piccolo" aria-live="polite"></p>
+            </form>
+          </details>
           <button id="chiudi-impostazioni" type="button">Fatto</button>
         </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
@@ -369,6 +386,91 @@
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
     }
 
+    // Comic portraits: the master, the characters of the campaign, and anyone else
+    // (a non player character) by name. Each one costs a few cents, so they are
+    // made only here, by hand, before the evening.
+    const portraitForm = document.getElementById("ritratto-modulo");
+    let portraitBusy = false;
+    function drawPortraits(stato) {
+      const can = stato.portraits_can_generate;
+      document.getElementById("ritratti-avviso").textContent = can
+        ? "Ogni ritratto lo disegna Google una volta sola e costa pochi centesimi. Chi non ce l'ha riceve un volto disegnato dalla Locanda."
+        : "Per creare i ritratti serve la chiave di Google: aggiungete GEMINI_API_KEY nel file .env. Intanto la Locanda disegna un volto per ognuno.";
+      const people = [{ name: "master", label: stato.master_name || "Il master", description: "", isMaster: true },
+        ...Object.values(stato.personaggi).map((p) => ({
+          name: p.nome, label: p.nome,
+          description: [p.specie, p.classe, p.descrizione].filter(Boolean).join(". "),
+        }))];
+      const rows = people.map((person) => {
+        const row = document.createElement("div");
+        row.className = "riga-ritratto";
+        const label = document.createElement("span");
+        label.textContent = person.label;
+        const has = (stato.portraits || {})[person.isMaster ? "master" : Comic.slug(person.name)] !== undefined;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondario";
+        button.textContent = has ? "Rifai" : "Crea";
+        button.disabled = !can;
+        button.addEventListener("click", () => openPortraitForm(person));
+        row.append(Comic.portrait(person.name, person.isMaster), label, button);
+        return row;
+      });
+      const other = document.createElement("button");
+      other.type = "button";
+      other.className = "secondario";
+      other.textContent = "Un altro personaggio";
+      other.disabled = !can;
+      other.addEventListener("click", () => openPortraitForm({ name: "", label: "", description: "" }));
+      document.getElementById("ritratti-elenco").replaceChildren(...rows, other);
+    }
+    let portraitTarget = null;
+    function openPortraitForm(person) {
+      portraitTarget = person;
+      const nameField = document.getElementById("ritratto-nome");
+      nameField.value = person.isMaster ? (person.label === "Il master" ? "" : person.label) : person.name;
+      nameField.readOnly = Boolean(person.name) && !person.isMaster;
+      nameField.required = !person.isMaster;
+      document.getElementById("ritratto-descrizione").value = person.description;
+      document.getElementById("ritratto-foto").value = "";
+      document.getElementById("ritratto-stato").textContent = "";
+      portraitForm.hidden = false;
+    }
+    document.getElementById("ritratto-annulla").addEventListener("click", () => { portraitForm.hidden = true; });
+    portraitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (portraitBusy) return;
+      const status = document.getElementById("ritratto-stato");
+      const typed = document.getElementById("ritratto-nome").value.trim();
+      const isMaster = portraitTarget && portraitTarget.isMaster;
+      let description = document.getElementById("ritratto-descrizione").value.trim();
+      // The master's portrait is saved as "master"; the name typed goes in the description.
+      if (isMaster && typed) description = `${typed}. ${description}`;
+      const body = { nome: isMaster ? "master" : typed, descrizione: description };
+      const file = document.getElementById("ritratto-foto").files[0];
+      if (file) {
+        body.foto = { nome: file.name, tipo: file.type,
+          dati: await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); }) };
+      }
+      portraitBusy = true;
+      document.getElementById("ritratto-crea").disabled = true;
+      status.textContent = "Google sta disegnando il ritratto, ci vuole qualche secondo...";
+      try {
+        const answer = await fetch(`/api/stanze/${codice}/ritratti`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const data = await answer.json();
+        if (!answer.ok) throw new Error(data.detail || "Qualcosa non ha funzionato.");
+        status.textContent = "Fatto! Il ritratto è salvato nella campagna.";
+        setTimeout(() => { portraitForm.hidden = true; }, 1500);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        portraitBusy = false;
+        document.getElementById("ritratto-crea").disabled = false;
+      }
+    });
+
     document.getElementById("voce-angolo").addEventListener("click", (e) => {
       canale.invia({ tipo: "scegli_voce", voce: e.currentTarget.dataset.prossima });
     });
@@ -519,6 +621,7 @@
         disegnaVoce(stato);
         disegnaDadi(stato);
         riassumiImpostazioni(stato);
+        drawPortraits(stato);
         document.getElementById("conclusa").hidden = !stato.conclusa;
         pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso

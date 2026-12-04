@@ -322,6 +322,40 @@ def immagine_mappa(codice: str, nome: str):
     return FileResponse(campagne.cartella(stanza.campagna) / "mappe" / nome)
 
 
+class PortraitRequest(BaseModel):
+    nome: str
+    descrizione: str = ""
+    foto: FileCaricato | None = None  # a photo to resemble, optional
+
+
+@app.post("/api/stanze/{codice}/ritratti")
+async def make_portrait(codice: str, richiesta: PortraitRequest):
+    """Makes a comic portrait with Google and saves it in the campaign. A few cents each."""
+    stanza = locanda.trova(codice)
+    if stanza is None:
+        raise HTTPException(status_code=404, detail="Stanza non trovata")
+    name = richiesta.nome.strip()[:60]
+    photo = None
+    if richiesta.foto is not None:
+        if richiesta.foto.tipo not in portraits.EXTENSIONS:
+            raise HTTPException(status_code=400, detail="La foto deve essere PNG, JPEG o WebP.")
+        try:
+            photo = base64.b64decode(richiesta.foto.dati.split(",")[-1], validate=True)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="La foto non si legge.")
+    try:
+        key = await portraits.generate(stanza.campagna, name, richiesta.descrizione.strip()[:600],
+                                       photo, richiesta.foto.tipo if richiesta.foto else "image/jpeg")
+    except portraits.PortraitError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+    stanza.costi["dollari"] = round(stanza.costi["dollari"] + portraits.price(), 4)
+    stanza.costi["ritratti"] = stanza.costi.get("ritratti", 0) + 1
+    stanza.salva()
+    # Every screen gets the new list: the portrait appears at once.
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"ritratto": key, "costo": portraits.price()}
+
+
 @app.get("/api/stanze/{codice}/ritratti/{nome}")
 def portrait_image(codice: str, nome: str):
     """A portrait of the campaign. Only names we know: no paths from outside."""
