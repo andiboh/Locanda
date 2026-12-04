@@ -344,11 +344,14 @@ pagamento.
   immagini di Google (Gemini), partendo da una descrizione e, se si vuole, da una foto a
   cui somigliare. Costano pochi centesimi l'uno, per questo si creano solo a mano, prima
   della serata, e mai durante il gioco. Come per la voce, la chiave resta sul server.
-  Ogni ritratto nuovo è prima una **bozza** (`ritratti/bozze/`), che la TV mostra in
-  grande con quattro scelte: tenerlo, rifarlo, cambiare la descrizione o lasciar stare.
-  Solo "Tieni questo" lo sposta al suo posto e lo manda a tutti gli schermi. Lo stile
-  della casa è fisso nelle istruzioni a Google: una cartolina a fumetto con il bordo
-  bianco, in un mondo medievale. In alternativa si usa un'immagine propria, gratis e così
+  Ogni immagine creata per un nome è una **versione** (`ritratti/bozze/<nome>/<istante>`),
+  e nessuna viene sovrascritta: la TV le mostra tutte in una striscia sotto l'anteprima
+  grande, e "Tieni questo" copia quella scelta al posto del ritratto e la manda a tutti
+  gli schermi. Si cancella una versione solo con un gesto esplicito, confermato due volte.
+  Lo stile della casa è fisso: le istruzioni a Google finiscono con regole che la
+  descrizione non può scavalcare (fumetto medievale, sfondo pergamena in tinta unita uguale
+  per tutti e uguale ai volti disegnati, nessuna cornice nell'immagine). La cornice a
+  cartolina la disegna l'app in CSS, identica per ogni ritratto. In alternativa si usa un'immagine propria, gratis e così
   com'è, anche dal telefono di ogni giocatore; un'immagine propria si può anche far
   ridisegnare da Google nello stile della Locanda, tenendo il personaggio.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
