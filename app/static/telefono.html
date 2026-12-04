@@ -15,8 +15,8 @@
     <!-- Before the characters, the story: the phone waits while the TV tells it -->
     <section id="ascolta-storia" class="pannello ascolta-storia" hidden>
       <h1>Ascoltate la storia</h1>
-      <p>Il master sta raccontando sulla TV la storia che vi aspetta.</p>
-      <p class="tenue">Appena finisce, qui comparirà la galleria dei personaggi.</p>
+      <p id="ascolta-chi">Il locandiere si è alzato dal bancone e sulla TV racconta la nuova avventura.</p>
+      <p class="tenue">Appena finisce, qui direte chi si fa avanti.</p>
     </section>
 
     <!-- Playing in teams: first the phone chooses its team -->
@@ -43,7 +43,8 @@
         <label class="piccolo-check"><input type="checkbox" id="persona-piccolo"> È un bambino o una bambina piccola</label>
         <p class="tenue">Ora tocca il tuo personaggio.</p>
         <div id="galleria-squadra" class="galleria"></div>
-        <button type="button" id="crea-per-squadra" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span>Se nessuno di questi fa per te</span></button>
+        <button type="button" id="crea-per-squadra" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span>Su misura per questa storia</span></button>
+        <button type="button" id="viandanti-per-squadra" class="secondario" hidden><strong>Un viandante che conosci</strong><span>Un personaggio che ha già viaggiato con voi</span></button>
         <button type="button" id="annulla-persona" class="secondario">Annulla</button>
       </div>
       <p id="errore-squadra" class="errore"></p>
@@ -51,10 +52,22 @@
     </section>
 
     <section id="scelta" class="scelta" hidden>
-      <h1>Scegli il tuo personaggio</h1>
+      <h1>Chi si fa avanti?</h1>
+      <p class="tenue">Un personaggio pronto, uno nuovo su misura per questa storia, o un viandante che ha già viaggiato con voi.</p>
       <p id="nessun-personaggio" class="tenue" hidden>Non ci sono ancora personaggi: crea il tuo.</p>
       <div id="elenco-personaggi" class="galleria"></div>
       <button type="button" id="apri-creazione" class="secondario" hidden><strong>Crea un personaggio nuovo</strong><span id="apri-creazione-frase">Scegli classe, specie e origine, una cosa alla volta</span></button>
+      <button type="button" id="apri-viandanti" class="secondario" hidden><strong>Un viandante che conosci</strong><span>Un personaggio che ha già viaggiato con voi in un'altra avventura</span></button>
+    </section>
+
+    <!-- A traveller from another adventure volunteers for this one (app/travellers.py) -->
+    <section id="viandanti" class="scelta" hidden>
+      <h1>Chi ha già viaggiato con voi</h1>
+      <p class="tenue">I personaggi delle altre avventure della Locanda. Arrivano riposati e con le loro cose; quello che succede qui non cambia l'altra storia.</p>
+      <p id="nessun-viandante" class="tenue" hidden>Non ci sono ancora viandanti di altre avventure.</p>
+      <div id="elenco-viandanti" class="galleria"></div>
+      <p id="errore-viandanti" class="errore"></p>
+      <button type="button" id="chiudi-viandanti" class="secondario">Indietro</button>
     </section>
 
     <!-- Creare un personaggio da zero, un passo alla volta -->
@@ -239,12 +252,14 @@
         drawTeamChoice(dati.teams);
         return;
       }
+      document.getElementById("ascolta-chi").textContent =
+        `${dati.master_name || "Il locandiere"} si è alzato dal bancone e sulla TV racconta la nuova avventura.`;
       document.getElementById("ascolta-storia").hidden = !inStory;
       if (inStory) {
         document.getElementById("scelta").hidden = true;
         return;
       }
-      if (!document.getElementById("crea").hidden) return;  // creating a character: do not interrupt
+      if (!document.getElementById("crea").hidden || !document.getElementById("viandanti").hidden) return;  // choosing: do not interrupt
       Comic.update({ portraits: dati.portraits || {} }, codice);
       const scelta = document.getElementById("elenco-personaggi");
       const nessuno = Object.keys(dati.personaggi).length === 0;
@@ -252,6 +267,11 @@
       const apri = document.getElementById("apri-creazione");
       apri.hidden = !dati.creazione_aperta;
       apri.onclick = () => apriCreazione(dati.master_crea_schede);
+      const viandanti = document.getElementById("apri-viandanti");
+      viandanti.hidden = !dati.creazione_aperta;
+      viandanti.onclick = () => apriViandanti(
+        (chiave) => { window.location.search = `?personaggio=${chiave}`; },
+        () => { document.getElementById("scelta").hidden = false; });
       if (dati.master_crea_schede) {
         document.getElementById("apri-creazione-frase").textContent = "Raccontalo al master, o scegli tu passo passo";
       }
@@ -288,6 +308,49 @@
         return b;
       }));
     }
+
+    // Travellers who come back: the characters of the other adventures. One
+    // touch copies the sheet into this adventure; then chosen(key) goes on.
+    let travellerBack = null;
+    async function apriViandanti(chosen, back) {
+      travellerBack = back;
+      document.getElementById("scelta").hidden = true;
+      document.getElementById("squadra-setup").hidden = true;
+      const box = document.getElementById("viandanti");
+      const list = document.getElementById("elenco-viandanti");
+      const error = document.getElementById("errore-viandanti");
+      list.replaceChildren();
+      error.textContent = "";
+      document.getElementById("nessun-viandante").hidden = true;
+      box.hidden = false;
+      const answer = await fetch(`/api/stanze/${codice}/viandanti`);
+      const known = answer.ok ? (await answer.json()).viandanti : [];
+      document.getElementById("nessun-viandante").hidden = known.length > 0;
+      list.replaceChildren(...known.map((v) => {
+        const carta = cartaPersonaggio({ nome: v.nome, frase: v.frase,
+                                         descrizione: `${v.descrizione}. Dall'avventura «${v.campagna}».` });
+        carta.addEventListener("click", async () => {
+          error.textContent = "";
+          const brought = await fetch(`/api/stanze/${codice}/viandanti`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ viandante: v.id }),
+          });
+          const dati = await brought.json().catch(() => ({}));
+          if (!brought.ok) {
+            error.textContent = dati.detail || "Non è arrivato. Riprova.";
+            return;
+          }
+          box.hidden = true;
+          chosen(dati.chiave, dati.scheda);
+        });
+        return carta;
+      }));
+    }
+    document.getElementById("chiudi-viandanti").addEventListener("click", () => {
+      document.getElementById("viandanti").hidden = true;
+      if (travellerBack) travellerBack();
+    });
 
     // One card of the gallery: portrait, name, their line, description.
     function cartaPersonaggio(p) {
@@ -710,7 +773,7 @@
         const setup = !team.pronta && !stato.iniziata;
         document.getElementById("gioco").hidden = setup;
         if (setup) {
-          if (document.getElementById("crea").hidden) drawSetup(stato, team);
+          if (document.getElementById("crea").hidden && document.getElementById("viandanti").hidden) drawSetup(stato, team);
           return false;
         }
         document.getElementById("squadra-setup").hidden = true;
@@ -750,6 +813,8 @@
       // free characters, and "Siamo pronti".
       function drawSetup(stato, team) {
         const story = Boolean(stato.story_phase);
+        document.getElementById("ascolta-chi").textContent =
+          `${stato.master_name || "Il locandiere"} si è alzato dal bancone e sulla TV racconta la nuova avventura.`;
         document.getElementById("ascolta-storia").hidden = !story;
         const box = document.getElementById("squadra-setup");
         box.hidden = story;
@@ -820,6 +885,7 @@
             return carta;
           }));
         document.getElementById("crea-per-squadra").hidden = !(infoStanza && infoStanza.creazione_aperta);
+        document.getElementById("viandanti-per-squadra").hidden = !(infoStanza && infoStanza.creazione_aperta);
       }
       function chiudiPersona() {
         document.getElementById("nuova-persona").hidden = true;
@@ -844,6 +910,25 @@
           teamAdd = (key, name) => canale.invia({ tipo: "aggiungi_membro", personaggio: key, giocatore: name, piccolo });
           document.getElementById("nuova-persona").hidden = true;
           apriCreazione(Boolean(infoStanza && infoStanza.master_crea_schede));
+        });
+        document.getElementById("viandanti-per-squadra").addEventListener("click", () => {
+          // A traveller from another adventure, with the name typed here.
+          const nome = document.getElementById("persona-nome").value.trim();
+          if (!nome) {
+            document.getElementById("errore-squadra").textContent = "Prima scrivi il tuo nome.";
+            document.getElementById("persona-nome").focus();
+            return;
+          }
+          const piccolo = document.getElementById("persona-piccolo").checked;
+          const backToTeam = () => {
+            document.getElementById("squadra-setup").hidden = false;
+            if (ultimoStato) drawTeam(ultimoStato);
+          };
+          apriViandanti((key) => {
+            canale.invia({ tipo: "aggiungi_membro", personaggio: key, giocatore: nome, piccolo });
+            chiudiPersona();
+            backToTeam();
+          }, backToTeam);
         });
       }
 

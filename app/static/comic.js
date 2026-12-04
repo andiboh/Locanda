@@ -10,6 +10,10 @@
 // - the action written by a player is a balloon on the right, with the
 //   portrait of their character.
 //
+// Pieraldo, the master, has two faces: "master" while he narrates the game,
+// "master-locandiere" while, as the innkeeper, he tells the story before the
+// characters (app/innkeeper.py).
+//
 // Portraits: if the campaign has an image for that name (the ritratti/ folder,
 // listed in the room state), the TV shows it. Otherwise it draws a comic face
 // by itself, in SVG, always the same for the same name.
@@ -83,10 +87,14 @@ const Comic = (() => {
   }
 
   // The portrait of a name: the image of the campaign, or the drawn face.
-  function portrait(name, isMaster = false) {
+  // host: Pieraldo as the innkeeper, who tells the story before the
+  // characters; without that image he keeps his master's face.
+  function portrait(name, isMaster = false, host = false) {
     const box = document.createElement("figure");
     box.className = "ritratto";
-    const key = isMaster ? "master" : slug(name);
+    const key = host && images["master-locandiere"] !== undefined ? "master-locandiere"
+      : isMaster || host ? "master" : slug(name);
+    isMaster = isMaster || host;
     if (images[key] !== undefined) {
       const img = document.createElement("img");
       img.alt = "";
@@ -108,7 +116,9 @@ const Comic = (() => {
   // Builds the blocks inside element and returns the "segments": every piece
   // of text on screen with where it starts in the original text. The voice
   // follows the original text, so this is how we know which word it is on.
-  function renderStory(element, text) {
+  // options.host: the story is told by the innkeeper (the prologue), so the
+  // captions show his innkeeper portrait instead of the master's.
+  function renderStory(element, text, options = {}) {
     element.replaceChildren();
     const segments = [];
     const paragraphs = /[^\n]+(?:\n(?!\s*\n)[^\n]*)*/g;
@@ -141,7 +151,7 @@ const Comic = (() => {
           narration.className = "didascalia";
           const block = document.createElement("div");
           block.className = "battuta narratore";
-          block.append(portrait(masterName, true), narration);
+          block.append(portrait(masterName, true, Boolean(options.host)), narration);
           element.append(block);
           narration.block = block;
         } else {

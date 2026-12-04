@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import bots, campagne, creazione, dadi, mappa as mappe, prologue, teams as squadre
+from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -201,16 +201,11 @@ def sistema(stanza: Stanza) -> str:
     small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
     if small:
         testo += f"\n\n# Bambini al tavolo\n\n{small}"
-    if stanza.master_name:
-        # A special event gives the master a name (see app/events.py).
-        testo += f"\n\n# Il tuo nome\n\n{MASTER_NAME.format(name=stanza.master_name)}"
+    name = innkeeper.name_of(stanza)
+    if name:
+        # Pieraldo, the innkeeper who is also the master (see app/innkeeper.py).
+        testo += f"\n\n# Chi sei\n\n{innkeeper.ROLE.format(name=name)}"
     return testo
-
-
-MASTER_NAME = """Stasera il master ha un nome: ti chiami {name}. Presentati con questo nome \
-all'inizio della partita, e se i giocatori ti chiamano {name} rispondi come te stesso. Non \
-scrivere mai il tuo nome davanti al racconto: le battute con il nome e i due punti sono solo \
-per i PNG."""
 
 
 # La demo e' una partita sola: quando l'avventura finisce, finisce tutto. In una
@@ -268,9 +263,23 @@ def scheda_testo(p: dict) -> str:
         righe.append(f"Attacco: {att['nome']}, {con_segno(att['colpire'])} a colpire, danni {att['danni']}.")
     for voce in p.get("magie", []) + p.get("capacita", []):
         righe.append(f"{voce['nome']}: {voce['descrizione']}")
+    if p.get("viaggi"):
+        # A traveller who comes back from other adventures (see app/travellers.py).
+        righe.append("Ha gia' viaggiato con la Locanda in: " + ", ".join(p["viaggi"]) + ".")
     if p.get("storia"):
         righe.append(f"Storia: {p['storia']}")
     return "\n".join(righe)
+
+
+def volunteer_for(stanza: Stanza) -> str:
+    """For a new character: the adventure the innkeeper just told, so the
+    character is made for it and has a reason to volunteer."""
+    text = prologue.read(stanza.campagna)
+    if not text:
+        return ""
+    return ("\n\n# L'incarico per cui si offre volontario\n\nIl locandiere ha appena raccontato "
+            "questa avventura e il giocatore si e' fatto avanti. Crea un personaggio adatto a lei, con "
+            f"un buon motivo per partire.\n\n{text}")
 
 
 def apertura(stanza: Stanza) -> str:
@@ -797,7 +806,7 @@ class Master:
         Con il master umano usiamo il modello economico: costa una frazione di centesimo.
         """
         modello = MODELLI.get(stanza.master, MODELLI["economico"])
-        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:4000]
+        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:4000] + volunteer_for(stanza)
         richiesta = json.dumps({"scelte_del_giocatore": scelte, "scheda_di_base": base}, ensure_ascii=False)
         dal_master = await self.risposta_json(
             stanza, modello, f"{creazione.ISTRUZIONI_SCHEDA}\n\n# Ambientazione\n\n{ambientazione}",
@@ -811,7 +820,7 @@ class Master:
         economico quando il master della serata e' umano.
         """
         modello = MODELLI.get(stanza.master, MODELLI["economico"])
-        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:3000]
+        ambientazione = campagne.leggi_testo(stanza.campagna, "campagna.md")[:3000] + volunteer_for(stanza)
         richiesta = f"Nome del personaggio: {nome or 'non ancora scelto'}\n\nCosa vorrebbe il giocatore:\n{idea}"
         proposta = await self.risposta_json(
             stanza, modello, f"{creazione.istruzioni_proposta()}\n\n# Ambientazione\n\n{ambientazione}",

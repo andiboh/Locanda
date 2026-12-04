@@ -1,4 +1,4 @@
-"""The story told before the characters: the prologue.
+"""The story told before the characters: the prologue, told by the innkeeper.
 
 The basic rule of every adventure at the Locanda: first the master tells the
 travellers the story they are about to live, and only then do they choose or
@@ -10,29 +10,39 @@ ready settings ship one written by hand. For the others (custom, imported)
 the master writes it once, the first time the TV opens the room, and it is
 saved: from then on it costs nothing.
 
-It is told only in the first session, before the game starts. Then the
-master's opening knows that the table has already heard it.
+Who tells it is the innkeeper of the Locanda (see app/innkeeper.py): he stands
+up behind the counter, asks for volunteers and tells them the adventure, in his
+own voice. On the TV it is shown with his innkeeper portrait.
+
+It is told only in the first session, before the game starts, once the TV
+has said how many are playing (count_chosen). Then the master's opening
+knows that the table has already heard it.
 """
 
 from app import campagne
 
 FILE = "presentazione.md"
 
-INSTRUCTIONS = """Sei il master della Locanda dei Viandanti. Scrivi la presentazione della \
-storia che i viandanti stanno per vivere. Verra' letta ad alta voce sulla TV da una sintesi \
-vocale, prima che i giocatori scelgano o creino i loro personaggi.
+INSTRUCTIONS = """Sei il locandiere della Locanda dei Viandanti, e anche il master delle sue \
+avventure. Una nuova avventura sta per cominciare: ti alzi dietro il bancone, chiedi silenzio e \
+cerchi volontari tra i viandanti seduti nella sala. Scrivi quello che dici. Verra' letto ad alta \
+voce sulla TV da una sintesi vocale, prima che i giocatori scelgano o creino i loro personaggi.
 
-Come la scrivi:
+Come lo scrivi:
+- Tutto in prima persona, con la tua voce di locandiere che parla alla sala: calda, vivace, \
+da narratore accanto al fuoco. Non scrivere il tuo nome: chiamati "il vostro locandiere".
 - In italiano pulito, da tre a cinque paragrafi brevi, al massimo duecentocinquanta parole.
 - I numeri in lettere. Niente simboli, emoji, elenchi, titoli o grassetti.
-- Comincia dalla Locanda dei Viandanti: i viandanti sono seduti accanto al fuoco e il master \
-racconta.
-- Presenta il luogo, il problema e la promessa dell'avventura, con un'immagine che resti in \
-mente. Non svelare segreti, colpevoli, soluzioni o il finale.
-- Non nominare i personaggi dei giocatori: non sono ancora stati scelti.
-- Chiudi invitando i viandanti a scegliere chi saranno in questa storia.
+- Comincia chiedendo attenzione alla sala: c'e' un incarico da affidare e servono volontari \
+avventurosi.
+- Poi racconta l'avventura: come ti e' arrivata la notizia, il luogo, il problema e la promessa, \
+con un'immagine che resti in mente. Non svelare segreti, colpevoli, soluzioni o il finale.
+- Non nominare i personaggi dei giocatori: non sono ancora stati scelti. Non dire quanti \
+volontari servono.
+- Chiudi chiedendo chi si fa avanti, e invitando i volontari al bancone a dire chi sono: un \
+viandante nuovo, o uno che ha gia' viaggiato con voi.
 
-Rispondi con il solo testo della presentazione, nel campo presentazione."""
+Rispondi con il solo testo, nel campo presentazione."""
 
 SCHEMA = {
     "type": "object",
@@ -55,11 +65,19 @@ def still_to_tell(stanza) -> bool:
     return stanza.sessione == 1 and not stanza.iniziata and not stanza.prologue_done
 
 
+def count_chosen(stanza) -> bool:
+    """The first question of every adventure: how many are playing. The story comes after."""
+    if stanza.play_mode == "teams":
+        return stanza.people is not None
+    return stanza.giocatori_attesi is not None
+
+
 def for_opening(stanza) -> str:
     """What the master's opening says about the prologue, if the table heard it."""
     text = read(stanza.campagna)
     if not (stanza.prologue_done and stanza.prologue_told and text):
         return ""
-    return ("I viandanti hanno gia' ascoltato questa presentazione della storia, prima di scegliere "
-            "i personaggi. Non ripeterla: riprendila in una frase e apri la prima scena.\n\n"
+    return ("I viandanti hanno gia' ascoltato questa presentazione della storia dal locandiere, prima "
+            "di scegliere i personaggi, e si sono offerti volontari. Non ripeterla: riprendila in una "
+            "frase, accogli i volontari e apri la prima scena.\n\n"
             f"{text}")
