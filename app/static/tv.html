@@ -1205,11 +1205,18 @@
           document.getElementById("fine-titolo").textContent = "Avventura conclusa.";
           document.getElementById("fine-testo").textContent = "Grazie per aver giocato alla Locanda!";
         }
-        if (messaggio.costo > 0) {
-          const costo = messaggio.costo < 0.01 ? "meno di un centesimo"
-            : `${messaggio.costo.toFixed(2).replace(".", ",")} dollari`;
-          document.getElementById("fine-costo").textContent = `Il master stasera è costato ${costo}.`;
+        // The bill, one line per service: the master (Claude), then Google's
+        // portraits and listening, which are not part of the master.
+        const soldi = (d) => d < 0.01 ? "meno di un centesimo" : `${d.toFixed(2).replace(".", ",")} dollari`;
+        const conto = [];
+        if (messaggio.costo > 0) conto.push(`Il master stasera è costato ${soldi(messaggio.costo)}.`);
+        if (messaggio.ritratti > 0) {
+          conto.push(`${messaggio.ritratti === 1 ? "Un ritratto" : `${messaggio.ritratti} ritratti`}: ${soldi(messaggio.costo_ritratti || 0)}.`);
         }
+        if (messaggio.ascolti > 0) {
+          conto.push(`Le azioni ascoltate da Google (${messaggio.ascolti}): ${soldi(messaggio.costo_ascolto || 0)}.`);
+        }
+        document.getElementById("fine-costo").textContent = conto.join(" ");
         if (messaggio.caratteri_voce > 0) {
           // La voce di Google e' gratis fino a un milione di caratteri al mese.
           document.getElementById("fine-costo").textContent +=

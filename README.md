@@ -92,11 +92,15 @@ Per i ritratti a fumetto aggiungi `GEMINI_API_KEY`, una chiave di Google AI Stud
 impostazioni della partita sulla TV si crea il ritratto di ogni personaggio, anche da una
 foto, e si salva nella cartella `ritratti` della campagna. Senza chiave la TV disegna da
 sola un volto per ognuno.
+La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
+ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
+ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
+microfono funziona solo da un indirizzo https (il tunnel), non da `http://192.168...`.
 
 Poi:
 
 - sul portatile o sulla TV apri `http://localhost:8000` e scegli o crea una campagna;
-- quanto ha speso il master in una stanza si vede su `http://localhost:8000/api/stanze/CODICE/costi`;
+- quanto hanno speso il master, i ritratti e l'ascolto in una stanza si vede su `http://localhost:8000/api/stanze/CODICE/costi`;
 - sul telefono, collegato allo stesso Wi-Fi, inquadra il codice QR che compare sulla TV.
   In alternativa apri `http://INDIRIZZO-DEL-PORTATILE:8000` e scrivi il codice: la TV
   mostra anche l'indirizzo. A mano si trova con `ipconfig` su Windows o

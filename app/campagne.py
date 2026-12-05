@@ -5,7 +5,7 @@ Una campagna e' una cartella dentro campagne/ con questi file:
     campagna.md        ambientazione, mistero, personaggi, prossima scena
     personaggi.json    le schede iniziali dei personaggi
     riassunti.md       i riassunti delle sessioni passate, scritti dal master
-    costi.md           quanto e' costato il master, una riga per serata
+    costi.md           quanto e' costata la serata, una riga ciascuna: master, ritratti, ascolto, voce
     salvataggio.json   lo stato della partita: scena, tema, diario, punti ferita,
                        conversazione con il master, costi
 
@@ -254,17 +254,54 @@ def aggiungi_riassunto(id_campagna: str, sessione: int, testo: str) -> None:
     percorso.write_text((precedente + "\n\n" if precedente else "") + blocco, encoding="utf-8")
 
 
+COSTS_HEADER = ("| Data | Sessione | Master | Chiamate | Dollari master | Ritratti | Dollari ritratti "
+                "| Ascolti | Dollari ascolto | Caratteri voce | Totale |\n"
+                "|---|---|---|---|---|---|---|---|---|---|---|\n")
+OLD_COSTS_HEADER = "| Data | Sessione | Master | Chiamate | Dollari |"
+
+
 def registra_costo_serata(id_campagna: str, sessione: int, master: str, costi: dict) -> None:
-    """Aggiunge una riga a costi.md: data, sessione, master, chiamate e dollari."""
+    """Aggiunge una riga a costi.md: il master e ogni altro servizio, ognuno nella sua colonna.
+
+    Fino al 5/12 la tabella aveva una sola colonna di dollari, con dentro anche
+    i ritratti: le righe vecchie restano com'erano, con le colonne nuove vuote.
+    """
     percorso = cartella(id_campagna) / "costi.md"
     testo = leggi_testo(id_campagna, "costi.md")
     if not testo:
-        testo = ("# Quanto costa il master\n\n"
-                 "| Data | Sessione | Master | Chiamate | Dollari |\n"
-                 "|---|---|---|---|---|\n")
+        testo = "# Quanto costa una serata\n\n" + COSTS_HEADER
+    elif OLD_COSTS_HEADER in testo:
+        testo = upgrade_costs_table(testo)
+    master_dollars = costi.get("dollari", 0)
+    portraits_dollars = costi.get("dollari_ritratti", 0)
+    listening_dollars = costi.get("dollari_ascolto", 0)
+    total = master_dollars + portraits_dollars + listening_dollars
     riga = (f"| {date.today().strftime('%d/%m/%Y')} | {sessione} | {master} | "
-            f"{costi.get('chiamate', 0)} | {costi.get('dollari', 0):.4f} |\n")
+            f"{costi.get('chiamate', 0)} | {master_dollars:.4f} | {costi.get('ritratti', 0)} | "
+            f"{portraits_dollars:.4f} | {costi.get('ascolti', 0)} | {listening_dollars:.4f} | "
+            f"{costi.get('caratteri_voce', 0)} | {total:.4f} |\n")
     percorso.write_text(testo + riga, encoding="utf-8")
+
+
+def upgrade_costs_table(testo: str) -> str:
+    """The old table with one column of dollars becomes the new one: old rows get empty cells."""
+    lines = testo.splitlines(keepends=True)
+    result, in_table = [], False
+    for line in lines:
+        if line.startswith(OLD_COSTS_HEADER):
+            result.append(COSTS_HEADER)
+            in_table = True
+        elif in_table and line.startswith("|---"):
+            continue  # the new header already has its separator
+        elif in_table and line.startswith("|"):
+            # Data, sessione, master, chiamate, dollari (all of it) | -- | ... | dollari as total
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            dollars = cells[4] if len(cells) > 4 else ""
+            result.append("| " + " | ".join(cells[:4] + [dollars, "", "", "", "", "", dollars]) + " |\n")
+        else:
+            in_table = False
+            result.append(line)
+    return "".join(result)
 
 
 

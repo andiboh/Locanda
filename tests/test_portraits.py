@@ -110,7 +110,9 @@ def test_portrait_drafted_then_kept(client, monkeypatch):
     # The final image, not the draft the model made while thinking.
     bozza = client.get(f"/api/stanze/{codice}/ritratti/bozze/mastro-oreste/{version}")
     assert bozza.status_code == 200 and bozza.content == PNG
-    assert stanza.costi["ritratti"] == 1 and stanza.costi["dollari"] > 0
+    # The portrait has its own line in the bill: "dollari" is only the master.
+    assert stanza.costi["ritratti"] == 1 and stanza.costi["dollari_ritratti"] > 0
+    assert stanza.costi["dollari"] == 0
     prompt_text = sent[0]["contents"][0]["parts"][0]["text"]
     assert "Mastro Oreste" in prompt_text and "locandiere con i baffi" in prompt_text
     assert "medieval" in prompt_text and "Iconic" in prompt_text
