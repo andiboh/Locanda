@@ -434,6 +434,25 @@ pagamento.
   riquadro indipendente, e l'apertura ne ha uno suo con pagine più lunghe (300 caratteri).
   Le pagine seguono la voce, o il tempo di lettura senza voce, e un tocco le gira. Su
   schermi quasi quadrati il ritratto va sopra il testo.
+- **Scene dipinte e libreria comune** (`app/scenes.py`): quando il master cambia luogo con
+  `cambia_scena`, oltre al titolo e all'ambiente disegnato dà alcune **etichette fisse**: il
+  tipo di luogo in parole generiche ("taverna", "miniera"), il momento del giorno, il meteo,
+  la stagione, e una breve descrizione del posto senza persone. Il codice cerca
+  un'immagine in quest'ordine: le immagini proprie della campagna (`campagne/<id>/scene/`,
+  col nome del titolo o del tipo di luogo: è lì che un evento come il pranzo di Natale tiene
+  le sue), poi la **libreria comune** `campagne/_locanda/scene/`, condivisa da tutte le
+  storie, con un indice JSON delle etichette. Tipo di luogo e momento devono coincidere, la
+  stagione pure se entrambe la dicono; meteo e ambiente danno solo punti. A parità vince
+  l'immagine vista meno di recente, così le varianti dello stesso luogo si alternano.
+  L'abbinamento è codice, quindi gratis. Se non c'è niente, l'immagine si chiede a Google
+  Gemini in 16:9 (stessa chiave dei ritratti, modello a parte con `LOCANDA_MODELLO_SCENE`)
+  **in sottofondo**: il gioco non aspetta, la TV tiene lo sfondo SVG disegnato e fa
+  dissolvere l'immagine quando arriva. Se Google non risponde o il credito è finito, resta
+  il disegno. Ogni immagine nuova entra nella libreria, quindi crearne una diventa sempre più
+  raro. Dalle impostazioni della partita le scene dipinte si spengono, e un pulsante chiede
+  un'altra variante del luogo. Il costo ha una voce sua nel conto ("scene", in `costi.md` e
+  sulla TV a fine serata). Le immagini mostrano solo luoghi, mai personaggi: così la stessa
+  taverna serve a ogni storia.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

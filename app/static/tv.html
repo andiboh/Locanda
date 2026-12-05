@@ -63,6 +63,8 @@
           <div id="tempo-tv" class="master-tv"></div>
           <!-- How the TV shows the story: dialogue box, cinema or diary -->
           <div id="vista-tv" class="master-tv"></div>
+          <!-- Pictures of the places, painted by Google and kept in a shared library -->
+          <div id="scene-tv" class="master-tv"></div>
           <!-- Comic portraits: made once with Google, saved in the campaign -->
           <details id="ritratti-tv" class="ritratti-tv">
             <summary>Ritratti a fumetto</summary>
@@ -381,6 +383,45 @@
       riquadro.hidden = diario.hidden || DialogueBox.empty;
     }
 
+    // Pictures of the places: on or off, and "another picture" for this place.
+    function drawSceneSettings(stato) {
+      const box = document.getElementById("scene-tv");
+      const label = document.createElement("span");
+      label.textContent = "Scene dipinte:";
+      const parts = [label];
+      if (!stato.scene_ai_possible) {
+        const note = document.createElement("span");
+        note.className = "tenue piccolo";
+        note.textContent = "serve la chiave di Google (GEMINI_API_KEY): intanto le scene disegnate.";
+        parts.push(note);
+      } else {
+        for (const [on, name] of [[true, "accese"], [false, "spente"]]) {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = name;
+          b.setAttribute("aria-pressed", stato.scene_ai === on);
+          b.addEventListener("click", () => canale.invia({ tipo: "scene_ai", on }));
+          parts.push(b);
+        }
+        if (stato.scene_ai && stato.iniziata) {
+          const again = document.createElement("button");
+          again.className = "secondario";
+          again.disabled = Boolean(stato.scene_pending);
+          again.textContent = stato.scene_pending ? "Sto dipingendo…" : "Un'altra immagine per questo luogo";
+          again.title = "Circa 7 centesimi: la nuova immagine resta nella libreria come variante.";
+          again.addEventListener("click", () => canale.invia({ tipo: "scene_new" }));
+          parts.push(again);
+          if (stato.scene_variants > 1) {
+            const note = document.createElement("span");
+            note.className = "tenue piccolo";
+            note.textContent = `${stato.scene_variants} immagini per questo luogo, a turno.`;
+            parts.push(note);
+          }
+        }
+      }
+      box.replaceChildren(...parts);
+    }
+
     // The view: "box" (scene and dialogue box), "cinema" (bands and subtitles)
     // or "diary" (the comic diary). Chosen in the settings, or with the button
     // in the corner during the game, which moves to the next one.
@@ -402,6 +443,7 @@
           b.addEventListener("click", () => canale.invia({ tipo: "story_view", view: key }));
           return b;
         }));
+      drawSceneSettings(stato);
       const corner = document.getElementById("vista-angolo");
       const keys = Object.keys(views);
       corner.textContent = `Vista: ${views[view]}`;
@@ -1232,7 +1274,9 @@
         // Il titolo fa da seme: la stessa scena e' sempre disegnata uguale.
         mostraSfondo(document.getElementById("sfondo-scena"),
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
-          messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "");
+          messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "",
+          // The painted picture of the place, if there is one: else the drawing.
+          messaggio.stato.iniziata ? messaggio.stato.scene_picture : null);
         // Snow, rain, embers or fireflies over the background.
         Atmosphere.particlesFor(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");
@@ -1340,6 +1384,9 @@
         if (messaggio.costo > 0) conto.push(`Il master stasera è costato ${soldi(messaggio.costo)}.`);
         if (messaggio.ritratti > 0) {
           conto.push(`${messaggio.ritratti === 1 ? "Un ritratto" : `${messaggio.ritratti} ritratti`}: ${soldi(messaggio.costo_ritratti || 0)}.`);
+        }
+        if (messaggio.scene > 0) {
+          conto.push(`${messaggio.scene === 1 ? "Una scena dipinta" : `${messaggio.scene} scene dipinte`}: ${soldi(messaggio.costo_scene || 0)}.`);
         }
         if (messaggio.ascolti > 0) {
           conto.push(`Le azioni ascoltate da Google (${messaggio.ascolti}): ${soldi(messaggio.costo_ascolto || 0)}.`);

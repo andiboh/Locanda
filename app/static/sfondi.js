@@ -335,15 +335,34 @@ function sfondoSvg(ambiente, momento = "notte", seme = "") {
 
 // Mostra uno sfondo in un contenitore, con una dissolvenza dal precedente.
 // Se la scena non e' cambiata non ridisegna niente.
-function mostraSfondo(contenitore, ambiente, momento, seme) {
-  const chiave = `${ambiente}|${momento}|${seme}`;
+function mostraSfondo(contenitore, ambiente, momento, seme, immagine = null) {
+  const chiave = `${ambiente}|${momento}|${seme}|${immagine || ""}`;
   if (!contenitore || contenitore.dataset.chiave === chiave) return;
   contenitore.dataset.chiave = chiave;
   const strato = document.createElement("div");
   strato.className = "strato-sfondo";
-  strato.innerHTML = sfondoSvg(ambiente, momento, seme);
+  // A painted picture of the place (app/scenes.py) wins over the drawing. The
+  // layer fades in only once the picture has arrived: until then, and if it
+  // never arrives, the drawing underneath stays on screen.
+  const mostra = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => strato.classList.add("visibile")));
+    // Finita la dissolvenza, gli strati sotto questo si tolgono.
+    setTimeout(() => {
+      while (strato.isConnected && contenitore.firstChild !== strato) contenitore.firstChild.remove();
+    }, 1600);
+  };
+  if (immagine) {
+    const img = new Image();
+    img.className = "scena-dipinta";
+    img.alt = "";
+    img.onload = mostra;
+    // No picture after all (deleted, server restarted): the drawing, as always.
+    img.onerror = () => { strato.innerHTML = sfondoSvg(ambiente, momento, seme); mostra(); };
+    img.src = immagine;
+    strato.append(img);
+  } else {
+    strato.innerHTML = sfondoSvg(ambiente, momento, seme);
+  }
   contenitore.append(strato);
-  requestAnimationFrame(() => requestAnimationFrame(() => strato.classList.add("visibile")));
-  // Finita la dissolvenza, gli strati vecchi si tolgono.
-  setTimeout(() => { while (contenitore.children.length > 1) contenitore.firstChild.remove(); }, 1600);
+  if (!immagine) mostra();
 }

@@ -220,18 +220,7 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
         log.warning("Ritratto non creato, Google ha risposto %s: %s", answer.status_code, answer.text[:500])
         raise PortraitError(f"Google ha risposto {answer.status_code}. Controlla la chiave e il nome del modello "
                             f"({model()}) nel file .env.")
-    image, mime = None, None
-    for candidate in answer.json().get("candidates", []):
-        for part in candidate.get("content", {}).get("parts", []):
-            if part.get("thought"):
-                continue  # a draft the model made while thinking, not the final image
-            data = part.get("inlineData") or part.get("inline_data")
-            if data and data.get("data"):
-                image = base64.b64decode(data["data"])
-                mime = data.get("mimeType") or data.get("mime_type") or "image/png"
-                break
-        if image:
-            break
+    image, mime = first_image(answer.json())
     if image is None:
         # For example the safety filters refused the photo or the description.
         raise PortraitError("Google non ha restituito un'immagine: prova a cambiare la descrizione o la foto.")
@@ -240,10 +229,22 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     return key, version
 
 
-async def ask_google(body: dict) -> httpx.Response:
+def first_image(payload: dict) -> tuple[bytes | None, str | None]:
+    """The final image in Google's answer, skipping the drafts made while thinking."""
+    for candidate in payload.get("candidates", []):
+        for part in candidate.get("content", {}).get("parts", []):
+            if part.get("thought"):
+                continue  # a draft the model made while thinking, not the final image
+            data = part.get("inlineData") or part.get("inline_data")
+            if data and data.get("data"):
+                return base64.b64decode(data["data"]), data.get("mimeType") or data.get("mime_type") or "image/png"
+    return None, None
+
+
+async def ask_google(body: dict, model_name: str | None = None) -> httpx.Response:
     try:
         async with httpx.AsyncClient(timeout=120) as client:
-            return await client.post(GEMINI_URL.format(model=model()), json=body,
+            return await client.post(GEMINI_URL.format(model=model_name or model()), json=body,
                                      headers={"x-goog-api-key": api_key() or ""})
     except httpx.HTTPError as error:
         raise PortraitError(f"Google non risponde: {error}") from error

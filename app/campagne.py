@@ -255,9 +255,11 @@ def aggiungi_riassunto(id_campagna: str, sessione: int, testo: str) -> None:
 
 
 COSTS_HEADER = ("| Data | Sessione | Master | Chiamate | Dollari master | Ritratti | Dollari ritratti "
-                "| Ascolti | Dollari ascolto | Caratteri voce | Totale |\n"
-                "|---|---|---|---|---|---|---|---|---|---|---|\n")
+                "| Ascolti | Dollari ascolto | Scene | Dollari scene | Caratteri voce | Totale |\n"
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
 OLD_COSTS_HEADER = "| Data | Sessione | Master | Chiamate | Dollari |"
+# The table of the 5/12 (PR 50), before the pictures of the places.
+PREVIOUS_COSTS_HEADER = "| Data | Sessione | Master | Chiamate | Dollari master | Ritratti | Dollari ritratti | Ascolti | Dollari ascolto | Caratteri voce | Totale |"
 
 
 def registra_costo_serata(id_campagna: str, sessione: int, master: str, costi: dict) -> None:
@@ -270,39 +272,50 @@ def registra_costo_serata(id_campagna: str, sessione: int, master: str, costi: d
     testo = leggi_testo(id_campagna, "costi.md")
     if not testo:
         testo = "# Quanto costa una serata\n\n" + COSTS_HEADER
-    elif OLD_COSTS_HEADER in testo:
+    elif OLD_COSTS_HEADER in testo or PREVIOUS_COSTS_HEADER in testo:
         testo = upgrade_costs_table(testo)
     master_dollars = costi.get("dollari", 0)
     portraits_dollars = costi.get("dollari_ritratti", 0)
     listening_dollars = costi.get("dollari_ascolto", 0)
-    total = master_dollars + portraits_dollars + listening_dollars
+    scenes_dollars = costi.get("dollari_scene", 0)
+    total = master_dollars + portraits_dollars + listening_dollars + scenes_dollars
     riga = (f"| {date.today().strftime('%d/%m/%Y')} | {sessione} | {master} | "
             f"{costi.get('chiamate', 0)} | {master_dollars:.4f} | {costi.get('ritratti', 0)} | "
             f"{portraits_dollars:.4f} | {costi.get('ascolti', 0)} | {listening_dollars:.4f} | "
+            f"{costi.get('scene', 0)} | {scenes_dollars:.4f} | "
             f"{costi.get('caratteri_voce', 0)} | {total:.4f} |\n")
     percorso.write_text(testo + riga, encoding="utf-8")
 
 
 def upgrade_costs_table(testo: str) -> str:
-    """The old table with one column of dollars becomes the new one: old rows get empty cells."""
+    """An older table becomes the new one: old rows get empty cells in the new columns.
+
+    Two older tables exist: the first with one column of dollars (until the 5/12),
+    and the one without the pictures of the places (5/12, PR 50).
+    """
     lines = testo.splitlines(keepends=True)
-    result, in_table = [], False
+    result, in_table, previous = [], False, False
     for line in lines:
-        if line.startswith(OLD_COSTS_HEADER):
+        if line.startswith(PREVIOUS_COSTS_HEADER) or line.startswith(OLD_COSTS_HEADER):
+            previous = line.startswith(PREVIOUS_COSTS_HEADER)
             result.append(COSTS_HEADER)
             in_table = True
         elif in_table and line.startswith("|---"):
             continue  # the new header already has its separator
         elif in_table and line.startswith("|"):
-            # Data, sessione, master, chiamate, dollari (all of it) | -- | ... | dollari as total
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            dollars = cells[4] if len(cells) > 4 else ""
-            result.append("| " + " | ".join(cells[:4] + [dollars, "", "", "", "", "", dollars]) + " |\n")
+            if previous:
+                # Everything as it was, with two empty cells for the scenes.
+                cells = cells[:9] + ["", ""] + cells[9:]
+            else:
+                # Data, sessione, master, chiamate, dollari (all of it) | -- | ... | dollari as total
+                dollars = cells[4] if len(cells) > 4 else ""
+                cells = cells[:4] + [dollars, "", "", "", "", "", "", ""] + [dollars]
+            result.append("| " + " | ".join(cells) + " |\n")
         else:
             in_table = False
             result.append(line)
     return "".join(result)
-
 
 
 # Tests with the bots (see app/bots.py) --------------------------------------
