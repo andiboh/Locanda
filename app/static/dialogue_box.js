@@ -22,9 +22,12 @@
 // directions of the master (app/cues.py): the camera and the key moments
 // (camera.js) start when the voice, or the page on screen, reaches them.
 
-const DialogueBox = (() => {
+// makeDialogueBox(options) builds one box; the TV has two: the dialogue box of
+// the game, and the opening, where the innkeeper tells the story before the
+// characters (a bigger page, and his big portrait apart).
+function makeDialogueBox(options = {}) {
   // About three lines on the TV. A sentence longer than this gets a page of its own.
-  const PAGE_CHARS = 220;
+  const PAGE_CHARS = options.pageChars || 220;
   const WORDS_PER_SECOND = 2.5;
   const MIN_PAGE_MS = 3500;
   // If the voice has not started after this long, the pages go on by time.
@@ -152,11 +155,11 @@ const DialogueBox = (() => {
     const isMaster = !page.speaker && !story.author;
     // The portrait changes only when the speaker does: no flicker between pages.
     const face = `${who}|${isMaster}|${page.host}`;
-    if (portraitSlot.dataset.face !== face) {
+    if (portraitSlot && portraitSlot.dataset.face !== face) {
       portraitSlot.dataset.face = face;
       portraitSlot.replaceChildren(Comic.portrait(who, isMaster, page.host));
     }
-    nameTab.textContent = who;
+    if (nameTab) nameTab.textContent = who;
     box.dataset.speaker = isMaster ? "master" : story.author ? "giocatore" : "png";
     // Every word remembers where it starts in the whole text, for the voice.
     let offset = page.start;
@@ -171,7 +174,7 @@ const DialogueBox = (() => {
       return span;
     }));
     story.words = words;
-    counter.textContent = story.pages.length > 1 ? `${story.index + 1} / ${story.pages.length}` : "";
+    if (counter) counter.textContent = story.pages.length > 1 ? `${story.index + 1} / ${story.pages.length}` : "";
     box.classList.toggle("ultima-pagina", story.index === story.pages.length - 1);
     if (!story.author && !reader.isReading(story.text)) checkCues(pageEnd(), page.start);
   }
@@ -335,4 +338,6 @@ const DialogueBox = (() => {
     get empty() { return !story || !story.pages.length; },
     paginate,
   };
-})();
+}
+
+const DialogueBox = makeDialogueBox();

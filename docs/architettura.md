@@ -426,6 +426,14 @@ pagamento.
   testo e non sono strumenti perché uno strumento si esegue solo dopo che il modello ha
   finito di scrivere: la telecamera arriverebbe in ritardo sulla voce. Così invece non
   c'è nessuna chiamata in più, e funzionano anche per il master umano.
+- **Apertura con Pieraldo grande** (`app/static/tv.html`, `app/static/dialogue_box.js`): la
+  storia raccontata prima dei personaggi è una presentazione. A sinistra il ritratto di
+  Pieraldo locandiere a cartolina, grande quanto mezza TV; a destra il nome dell'avventura,
+  e sotto il prologo in una pagina di pergamena. La pagina usa lo stesso motore del
+  riquadro di dialogo: `makeDialogueBox(options)` è una piccola fabbrica che crea un
+  riquadro indipendente, e l'apertura ne ha uno suo con pagine più lunghe (300 caratteri).
+  Le pagine seguono la voce, o il tempo di lettura senza voce, e un tocco le gira. Su
+  schermi quasi quadrati il ritratto va sopra il testo.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

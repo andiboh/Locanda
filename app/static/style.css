@@ -1079,3 +1079,38 @@ body.in-momento .riquadro, body.in-momento main.tv > header, body.in-momento .so
   .strato-sfondo { transition: opacity 1.5s ease; }
   .momento-chiave img, .momento-chiave.on .momento-scritta { animation: none; opacity: 1; transform: rotate(-8deg); }
 }
+
+/* The opening: the innkeeper presents the adventure ---------------------------- */
+/* Like the first slide of a presentation: his portrait big on the left, the
+   title and the story on the right, a page at a time. */
+.storia-tv.apertura {
+  grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: stretch;
+  gap: 4vw; text-align: left; padding: 0 2vw;
+}
+.apertura-ritratto .ritratto { --r: min(60vh, 34vw); transform: rotate(-2.5deg);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0.35em 0.4em 0 rgba(0, 0, 0, 0.55); }
+.apertura-colonna { display: flex; flex-direction: column; gap: 0.5em; min-width: 0; }
+.apertura-occhiello { margin: 0; font-family: "Alegreya SC", serif; font-size: 0.7em; letter-spacing: 0.25em;
+  text-transform: uppercase; color: var(--accento); }
+.apertura-titolo { margin: 0 0 0.2em; font-family: "Alegreya SC", serif; font-size: 2em; line-height: 1.05;
+  color: var(--testo); text-shadow: 0 0 0.4em var(--sfondo), 0 0.05em 0.1em #000; }
+.storia-tv.apertura .titolo-attesa, .storia-tv.apertura .tenue, .storia-tv.apertura .pensa { text-align: left; }
+.storia-tv.apertura .pulsanti-storia { justify-content: flex-start; margin-top: 0.4em; }
+/* The story, on parchment, a page at a time. */
+.apertura-testo {
+  position: relative; display: block; cursor: pointer; max-width: 34em; min-height: 6.5em; white-space: normal;
+  padding: 0.6em 0.9em 1.3em; background: #eadbc0; color: #1f1612; border: 4px solid #1a1214;
+  border-radius: 0.4em; box-shadow: 0 0 0 3px #eadbc0, 0 0 0 7px #1a1214, 0 0.5em 1.2em rgba(0, 0, 0, 0.5);
+}
+.apertura-testo[hidden] { display: none; }
+.apertura-testo .riquadro-testo { font-size: 1.05em; font-style: italic; }
+.apertura-testo .riquadro-conta { right: 5.4em; bottom: 0.6em; }
+.apertura-testo:not(.ultima-pagina)::after {
+  content: ""; position: absolute; right: 0.8em; bottom: 0.45em;
+  border: 0.42em solid transparent; border-top: 0.6em solid #7b2d26; border-bottom: 0;
+  animation: avanti 1.1s ease-in-out infinite;
+}
+@media (max-aspect-ratio: 4/3) {
+  .storia-tv.apertura { grid-template-columns: 1fr; justify-items: center; }
+  .apertura-ritratto .ritratto { --r: min(36vh, 60vw); }
+}
