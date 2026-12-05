@@ -48,6 +48,14 @@ const narratore = (() => {
   // callback checks "s === story" and the old ones fall silent.
   let story = null;
 
+  // Many voices of the browser (Chrome's "Google italiano", which is on the
+  // internet) never say which word they are on: no boundary events. Then we
+  // estimate it from the clock, at this many characters a second (an Italian
+  // voice at rate 0.95), never past the end of the sentence. Before the 5/12
+  // fix the box knew only where each sentence started, and on the TV the
+  // first few words were lit and the rest stayed dim until the next sentence.
+  const CARATTERI_AL_SECONDO = 14;
+
   // Short sentences are read together with the next one; with Google, after
   // the first piece (one sentence, to start at once) a piece can grow to
   // this many characters: fewer requests, no gaps.
@@ -177,10 +185,23 @@ const narratore = (() => {
         u.lang = "it-IT";
         if (voceScelta) u.voice = voceScelta;
         u.rate = 0.95;
-        u.onstart = () => { if (s === story) s.read = Math.max(s.read, inizio); };
-        // Dentro la frase: il browser segnala ogni parola pronunciata.
-        u.onboundary = (e) => { if (s === story) s.read = Math.max(s.read, inizio + e.charIndex); };
-        u.onend = () => { if (i === frasi.length - 1) fatto(); };
+        // Where the voice is: in the leading spaces, charIndex counts from the trimmed sentence.
+        const parte = inizio + (frase.length - frase.trimStart().length);
+        u.onstart = () => {
+          if (s !== story) return;
+          s.read = Math.max(s.read, inizio);
+          s.frase = { inizio: parte, fine: inizio + frase.trimEnd().length, da: performance.now(), parole: false };
+        };
+        // Dentro la frase: il browser segnala ogni parola pronunciata (se la voce lo sa fare).
+        u.onboundary = (e) => {
+          if (s !== story) return;
+          if (s.frase) s.frase.parole = true;
+          s.read = Math.max(s.read, parte + e.charIndex);
+        };
+        u.onend = () => {
+          if (s === story) { s.read = Math.max(s.read, inizio + frase.length); s.frase = null; }
+          if (i === frasi.length - 1) fatto();
+        };
         u.onerror = (e) => {
           // "interrupted" and "canceled" mean a new story or silence: not a stuck voice.
           if (e.error !== "interrupted" && e.error !== "canceled") s.muto = true;
@@ -335,7 +356,15 @@ const narratore = (() => {
     // How much of the story has been heard, from zero to one.
     get avanzamento() {
       if (!story) return 0;
-      return story.done ? 1 : Math.min(1, story.read / Math.max(1, story.text.length));
+      if (story.done) return 1;
+      let letto = story.read;
+      const f = story.frase;
+      // A voice without boundary events: the clock says how far into the sentence it is.
+      if (f && !f.parole) {
+        const stima = f.inizio + (performance.now() - f.da) / 1000 * CARATTERI_AL_SECONDO;
+        letto = Math.max(letto, Math.min(f.fine, stima));
+      }
+      return Math.min(1, letto / Math.max(1, story.text.length));
     },
     leggi,
     inizia,

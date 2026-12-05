@@ -162,3 +162,61 @@ def test_the_master_knows_the_pictures_of_the_story(client):
     folder.mkdir(parents=True)
     (folder / "la-bottega-del-giocattolaio.png").write_bytes(b"own")
     assert "la-bottega-del-giocattolaio" in master.stato_per_il_master(room)
+
+
+def corridor(title):
+    return {"titolo": title, "ambiente": "sotterraneo", "momento": "notte", "meteo": "sereno",
+            "luogo": "corridoio", "stagione": "autunno", "descrizione": "Un corridoio di pietra."}
+
+
+def test_a_new_place_of_the_same_kind_gets_a_picture_of_its_own(client, monkeypatch):
+    # Bug of 5/12: "Il corridoio dei topi" and then "La porta delle tre campane",
+    # both a corridor at night: the TV kept the same painting and only zoomed.
+    sent = fake_google(monkeypatch)
+    code, room = open_room(client)
+
+    async def go(title):
+        async def nothing(_):
+            return None
+        await master.esegui_strumento(room, "cambia_scena", corridor(title), nothing)
+        await asyncio.gather(*scenes._running)
+
+    asyncio.run(go("Il corridoio dei topi"))
+    first = room.scene_image
+    assert len(sent) == 1 and first["source"] == "libreria"
+    # The same place again (the tool called twice): nothing changes, nothing is paid.
+    asyncio.run(go("Il corridoio dei topi"))
+    assert len(sent) == 1 and room.scene_image == first
+    # Another place of the same kind: a new painting, not the same one.
+    asyncio.run(go("La porta delle tre campane"))
+    assert len(sent) == 2 and room.scene_image != first and room.scene_title == "La porta delle tre campane"
+    # With two corridors in the library, the next corridor takes the other one: no new painting.
+    asyncio.run(go("Il pozzo"))
+    assert len(sent) == 2 and room.scene_image["file"] == first["file"]
+
+
+def test_without_painting_the_old_picture_stays_for_a_new_place_of_the_same_kind(client, monkeypatch):
+    fake_google(monkeypatch)
+    code, room = open_room(client)
+    entry = scenes.add(PNG, "image/png", scenes.tags_of(corridor("x"), "sotterraneo", "notte", "sereno"), "", "a")
+    room.scene_ai = False
+    room.ambiente, room.momento, room.weather = "sotterraneo", "notte", "sereno"
+    asyncio.run(scenes.show(room, "Il corridoio dei topi", corridor("Il corridoio dei topi")))
+    asyncio.run(scenes.show(room, "La porta delle tre campane", corridor("La porta delle tre campane")))
+    assert room.scene_image == {"source": "libreria", "file": entry["file"]} and not scenes._running
+
+
+def test_a_place_reached_while_google_paints_is_painted_after(client, monkeypatch):
+    sent = fake_google(monkeypatch)
+    code, room = open_room(client)
+    room.ambiente, room.momento, room.weather = "sotterraneo", "notte", "sereno"
+
+    async def go():
+        await scenes.show(room, "Il corridoio dei topi", corridor("Il corridoio dei topi"))
+        await scenes.show(room, "La porta delle tre campane", corridor("La porta delle tre campane"))
+        assert room.scene_queued
+        while scenes._running:
+            await asyncio.gather(*list(scenes._running))
+
+    asyncio.run(go())
+    assert len(sent) == 2 and room.scene_image is not None and not room.scene_queued

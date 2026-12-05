@@ -136,7 +136,7 @@ def own_picture(id_campagna: str, title: str, place: str) -> str | None:
         return None
     files = {f.stem.lower(): f.name for f in sorted(folder.iterdir())
              if f.is_file() and f.suffix.lower() in IMAGE_TYPES}
-    for wanted in (campagne.da_nome_a_id(title), place):
+    for wanted in (campagne.da_nome_a_id(title) if title else "", place):
         if wanted and wanted in files:
             return files[wanted]
     return None
@@ -158,11 +158,12 @@ def score(entry: dict, tags: dict) -> int | None:
         + (entry.get("stagione") == tags["stagione"])
 
 
-def pick(tags: dict) -> dict | None:
+def pick(tags: dict, avoid: str | None = None) -> dict | None:
     """The best picture of the library, and among equals the one seen least
-    recently: with three variants of a tavern, every evening shows another one."""
+    recently: with three variants of a tavern, every evening shows another one.
+    avoid: a file not to choose (the picture on screen now)."""
     entries = load_index()
-    fitting = [(s, e) for e in entries if (s := score(e, tags)) is not None]
+    fitting = [(s, e) for e in entries if (s := score(e, tags)) is not None and e.get("file") != avoid]
     if not fitting:
         return None
     best = max(s for s, _ in fitting)
@@ -176,12 +177,21 @@ def variants(tags: dict) -> int:
     return sum(score(e, tags) is not None for e in load_index())
 
 
-def choose(id_campagna: str, title: str, tags: dict) -> dict | None:
-    """What to show for a scene: {"source": "campagna" or "libreria", "file": name}."""
-    own = own_picture(id_campagna, title, tags["luogo"])
-    if own:
+def choose(id_campagna: str, title: str, tags: dict, avoid: dict | None = None) -> dict | None:
+    """What to show for a scene: {"source": "campagna" or "libreria", "file": name}.
+
+    avoid: the picture on screen now. A new place must look new: a corridor
+    and then another corridor should not be the same painting (bug of 5/12).
+    Only a picture named after the title itself may stay, because it is that place.
+    """
+    avoided = (avoid or {}).get("file")
+    by_title = own_picture(id_campagna, title, "")
+    if by_title:
+        return {"source": "campagna", "file": by_title}
+    own = own_picture(id_campagna, "", tags["luogo"])
+    if own and not ((avoid or {}).get("source") == "campagna" and own == avoided):
         return {"source": "campagna", "file": own}
-    entry = pick(tags)
+    entry = pick(tags, avoid=avoided if (avoid or {}).get("source") == "libreria" else None)
     return {"source": "libreria", "file": entry["file"]} if entry else None
 
 
@@ -227,11 +237,11 @@ def prompt(description: str, tags: dict) -> str:
     return f"{STYLE}\nThe place: {place}.\nWhen: {setting or 'any time'}.\n{RULES}"
 
 
-async def generate(description: str, tags: dict, origin: str) -> dict:
-    """Asks Gemini for the picture of a place and puts it in the library."""
+async def paint_picture(text: str) -> tuple[bytes, str]:
+    """Asks Gemini for one 16:9 picture: the scenes and the key moments (app/moments.py)."""
     if not can_generate():
         raise SceneError("Manca la chiave di Google: aggiungi GEMINI_API_KEY nel file .env.")
-    parts = [{"text": prompt(description[:DESCRIPTION_LIMIT], tags)}]
+    parts = [{"text": text}]
     answer = None
     for options in IMAGE_OPTIONS:
         body = {"contents": [{"parts": parts}],
@@ -243,14 +253,26 @@ async def generate(description: str, tags: dict, origin: str) -> dict:
         if not (answer.status_code == 400 and portraits.refuses_options(answer.text)):
             break
     if answer.status_code != 200:
-        log.warning("Scena non creata, Google ha risposto %s: %s", answer.status_code, answer.text[:500])
+        log.warning("Immagine non creata, Google ha risposto %s: %s", answer.status_code, answer.text[:500])
         raise SceneError(f"Google ha risposto {answer.status_code} ({model()}).")
     image, mime = portraits.first_image(answer.json())
     if image is None:
         raise SceneError("Google non ha restituito un'immagine.")
+    return image, mime
+
+
+async def generate(description: str, tags: dict, origin: str) -> dict:
+    """Asks Gemini for the picture of a place and puts it in the library."""
+    image, mime = await paint_picture(prompt(description[:DESCRIPTION_LIMIT], tags))
     entry = add(image, mime, tags, description[:DESCRIPTION_LIMIT], origin)
     log.info("Scena dipinta: %s (%s), circa %.3f dollari.", entry["file"], model(), price())
     return entry
+
+
+def count_cost(stanza) -> None:
+    """One more picture in the bill of the evening, in the scenes' line."""
+    stanza.costi["scene"] = stanza.costi.get("scene", 0) + 1
+    stanza.costi["dollari_scene"] = round(stanza.costi.get("dollari_scene", 0.0) + price(), 4)
 
 
 # The room ----------------------------------------------------------------
@@ -259,50 +281,72 @@ async def generate(description: str, tags: dict, origin: str) -> dict:
 _running: set = set()
 
 
+def allowed(stanza) -> bool:
+    """May Google paint for this room? Not without AI (chosen at the door of the
+    Locanda), not with the painted scenes off, not without the key."""
+    return bool(getattr(stanza, "ai", True) and stanza.scene_ai and can_generate())
+
+
 async def show(stanza, title: str, data: dict) -> None:
     """A new place: a picture at once if there is one, else one is painted in the
     background and arrives on the TV when ready. Nothing waits for it."""
     tags = tags_of(data, stanza.ambiente, stanza.momento, stanza.weather)
-    if tags == stanza.scene_tags and stanza.scene_image is not None:
-        return  # the same kind of place: the picture stays, no flicker
+    if tags == stanza.scene_tags and title == stanza.scene_title and stanza.scene_image is not None:
+        return  # the same place again: the picture stays, no flicker
+    before = stanza.scene_image
     stanza.scene_tags = tags
+    stanza.scene_title = title
     stanza.scene_description = str(data.get("descrizione") or "")[:DESCRIPTION_LIMIT]
+    fresh = choose(stanza.campagna, title, tags, avoid=before)
+    if fresh is not None:
+        stanza.scene_image = fresh
+        stanza.scene_queued = False  # a picture painting for an older place is not needed now
+        return
+    # Nothing new fits. The picture of before, if it fits this place too,
+    # stays on screen while Google paints a new one; without Google it stays
+    # for good (better than the drawn background).
     stanza.scene_image = choose(stanza.campagna, title, tags)
-    if stanza.scene_image is None:
-        paint(stanza)
+    paint(stanza, force=True)
 
 
 def paint(stanza, force: bool = False) -> bool:
     """Starts painting the current scene, if allowed. False if it does not start."""
-    # Without AI (chosen at the door of the Locanda) nothing is painted: the drawn backgrounds.
-    if not (getattr(stanza, "ai", True) and stanza.scene_ai and can_generate() and stanza.scene_tags) or stanza.scene_pending:
+    if not (allowed(stanza) and stanza.scene_tags):
         return False
     if not force and stanza.scene_image is not None:
         return False
-    task = asyncio.create_task(_paint(stanza, dict(stanza.scene_tags), stanza.scene_description))
+    if stanza.scene_pending:
+        # Google is still painting the place before: this one comes right after.
+        stanza.scene_queued = True
+        return False
+    # Pending at once, not when the task starts: two calls in a row paint one picture.
+    stanza.scene_pending = True
+    task = asyncio.create_task(_paint(stanza, dict(stanza.scene_tags), stanza.scene_title, stanza.scene_description))
     _running.add(task)
     task.add_done_callback(_running.discard)
     return True
 
 
-async def _paint(stanza, tags: dict, description: str) -> None:
-    stanza.scene_pending = True
+async def _paint(stanza, tags: dict, title: str, description: str) -> None:
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     try:
         entry = await generate(description, tags, stanza.campagna)
     except SceneError as error:
         log.warning("Scena non dipinta: %s", error)
-        stanza.scene_pending = False
+        stanza.scene_pending = stanza.scene_queued = False
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         return
-    stanza.costi["scene"] = stanza.costi.get("scene", 0) + 1
-    stanza.costi["dollari_scene"] = round(stanza.costi.get("dollari_scene", 0.0) + price(), 4)
+    count_cost(stanza)
     stanza.scene_pending = False
+    queued, stanza.scene_queued = stanza.scene_queued, False
     # The group may have moved on while Google was painting: the picture stays
     # in the library for next time, but the TV shows it only if it is still here.
-    if stanza.scene_tags == tags:
+    if stanza.scene_tags == tags and stanza.scene_title == title:
         stanza.scene_image = {"source": "libreria", "file": entry["file"]}
         # The comic of the evening gets the picture too.
         evening_comic.picture_arrived(stanza)
+    elif queued:
+        # The new place asked for its picture while this one was being painted.
+        paint(stanza, force=True)
     stanza.salva()
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})

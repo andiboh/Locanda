@@ -458,7 +458,10 @@ pagamento.
   tutto schermo, come una tavola di fumetto, con il paragrafo seguente come didascalia e una
   scritta grande facoltativa; si chiude quando quel paragrafo è stato letto, o con un
   tocco. Se nella cartella `momenti/` della campagna c'è un'immagine con quel nome la
-  pagina la mostra, altrimenti usa la scena stessa, molto vicina. I momenti pronti sono
+  pagina la mostra. Altrimenti, con le scene dipinte accese, l'immagine del momento si chiede
+  a Gemini appena il suo paragrafo è completo nel racconto in streaming, e si salva in
+  `momenti/` (lo stesso momento non costa mai due volte); finché non arriva la pagina usa la
+  scena stessa, molto vicina, e poi l'immagine compare in dissolvenza. I momenti pronti sono
   nello stato della stanza e nello stato che riceve il master. Le indicazioni stanno nel
   testo e non sono strumenti perché uno strumento si esegue solo dopo che il modello ha
   finito di scrivere: la telecamera arriverebbe in ritardo sulla voce. Così invece non
@@ -481,13 +484,19 @@ pagamento.
   storie, con un indice JSON delle etichette. Tipo di luogo e momento devono coincidere, la
   stagione pure se entrambe la dicono; meteo e ambiente danno solo punti. A parità vince
   l'immagine vista meno di recente, così le varianti dello stesso luogo si alternano.
-  L'abbinamento è codice, quindi gratis. Se non c'è niente, l'immagine si chiede a Google
+  L'abbinamento è codice, quindi gratis. Un **titolo nuovo è un luogo nuovo**: anche con le
+  stesse etichette (due corridoi di notte) la scena non tiene l'immagine di prima, ne prende
+  un'altra dalla libreria o ne fa dipingere una, e intanto lascia quella vecchia; solo
+  senza Gemini la vecchia resta. Se il gruppo cambia luogo mentre Google sta ancora
+  dipingendo, il luogo nuovo si mette in coda e viene dipinto subito dopo. Se non c'è niente, l'immagine si chiede a Google
   Gemini in 16:9 (stessa chiave dei ritratti, modello a parte con `LOCANDA_MODELLO_SCENE`)
   **in sottofondo**: il gioco non aspetta, la TV tiene lo sfondo SVG disegnato e fa
   dissolvere l'immagine quando arriva. Se Google non risponde o il credito è finito, resta
   il disegno. Ogni immagine nuova entra nella libreria, quindi crearne una diventa sempre più
   raro. Dalle impostazioni della partita le scene dipinte si spengono, e un pulsante chiede
-  un'altra variante del luogo. Il costo ha una voce sua nel conto ("scene", in `costi.md` e
+  un'altra variante del luogo. Durante il gioco con il riquadro di dialogo la scena non ha
+  velo sopra, codice della stanza e pulsanti si fanno piccoli e trasparenti, e un tocco
+  sull'immagine nasconde tutto per guardarla ("guarda la scena"). Il costo ha una voce sua nel conto ("scene", in `costi.md` e
   sulla TV a fine serata). Le immagini mostrano solo luoghi, mai personaggi: così la stessa
   taverna serve a ogni storia.
 - **Fumetto della serata** (`app/evening_comic.py`, `app/static/fumetto.html`): durante il
