@@ -1134,3 +1134,54 @@ body:has(main.tv.vista-cinema) .sfondo-scena:has(.visibile .scena-dipinta)::afte
 .fine-fumetto[hidden] { display: none; }
 .fine-fumetto img { width: 11em; height: 11em; background: #fff; border-radius: 0.3em; padding: 0.3em; flex: none; }
 .fine-fumetto-titolo { font-size: 1.5em; color: var(--accento); }
+
+/* ---- The scene on the phone (static/phone_screen.js) ---------------------- */
+.striscia-scena { position: relative; height: 34vw; max-height: 15em; min-height: 7em; overflow: hidden;
+  border-radius: var(--raggio, 0.5em); border: 2px solid var(--bordo); margin-bottom: 0.6em; cursor: pointer;
+  background: #120d0a; }
+.striscia-scena[hidden] { display: none; }
+.sfondo-telefono { position: absolute; inset: 0; }
+.sfondo-telefono .strato-sfondo { transform: none; }
+.titolo-striscia { position: absolute; left: 0.5em; top: 0.5em; margin: 0; z-index: 1; font-size: 0.9em;
+  padding: 0.1em 0.6em; border-radius: 0.3em; background: rgba(20, 14, 18, 0.72); border: 2px solid #eadbc0;
+  color: #eadbc0; max-width: calc(100% - 1em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titolo-striscia:empty { display: none; }
+.tocca-a-voi { position: absolute; right: 0.5em; bottom: 0.5em; margin: 0; z-index: 1;
+  font-family: Bangers, Impact, sans-serif; font-size: 1.15em; letter-spacing: 0.04em; color: #f6d860;
+  padding: 0.05em 0.5em; background: #8b3a1e; border: 2px solid #1a1214; border-radius: 0.3em;
+  transform: rotate(-3deg); animation: respiro 1.6s ease-in-out infinite; }
+.tocca-a-voi[hidden] { display: none; }
+.striscia-scena.di-turno { border-color: var(--accento); box-shadow: 0 0 0 3px var(--accento); }
+
+.schede-telefono { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 0.3em; margin-bottom: 0.6em; padding: 0.3em; background: var(--sfondo); border-radius: var(--raggio, 0.5em); }
+.schede-telefono[hidden] { display: none; }
+.schede-telefono button { padding: 0.5em 0.2em; font-size: 0.95em; background: transparent;
+  color: var(--testo); border: 2px solid var(--bordo); }
+.schede-telefono button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento);
+  border-color: var(--accento); }
+/* A tab only hides what belongs to the other two: the page is the same. */
+#gioco[data-tab="racconto"] [data-schede]:not([data-schede~="racconto"]),
+#gioco[data-tab="scheda"] [data-schede]:not([data-schede~="scheda"]),
+#gioco[data-tab="inventario"] [data-schede]:not([data-schede~="inventario"]) { display: none !important; }
+.apri-piccola-tv { float: right; margin: -0.2em 0 0.4em 0.6em; }
+
+/* The small TV: the scene on the whole screen, 16:9, with the dialogue box. */
+.piccola-tv { position: fixed; inset: 0; z-index: 40; background: #000; overflow: hidden; font-size: 4.2vmin; }
+.piccola-tv[hidden] { display: none; }
+body.con-piccola-tv { overflow: hidden; }
+.piccola-tv .sfondo-telefono { inset: 0; margin: auto; aspect-ratio: 16 / 9; max-width: 100%; max-height: 100%;
+  width: 100%; height: auto; top: 50%; transform: translateY(-50%); bottom: auto; }
+.piccola-tv .titolo-striscia { font-size: 0.8em; }
+.riquadro-telefono { position: absolute; left: 0.4em; right: 0.4em; bottom: 0.4em; margin: 0; z-index: 2;
+  min-height: 0; padding: 0.4em 2em 0.4em 0.6em; gap: 0.6em; box-shadow: 0 0 0 2px #eadbc0, 0 0 0 5px #1a1214; }
+.riquadro-telefono .riquadro-ritratto .ritratto { --r: 3.2em; }
+.riquadro-telefono .riquadro-testo { font-size: 0.95em; min-height: 0; }
+.riquadro-telefono .riquadro-conta { right: 4em; font-size: 0.6em; }
+.esci-piccola-tv { position: absolute; top: 0.4em; right: 0.4em; z-index: 3; width: 2.2em; height: 2.2em;
+  padding: 0; border-radius: 50%; font-size: 1em; background: rgba(20, 14, 18, 0.75); color: #eadbc0;
+  border: 2px solid #eadbc0; }
+.gira-telefono { position: absolute; top: 0.6em; left: 50%; transform: translateX(-50%); margin: 0; z-index: 2;
+  font-size: 0.75em; color: #eadbc0; background: rgba(20, 14, 18, 0.75); padding: 0.2em 0.7em; border-radius: 1em; }
+@media (orientation: landscape) { .gira-telefono { display: none; } }
+@media (orientation: portrait) { .piccola-tv { font-size: 3.6vmax; } .piccola-tv .titolo-striscia { top: 2.6em; } }
