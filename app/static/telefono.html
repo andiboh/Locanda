@@ -155,8 +155,14 @@
         <p id="tempo-azione" class="conto-alla-rovescia piccolo" hidden></p>
         <textarea id="testo" maxlength="500" placeholder="Scrivi qui la tua azione"></textarea>
         <div class="pulsanti">
+          <!-- The microphone (static/microphone.js): the words go in the box, then Invia -->
+          <button type="button" id="microfono" class="secondario microfono" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7"/></svg>
+            <span class="etichetta-microfono">Parla</span>
+          </button>
           <button type="submit">Invia</button>
         </div>
+        <p id="nota-microfono" class="nota-microfono piccolo" role="status" hidden></p>
         <p id="nota-dadi" class="tenue piccolo">I dadi li tiri quando te lo chiede il master: compare una finestra con il dado.</p>
         <!-- Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui -->
         <div id="dadi-liberi" class="dadi-liberi" hidden></div>
@@ -216,6 +222,7 @@
   <script src="/static/narratore.js"></script>
   <script src="/static/mappa.js"></script>
   <script src="/static/comic.js"></script>
+  <script src="/static/microphone.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
@@ -717,6 +724,10 @@
       let attivo = chiave;       // whose sheet is shown, and who speaks
       let ultimoStato = null;
       let infoStanza = null;     // from /api/stanze: can the master write sheets?
+      const microphone = createMicrophone({
+        button: document.getElementById("microfono"), field: document.getElementById("testo"),
+        note: document.getElementById("nota-microfono"), roomCode: codice,
+      });
       const myTeam = (stato) => (stato.teams || []).find((t) => t.id === teamId);
       const mine = (k) => (teamId ? (myTeam(ultimoStato || {})?.membri || []).includes(k) : k === chiave);
       const nameOf = (k) => (ultimoStato && ultimoStato.personaggi[k] ? ultimoStato.personaggi[k].nome : k);
@@ -991,6 +1002,7 @@
         nota.hidden = !avviso;
         document.getElementById("testo").disabled = !!avviso;
         document.querySelector("#azione button[type=submit]").disabled = !!avviso;
+        microphone.refresh();
         // The safety net: how long is left to answer.
         countdownEnd = stato.countdown === null || stato.countdown === undefined
           ? null : Date.now() + stato.countdown * 1000;
@@ -1025,6 +1037,7 @@
         const messaggio = teamId ? { tipo: "azione", testo, chi: attivo } : { tipo: "azione", testo };
         if (testo && canale.invia(messaggio)) {
           campo.value = "";
+          microphone.sent();
         }
       });
 

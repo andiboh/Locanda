@@ -89,8 +89,11 @@ def storia_coerente(storia: list) -> list:
 
 
 def costi_vuoti() -> dict:
+    # "dollari" is only the master (Claude). The other services have their own
+    # lines, so the bill says who spent what: portraits and listening by Google
+    # Gemini, the characters read by the Google voice.
     return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
-            "caratteri_voce": 0}
+            "caratteri_voce": 0, "ritratti": 0, "dollari_ritratti": 0.0, "ascolti": 0, "dollari_ascolto": 0.0}
 
 
 @dataclass

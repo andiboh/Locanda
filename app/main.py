@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -392,7 +392,8 @@ async def make_portrait(codice: str, richiesta: PortraitRequest):
     except portraits.PortraitError as error:
         raise HTTPException(status_code=502 if richiesta.modo != "carica" else 400, detail=str(error))
     if costo:
-        stanza.costi["dollari"] = round(stanza.costi["dollari"] + costo, 4)
+        # The portraits have their own line in the bill: "dollari" is only the master.
+        stanza.costi["dollari_ritratti"] = round(stanza.costi.get("dollari_ritratti", 0.0) + costo, 4)
         stanza.costi["ritratti"] = stanza.costi.get("ritratti", 0) + 1
         stanza.salva()
     return {"bozza": key, "versione": version, "costo": costo}
@@ -599,6 +600,10 @@ def leggi_stanza(codice: str, richiesta: Request):
         # Si possono creare personaggi nuovi finche' la sessione non comincia.
         "creazione_aperta": not stanza.iniziata,
         "master_crea_schede": master is not None,
+        # The microphone: can the server write down a recording, for the phones
+        # whose browser cannot? And does the house want it always (LOCANDA_ASCOLTO=google)?
+        "ascolto_google": listening.available(),
+        "ascolto_sempre_google": listening.always_google(),
     }
 
 
@@ -698,6 +703,30 @@ async def bring_traveller(codice: str, richiesta: Traveller):
 @app.get("/api/stanze/{codice}/costi")
 def costi_stanza(codice: str):
     return trova_o_404(codice).costi
+
+
+@app.post("/api/stanze/{codice}/ascolta")
+async def listen(codice: str, richiesta: Request, secondi: float = 0):
+    """A spoken action recorded on a phone, written down by Gemini (see app/listening.py).
+
+    The body is the audio itself, with its type in Content-Type. The answer is
+    only the text: the phone puts it in the box, and the player sends it.
+    """
+    stanza = room_or_404(codice)
+    if int(richiesta.headers.get("content-length") or 0) > listening.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "Registrazione troppo lunga: dillo in poche frasi.")
+    if listening.google_type(richiesta.headers.get("content-type", "")) is None:
+        raise HTTPException(415, "Questo telefono registra in un formato che Google non legge.")
+    audio = await richiesta.body()
+    try:
+        testo, output_tokens = await listening.transcribe(audio, richiesta.headers.get("content-type", ""))
+    except listening.ListeningError as error:
+        raise HTTPException(502 if listening.available() else 409, str(error)) from error
+    seconds = min(max(secondi, 0), listening.MAX_SECONDS)
+    stanza.costi["dollari_ascolto"] = round(stanza.costi.get("dollari_ascolto", 0.0)
+                                            + listening.price(seconds, output_tokens), 6)
+    stanza.costi["ascolti"] = stanza.costi.get("ascolti", 0) + 1
+    return {"testo": testo}
 
 
 class RichiestaVoce(BaseModel):
@@ -1702,6 +1731,10 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         # Il costo della serata va in costi.md, poi il contatore riparte da zero.
         costo = round(stanza.costi["dollari"], 4)
         caratteri_voce = stanza.costi.get("caratteri_voce", 0)
+        bill = {"costo_ritratti": round(stanza.costi.get("dollari_ritratti", 0.0), 4),
+                "ritratti": stanza.costi.get("ritratti", 0),
+                "costo_ascolto": round(stanza.costi.get("dollari_ascolto", 0.0), 4),
+                "ascolti": stanza.costi.get("ascolti", 0)}
         campagne.registra_costo_serata(stanza.campagna, stanza.sessione, stanza.master, stanza.costi)
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
@@ -1723,7 +1756,7 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         # Gli schermi tornano alla pagina iniziale: la serata e' finita.
         await stanza.trasmetti({"tipo": "sessione_chiusa", "sessione": stanza.sessione,
                                 "conclusa": stanza.conclusa, "costo": costo, "giocata": True,
-                                "caratteri_voce": caratteri_voce})
+                                "caratteri_voce": caratteri_voce, **bill})
 
 
 async def write_prologue(stanza: Stanza) -> None:

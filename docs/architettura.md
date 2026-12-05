@@ -327,7 +327,7 @@ e non va su Git:
 - `riassunti.md`: un riassunto per serata, da cui riparte la sessione successiva;
 - `salvataggio.json`: lo stato della partita, scritto dopo ogni azione;
 - `master.json`: la preparazione per il master umano, quando c'è;
-- `costi.md`: il costo di ogni serata.
+- `costi.md`: il costo di ogni serata, una colonna per servizio (master, ritratti, ascolto, voce).
 
 Le ambientazioni pronte stanno in `esempi/ambientazioni/`, una cartella ciascuna con gli
 stessi file. Aggiungerne una non richiede codice: **i dati descrivono, il codice legge**.
@@ -436,6 +436,30 @@ una soglia gratuita mensile ampia).
 
 Se il servizio esterno non risponde, la TV passa da sola alla voce del browser.
 
+## Il microfono sul telefono
+
+Accanto a "Invia" c'è il pulsante **Parla**: si tocca, si dice l'azione, si tocca "Ho
+finito". Le parole compaiono nella casella dell'azione e non partono da sole: chi gioca
+(o il genitore, per i più piccoli) le legge, le corregge se serve e preme Invia. È la
+stessa strada dell'azione scritta, quindi turni, squadre e tempo massimo valgono uguali.
+
+- **Due modi di ascoltare**, scelti da soli (`static/microphone.js`). Di solito ascolta
+  il browser del telefono con il suo riconoscimento vocale (Chrome su Android, Safari su
+  iPhone): gratis, e le parole appaiono mentre si parla. Dove il browser non sa farlo
+  (Firefox, i browser dentro le app che leggono i QR, un iPhone con Siri spenta, che
+  risponde `service-not-allowed`), il telefono registra fino a trenta secondi di audio e
+  lo manda al server, che lo fa trascrivere a Gemini (`app/listening.py`) con la stessa
+  chiave dei ritratti. Con `LOCANDA_ASCOLTO=google` nel `.env` si usa Gemini per tutti,
+  per esempio se capisce meglio le voci dei bambini.
+- **Serve un indirizzo sicuro.** Il browser concede il microfono solo alle pagine https
+  (o a `localhost`). Il tunnel è https; l'indirizzo di casa `http://192.168...` no: lì il
+  pulsante spiega di usare il microfono della tastiera.
+- **Il server accetta poco.** Solo tipi audio che Google legge (WebM, MP4/M4A, OGG,
+  WAV...), al massimo due megabyte, e solo per una stanza aperta. La risposta è il testo
+  e basta: il server non lo inoltra al master, lo fa il telefono con Invia.
+- Una trascrizione costa una frazione di centesimo (Google conta 32 token al secondo di
+  audio) e finisce nel conto della serata in una riga sua.
+
 ## Sicurezza
 
 La Locanda nasce per la rete di casa, ma è pensata per poter uscire su internet.
@@ -479,6 +503,13 @@ verificano sulla documentazione aggiornata.
 
 ## Costi misurati
 
+Il conto di ogni stanza tiene separati i servizi: `dollari` è solo il master Claude;
+`dollari_ritratti` e `ritratti` sono le immagini di Gemini; `dollari_ascolto` e `ascolti`
+le azioni trascritte da Gemini; `caratteri_voce` quanto ha letto la voce di Google. A fine
+serata la TV li mostra in righe distinte e `costi.md` ha una colonna per ciascuno, più il
+totale. Le righe scritte prima di questa divisione hanno solo il totale, che poteva
+includere i ritratti.
+
 Una demo di mezz'ora con il master pieno è costata circa trenta centesimi di dollaro, in
 ventidue chiamate. La maggior parte dei token in ingresso viene letta dalla cache, che
 costa un ventesimo del prezzo normale; il costo principale è il testo scritto dal
@@ -499,6 +530,7 @@ app/
   campagne.py      cartelle delle campagne, salvataggi e riassunti
   mappa.py         generazione delle mappe e movimento sulla griglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
+  listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
   travellers.py    i viandanti che tornano da un'altra avventura

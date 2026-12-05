@@ -462,6 +462,15 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 .modulo-azione { display: grid; gap: 0.6em; }
 .modulo-azione textarea { min-height: 4.5em; resize: vertical; }
 .pulsanti { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; }
+/* The microphone (telefono.html): big, with an icon, red and pulsing while it listens. */
+button.microfono { display: inline-flex; align-items: center; justify-content: center; gap: 0.45em; }
+button.microfono svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+button.microfono svg rect { fill: currentColor; }
+button.microfono.ascolta { background: #b3261e; border-color: #b3261e; color: #fff; animation: ascolta 1.2s ease-in-out infinite; }
+@keyframes ascolta { 50% { box-shadow: 0 0 0 0.45em rgba(179, 38, 30, 0.25); } }
+@media (prefers-reduced-motion: reduce) { button.microfono.ascolta { animation: none; } }
+.nota-microfono { margin: 0; }
+.nota-microfono.errore-microfono { color: var(--rosso); }
 .pulsanti button { padding: 0.7em 0.4em; }
 /* Nel modulo dell'azione c'e' solo Invia: largo quanto il riquadro. */
 .modulo-azione .pulsanti { grid-template-columns: 1fr; }
