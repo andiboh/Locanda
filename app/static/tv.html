@@ -187,7 +187,17 @@
     <p id="fine-titolo">Sessione chiusa e salvata.</p>
     <p id="fine-testo" class="tenue">Il master ha scritto il riassunto: la prossima volta si riparte da lì.</p>
     <p id="fine-costo" class="tenue piccolo"></p>
-    <p class="tenue piccolo">Torniamo alla pagina iniziale...</p>
+    <!-- The comic of the evening (app/evening_comic.py): a QR for the phones. -->
+    <div id="fine-fumetto" class="fine-fumetto" hidden>
+      <img id="fine-fumetto-qr" alt="Codice QR del fumetto della serata">
+      <div>
+        <p class="fine-fumetto-titolo">Il fumetto della serata è pronto!</p>
+        <p class="tenue">Inquadrate il codice con il telefono per tenerlo, o aprite la pagina qui.</p>
+        <p><a id="fine-fumetto-link" class="pulsante-link" target="_blank">Apri il fumetto</a>
+           <a href="/" class="pulsante-link secondario">Torna alla Locanda</a></p>
+      </div>
+    </div>
+    <p id="fine-ritorno" class="tenue piccolo">Torniamo alla pagina iniziale...</p>
   </div>
 
   <button id="chiudi" class="secondario chiudi-sessione">Chiudi la sessione</button>
@@ -1398,7 +1408,16 @@
             ` La voce di Google ha letto ${messaggio.caratteri_voce.toLocaleString("it-IT")} caratteri.`;
         }
         document.getElementById("fine-sessione").hidden = false;
-        setTimeout(() => { window.location.href = "/"; }, 8000);
+        if (messaggio.fumetto) {
+          // With a comic the TV stays here: people need time to scan the code.
+          const [, , campaign, session] = messaggio.fumetto.split("/");
+          document.getElementById("fine-fumetto-qr").src = `/api/campagne/${campaign}/fumetti/${session}/qr`;
+          document.getElementById("fine-fumetto-link").href = messaggio.fumetto;
+          document.getElementById("fine-fumetto").hidden = false;
+          document.getElementById("fine-ritorno").hidden = true;
+        } else {
+          setTimeout(() => { window.location.href = "/"; }, 8000);
+        }
       }
     });
     Musica.collegaPulsanti();

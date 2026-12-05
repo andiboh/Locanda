@@ -453,6 +453,19 @@ pagamento.
   un'altra variante del luogo. Il costo ha una voce sua nel conto ("scene", in `costi.md` e
   sulla TV a fine serata). Le immagini mostrano solo luoghi, mai personaggi: così la stessa
   taverna serve a ogni storia.
+- **Fumetto della serata** (`app/evening_comic.py`, `app/static/fumetto.html`): durante il
+  gioco la stanza tiene un piccolo **registro della serata** (`scene_log`), separato dal
+  diario che viene accorciato e svuotato: una voce per ogni luogo nuovo, con l'immagine
+  mostrata, la prima frase del master, le battute dei personaggi e qualche azione dei
+  giocatori, e una voce per ogni momento chiave. Alla chiusura della sessione il registro
+  diventa una pagina di vignette. Con Claude una chiamata breve al modello economico sceglie
+  da quattro a dieci vignette, dà un titolo alla serata e scrive le didascalie; il codice
+  controlla la risposta (solo vignette esistenti, solo battute dette davvero). Senza modello,
+  o se la chiamata fallisce, la pagina la fa il codice gratis. Si salva in
+  `campagne/<id>/fumetti/sessione-N.json` e si apre su `/fumetto/<campagna>/<sessione>`;
+  la TV mostra un QR per i telefoni, che hanno anche un pulsante, e la pagina si salva come
+  PDF dalla stampa del browser. Riusa le immagini che ci sono già (scene, momenti, ritratti),
+  quindi non costa nessuna immagine nuova.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

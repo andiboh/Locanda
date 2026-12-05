@@ -1124,3 +1124,13 @@ body.in-momento .riquadro, body.in-momento main.tv > header, body.in-momento .so
 body:has(main.tv.vista-riquadro) .sfondo-scena:has(.visibile .scena-dipinta)::after,
 body:has(main.tv.vista-cinema) .sfondo-scena:has(.visibile .scena-dipinta)::after { opacity: 0.12; }
 #scene-tv button[disabled] { opacity: 0.6; cursor: progress; }
+
+/* ---- The comic of the evening on the end screens (app/evening_comic.py) ---- */
+.pulsante-link { display: inline-block; padding: 0.45em 1em; border-radius: var(--raggio, 0.4em);
+  background: var(--accento); color: var(--su-accento); text-decoration: none; font-weight: 600; margin: 0.2em; }
+.pulsante-link.secondario { background: transparent; color: var(--accento); border: 0.1em solid var(--accento); }
+.fine-fumetto { display: flex; gap: 1em; align-items: center; justify-content: center; text-align: left;
+  margin: 0.6em auto 0; font-size: 0.55em; max-width: 46em; }
+.fine-fumetto[hidden] { display: none; }
+.fine-fumetto img { width: 11em; height: 11em; background: #fff; border-radius: 0.3em; padding: 0.3em; flex: none; }
+.fine-fumetto-titolo { font-size: 1.5em; color: var(--accento); }
