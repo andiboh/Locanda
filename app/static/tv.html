@@ -143,8 +143,17 @@
         <button id="tira-al-posto" class="secondario piccolo">Tira al suo posto</button>
       </p>
       <p id="conclusa" class="conclusa" hidden>Avventura conclusa. Premete "Chiudi la sessione" per salvarla.</p>
-      <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
-      <p id="turno" class="pensa" hidden></p>
+      <!-- Pieraldo leafs through his book while he thinks, and slowly while he waits for you -->
+      <div class="pieraldo-riga">
+        <div id="pieraldo-libro" class="pieraldo-libro" aria-hidden="true" hidden>
+          <span class="pieraldo-ritratto"></span>
+          <span class="libro"><span class="pagina sinistra"></span><span class="pagina destra"></span><span class="pagina gira"></span></span>
+        </div>
+        <div class="pieraldo-testi">
+          <p id="pensa" class="pensa" hidden>Il master sta pensando...</p>
+          <p id="turno" class="pensa" hidden></p>
+        </div>
+      </div>
       <p id="attiva-voce" class="attiva-voce" hidden>Toccate lo schermo per sentire la voce del master.</p>
     </div>
   </main>
@@ -207,6 +216,9 @@
       } else if (voce.tipo === "master") {
         // Like a comic: narration in captions, characters in balloons with their portrait.
         const segments = Comic.renderStory(p, voce.testo);
+        // The words as the master wrote them: the comic changes textContent,
+        // and the scrolling needs to ask the voice whether it reads this text.
+        p.dataset.testo = voce.testo;
         // Only the latest story shows the master's portrait: the older ones are just text.
         diario.querySelectorAll(".voce.master.ultima").forEach((e) => e.classList.remove("ultima"));
         p.classList.add("ultima");
@@ -288,7 +300,7 @@
       const durata = (parole / PAROLE_AL_SECONDO) * 1000;
       const inizio = Date.now();
       scorrimento = setInterval(() => {
-        const conLaVoce = narratore.staLeggendo(racconto.textContent);
+        const conLaVoce = narratore.staLeggendo(racconto.dataset.testo);
         const letto = conLaVoce ? narratore.avanzamento : Math.min(1, (Date.now() - inizio) / durata);
         const punto = racconto.offsetTop + letto * racconto.offsetHeight;
         const obiettivo = Math.max(racconto.offsetTop, punto - diario.clientHeight / 3);
@@ -304,8 +316,76 @@
     let tiroInAttesa = null;
     function mostraMasterAlLavoro(attivo) {
       masterAlLavoro = attivo;
-      // Mentre il master aspetta un dado non "pensa": aspetta voi.
-      document.getElementById("pensa").hidden = !attivo || tiroInAttesa !== null;
+      // Mentre il master aspetta un dado non "pensa": aspetta voi. And while
+      // his story is arriving he is not thinking either: he is telling it.
+      document.getElementById("pensa").hidden = !attivo || tiroInAttesa !== null || live !== null;
+      aggiornaPieraldo();
+    }
+
+    // Pieraldo and his book, next to "sta pensando" or to whose turn it is:
+    // quick pages while he thinks, slow ones while he waits for you.
+    function aggiornaPieraldo() {
+      const pensa = !document.getElementById("pensa").hidden;
+      const aspetta = !document.getElementById("turno").hidden;
+      const box = document.getElementById("pieraldo-libro");
+      box.hidden = !pensa && !aspetta;
+      box.classList.toggle("aspetta", !pensa && aspetta);
+      const nome = (ultimoStato && ultimoStato.master_name) || "";
+      document.getElementById("pensa").textContent = nome
+        ? `${nome} sfoglia il suo libro delle storie...` : "Il master sta pensando...";
+      // The portrait: drawn again only when the master's image changes.
+      const firma = `${nome}|${JSON.stringify(((ultimoStato && ultimoStato.portraits) || {}).master)}`;
+      if (box.dataset.firma !== firma) {
+        box.dataset.firma = firma;
+        box.querySelector(".pieraldo-ritratto").replaceChildren(Comic.portrait(nome || "Master", true));
+      }
+    }
+
+    // The live story (app/story_stream.py): the master's text arrives a few
+    // sentences at a time while he writes it. It goes in its own element at
+    // the bottom of the diary, and the voice starts reading at once. When the
+    // piece is complete the usual "voce" event arrives with the same number
+    // in "live": the element makes way for the final one, the voice goes on.
+    let live = null;  // { id, el }
+    function mostraRaccontoInArrivo(messaggio) {
+      if (messaggio.annullato) {
+        if (live && live.id === messaggio.id) {
+          live.el.remove();
+          live = null;
+          narratore.zitto();
+        }
+        return;
+      }
+      const nuovo = !live || live.id !== messaggio.id;
+      if (nuovo) {
+        if (live) live.el.remove();
+        const el = document.createElement("div");
+        el.className = "voce master in-arrivo";
+        live = { id: messaggio.id, el };
+        narratore.inizia(messaggio.testo);
+        DiceShow.hurry();
+      } else {
+        narratore.aggiorna(messaggio.testo);
+      }
+      const segments = Comic.renderStory(live.el, messaggio.testo);
+      live.el.dataset.testo = messaggio.testo;
+      attaccaRaccontoInArrivo();
+      if (narratore.staLeggendo(messaggio.testo)) {
+        Atmosphere.followVoice(segments, messaggio.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
+      }
+      mostraMasterAlLavoro(masterAlLavoro);
+      document.getElementById("turno").hidden = true;
+      aggiornaPieraldo();
+      // A new piece is framed from its start; a longer one keeps scrolling with the voice.
+      if (nuovo || (!manualScroll && !scorrimento)) inquadra();
+    }
+    // The live element is always the last of the diary, and the latest story.
+    function attaccaRaccontoInArrivo() {
+      if (!live) return;
+      diario.querySelectorAll(".voce.master.ultima").forEach((e) => e.classList.remove("ultima"));
+      live.el.classList.add("ultima");
+      if (diario.lastElementChild !== live.el) diario.append(live.el);
+      while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
     }
 
     // A chi tocca: "Franco, Luna: scrivete le vostre azioni", e quanti hanno scritto.
@@ -330,6 +410,7 @@
       tempo.dataset.countdown = "";
       tempo.textContent = countdownEnd ? ` Ancora ${secondsLeft()} secondi.` : "";
       riga.append(tempo);
+      aggiornaPieraldo();
     }
     // "squadra:rossa" becomes "Squadra Rossa"; a character key becomes its name.
     function whoIs(stato, key) {
@@ -1073,6 +1154,7 @@
           firmaDiario = firma;
           diario.replaceChildren();
           ultime.forEach(mostraVoce);
+          if (live) { attaccaRaccontoInArrivo(); inquadra(); }
         } else if (appenaIniziata) {
           inquadra();
         }
@@ -1084,6 +1166,8 @@
         editingLineup = true;
         document.getElementById("sorteggio").hidden = false;
         document.getElementById("sorteggio-fatto").hidden = true;
+      } else if (messaggio.tipo === "racconto") {
+        mostraRaccontoInArrivo(messaggio);
       } else if (messaggio.tipo === "prologo") {
         tellStory(messaggio.testo);
       } else if (messaggio.tipo === "voce") {
@@ -1092,9 +1176,16 @@
         if (messaggio.voce.tipo === "master") {
           // With reading_id the server keeps the dice until we say we have read it.
           const numero = messaggio.voce.reading_id;
-          narratore.leggi(messaggio.voce.testo,
-            numero ? () => canale.invia({ tipo: "letto", reading_id: numero }) : null);
-          DiceShow.hurry();
+          const letto = numero ? () => canale.invia({ tipo: "letto", reading_id: numero }) : null;
+          if (live && messaggio.voce.live === live.id) {
+            // Already on screen and being read: the voice goes on with the final text.
+            narratore.finisci(messaggio.voce.testo, letto);
+            live.el.remove();
+            live = null;
+          } else {
+            narratore.leggi(messaggio.voce.testo, letto);
+            DiceShow.hurry();
+          }
         }
         // A roll just made: the die tumbles in the middle of the TV.
         if (messaggio.voce.tipo === "dado") DiceShow.show(messaggio.voce);
@@ -1102,6 +1193,7 @@
       } else if (messaggio.tipo === "master") {
         mostraMasterAlLavoro(messaggio.al_lavoro);
         if (messaggio.al_lavoro) document.getElementById("turno").hidden = true;
+        aggiornaPieraldo();
       } else if (messaggio.tipo === "sessione_chiusa") {
         narratore.zitto();
         // Un saluto di qualche secondo, poi si torna alla pagina iniziale.

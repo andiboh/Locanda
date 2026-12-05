@@ -22,6 +22,8 @@ VOCE_PREDEFINITA = "it-IT-Chirp3-HD-Charon"
 # Google accetta al massimo cinquemila byte per richiesta. Restiamo ben sotto,
 # cosi' il primo pezzo arriva in fretta e la voce parte quasi subito.
 LUNGHEZZA_PEZZO = 900
+# The most Google accepts in one request, with some margin.
+MASSIMO_BYTE = 4500
 
 
 class VoceNonDisponibile(Exception):

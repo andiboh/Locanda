@@ -20,6 +20,14 @@
 //    over, whatever happened (read to the end, replaced, silenced, voice
 //    off or blocked). The TV uses it to tell the server "letto", and only
 //    then the dice appear. It is called exactly once, never more.
+// 5. The live story (app/story_stream.py): the master's text arrives a few
+//    sentences at a time while it is written. inizia(testo) starts reading
+//    the first ones, aggiorna(testo) gives the longer text, finisci(testo,
+//    whenDone) says it is complete. The voice reads a queue of pieces made of
+//    whole sentences: when it reaches the end of what has arrived it waits
+//    for more, and whenDone comes only after the last piece of a complete
+//    text. A finished text read with leggi is just a story that is complete
+//    from the start, so both go through the same queue.
 
 const narratore = (() => {
   const sintesi = window.speechSynthesis;
@@ -32,11 +40,19 @@ const narratore = (() => {
   let sbloccato = false;
   const SILENZIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
   let voceScelta = null;
-  let inSospeso = null;   // { testo } da leggere al primo tocco
-  let avanzamento = 0;    // quanto del racconto in corso e' stato letto
-  let testoInCorso = null; // il racconto che la voce sta leggendo
-  let generazione = 0;    // cresce a ogni nuovo racconto: le vecchie frasi tacciono
+  let inSospeso = null;   // il testo da leggere al primo tocco
   let whenDone = null;    // what to call when the current text is over
+  // The story being read: its text so far, whether more will come (final),
+  // how far the queue has gone (queued) and how far the voice really is
+  // (read), both in characters. A new story replaces the old one: every
+  // callback checks "s === story" and the old ones fall silent.
+  let story = null;
+
+  // Short sentences are read together with the next one; with Google, after
+  // the first piece (one sentence, to start at once) a piece can grow to
+  // this many characters: fewer requests, no gaps.
+  const MINIMO = 40;
+  const MASSIMO_GOOGLE = 600;
 
   // The current text is over: say it once and forget the callback.
   function readingOver() {
@@ -61,18 +77,6 @@ const narratore = (() => {
     sintesi.addEventListener("voiceschanged", scegliVoce);
   }
 
-  // Divide il testo in frasi, unendo quelle cortissime alla successiva.
-  function frasi(testo) {
-    const pezzi = testo.match(/[^.!?…]+[.!?…]+["»”']?\s*|[^.!?…]+$/g) || [testo];
-    const risultato = [];
-    for (const pezzo of pezzi) {
-      const ultimo = risultato[risultato.length - 1];
-      if (ultimo !== undefined && ultimo.length < 40) risultato[risultato.length - 1] = ultimo + pezzo;
-      else risultato.push(pezzo);
-    }
-    return risultato.map((f) => f.trim()).filter(Boolean);
-  }
-
   function puoParlare() {
     // In console si vede perche' la voce non parte (F12, scheda Console).
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
@@ -82,15 +86,164 @@ const narratore = (() => {
     return !navigator.userActivation || navigator.userActivation.hasBeenActive;
   }
 
-  function leggi(testo, fatto = null) {
+  function mostraAvviso(visibile) {
+    // Sulla TV c'e' un avviso "tocca per attivare la voce"; sul telefono no.
+    const avviso = document.getElementById("attiva-voce");
+    if (avviso) avviso.hidden = !visibile;
+  }
+
+  // The next piece of the queue: whole sentences from where the queue is.
+  // The server only sends whole sentences, so the end of what has arrived is
+  // the end of a sentence too. Returns null when there is nothing to read yet.
+  function prossimoPezzo(s, massimo) {
+    const resto = s.text.slice(s.queued);
+    if (!resto.trim()) return null;
+    const confini = [];
+    const fine = /[.!?…]+["»”')]*\s+|\n+/g;
+    let m;
+    while ((m = fine.exec(resto)) !== null) confini.push(m.index + m[0].length);
+    confini.push(resto.length);
+    let taglio = confini.find((c) => c >= MINIMO);
+    // A short last sentence waits for the next one, unless nothing else will come.
+    if (taglio === undefined) {
+      if (!s.final) return null;
+      taglio = resto.length;
+    }
+    for (const c of confini) if (c > taglio && c <= massimo) taglio = c;
+    const pezzo = { inizio: s.queued, lunghezza: taglio, testo: resto.slice(0, taglio).trim() };
+    s.queued += taglio;
+    return pezzo;
+  }
+
+  // Reads the queue, one piece after the other, until it is empty. When more
+  // text arrives (aggiorna) it starts again from where it stopped.
+  async function leggiCoda(s) {
+    if (s.busy) return;
+    s.busy = true;
+    try {
+      while (s === story && !s.muto) {
+        const pezzo = s.prossimo || prossimoPezzo(s, s.google && s.queued > 0 ? MASSIMO_GOOGLE : 0);
+        s.prossimo = null;
+        if (!pezzo) break;
+        if (s.google) {
+          try {
+            await suonaGoogle(s, pezzo);
+          } catch (errore) {
+            if (s !== story) return;
+            // Il browser non lascia suonare: aspettiamo un tocco invece di tacere.
+            if (errore && errore.name === "NotAllowedError") {
+              console.warn("Il browser ha bloccato l'audio: tocca la pagina per sentire la voce.");
+              inSospeso = s.text;
+              mostraAvviso(true);
+              story = null;
+              readingOver();  // waiting for a touch must not stop the game
+              return;
+            }
+            // Google non risponde, o la chiave non va: da qui in poi la voce gratis.
+            console.warn("Voce a consumo non disponibile, uso quella del browser.", errore);
+            s.google = false;
+            s.prossimo = null;
+            await parlaColBrowser(s, pezzo);
+          }
+        } else {
+          await parlaColBrowser(s, pezzo);
+        }
+        if (s !== story) return;
+        s.read = pezzo.inizio + pezzo.lunghezza;
+      }
+      if (s !== story) return;
+      if (s.muto || (s.final && !s.prossimo && !s.text.slice(s.queued).trim())) {
+        s.read = s.text.length;
+        s.done = true;
+        readingOver();
+      }
+    } finally {
+      s.busy = false;
+    }
+  }
+
+  // The free voice: one utterance per sentence (Chrome stops long ones after
+  // about fifteen seconds). Resolves when the last one ends, or at once if
+  // the voice is stuck: then the story counts as read, so the dice go on.
+  function parlaColBrowser(s, pezzo) {
+    return new Promise((fatto) => {
+      if (!sintesi) { s.muto = true; fatto(); return; }
+      const frasi = pezzo.testo.match(/[^.!?…]+[.!?…]+["»”']?\s*|[^.!?…]+$/g) || [pezzo.testo];
+      let offset = pezzo.inizio;
+      frasi.forEach((frase, i) => {
+        const inizio = offset;
+        offset += frase.length;
+        const u = new SpeechSynthesisUtterance(frase.trim());
+        u.lang = "it-IT";
+        if (voceScelta) u.voice = voceScelta;
+        u.rate = 0.95;
+        u.onstart = () => { if (s === story) s.read = Math.max(s.read, inizio); };
+        // Dentro la frase: il browser segnala ogni parola pronunciata.
+        u.onboundary = (e) => { if (s === story) s.read = Math.max(s.read, inizio + e.charIndex); };
+        u.onend = () => { if (i === frasi.length - 1) fatto(); };
+        u.onerror = (e) => {
+          // "interrupted" and "canceled" mean a new story or silence: not a stuck voice.
+          if (e.error !== "interrupted" && e.error !== "canceled") s.muto = true;
+          fatto();
+        };
+        sintesi.speak(u);
+      });
+    });
+  }
+
+  // La voce di Google: chiediamo al server l'audio di un pezzo. Se Google non
+  // risponde entro venti secondi, si passa alla voce del browser.
+  async function scarica(testo) {
+    const risposta = await fetch(`/api/stanze/${codiceStanza}/voce`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ testo, pezzo: 0 }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!risposta.ok) throw new Error(`voce: ${risposta.status}`);
+    return URL.createObjectURL(await risposta.blob());
+  }
+
+  // While a piece plays, the next one downloads: no silence between them.
+  function preparaProssimo(s) {
+    if (!s.google || s.prossimo || s.muto) return;
+    const dopo = prossimoPezzo(s, MASSIMO_GOOGLE);
+    if (!dopo) return;
+    dopo.audio = scarica(dopo.testo);
+    dopo.audio.catch(() => {});  // the error is handled when it is its turn
+    s.prossimo = dopo;
+  }
+
+  async function suonaGoogle(s, pezzo) {
+    const url = await (pezzo.audio || scarica(pezzo.testo));
+    if (s !== story) { URL.revokeObjectURL(url); return; }
+    preparaProssimo(s);
+    audio = lettore || new Audio();
+    audio.src = url;
+    window.audioNarratore = audio;  // la musica lo guarda per abbassarsi
+    audio.ontimeupdate = () => {
+      if (s === story && audio && audio.duration) {
+        s.read = pezzo.inizio + pezzo.lunghezza * audio.currentTime / audio.duration;
+      }
+    };
+    const finito = new Promise((fatto, errore) => { audio.onended = fatto; audio.onerror = errore; });
+    try {
+      await audio.play();
+      await finito;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // A new story, complete (leggi) or still being written (inizia).
+  function comincia(testo, completo, fatto) {
     // A new text: the old one is over, whatever happens next.
     readingOver();
-    if (modo === "nessuna") { if (fatto) fatto(); return; }
+    if (modo === "nessuna") { story = null; if (fatto) fatto(); return; }
     if (!puoParlare()) {
+      story = null;
       inSospeso = testo;
-      // Sulla TV c'e' un avviso "tocca per attivare la voce"; sul telefono no.
-      const avviso = document.getElementById("attiva-voce");
-      if (avviso) avviso.hidden = false;
+      mostraAvviso(true);
       // Nobody can hear it yet: the game must not stop waiting for a touch.
       if (fatto) fatto();
       return;
@@ -98,107 +251,45 @@ const narratore = (() => {
     // Un racconto nuovo prende il posto di quello vecchio.
     fermaTutto();
     whenDone = fatto;
-    const mia = ++generazione;
-    avanzamento = 0;
-    testoInCorso = testo;
-    if (modo === "a_consumo") leggiConGoogle(testo, mia);
-    else leggiColBrowser(testo, mia);
-  }
-
-  function leggiColBrowser(testo, mia) {
-    if (!sintesi) { testoInCorso = null; readingOver(); return; }
-    const elenco = frasi(testo);
-    const totale = elenco.reduce((somma, f) => somma + f.length, 0) || 1;
-    let letti = 0;
-    elenco.forEach((frase, i) => {
-      const inizio = letti;
-      letti += frase.length;
-      const u = new SpeechSynthesisUtterance(frase);
-      u.lang = "it-IT";
-      if (voceScelta) u.voice = voceScelta;
-      u.rate = 0.95;
-      u.onstart = () => {
-        if (mia !== generazione) return;
-        avanzamento = inizio / totale;
-      };
-      // Dentro la frase: il browser segnala ogni parola pronunciata.
-      u.onboundary = (e) => {
-        if (mia === generazione) avanzamento = (inizio + e.charIndex) / totale;
-      };
-      u.onend = () => {
-        if (mia !== generazione) return;
-        avanzamento = (inizio + frase.length) / totale;
-        if (i === elenco.length - 1) readingOver();  // the last sentence: done
-      };
-      // Se la voce si blocca (per esempio nessuna voce installata), lo
-      // scorrimento torna a seguire il "lettore immaginario" a tempo.
-      u.onerror = (e) => {
-        if (mia === generazione && e.error !== "interrupted" && e.error !== "canceled") {
-          testoInCorso = null;
-          readingOver();  // the voice is stuck: do not keep the dice waiting
-        }
-      };
-      sintesi.speak(u);
-    });
-  }
-
-  // La voce di Google: chiediamo i pezzi uno alla volta e, mentre uno suona,
-  // scarichiamo il successivo, cosi' tra un pezzo e l'altro non c'e' silenzio.
-  async function leggiConGoogle(testo, mia) {
-    const scarica = async (pezzo) => {
-      // Se Google non risponde entro venti secondi, si passa alla voce del browser.
-      const risposta = await fetch(`/api/stanze/${codiceStanza}/voce`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ testo, pezzo }),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!risposta.ok) throw new Error(`voce: ${risposta.status}`);
-      const lunghezze = (risposta.headers.get("X-Pezzi") || "").split(",").map(Number);
-      return { lunghezze, url: URL.createObjectURL(await risposta.blob()) };
+    story = {
+      text: testo, final: completo, queued: 0, read: 0, busy: false, prossimo: null,
+      google: modo === "a_consumo", done: false, muto: false,
     };
-    try {
-      let prossimo = scarica(0);
-      let lunghezze = null;
-      let letti = 0;
-      for (let pezzo = 0; lunghezze === null || pezzo < lunghezze.length; pezzo++) {
-        const { lunghezze: l, url } = await prossimo;
-        if (mia !== generazione) return URL.revokeObjectURL(url);
-        lunghezze = l;
-        const totale = lunghezze.reduce((a, b) => a + b, 0) || 1;
-        if (pezzo + 1 < lunghezze.length) prossimo = scarica(pezzo + 1);
-        audio = lettore || new Audio();
-        audio.src = url;
-        window.audioNarratore = audio;  // la musica lo guarda per abbassarsi
-        const inizio = letti;
-        audio.ontimeupdate = () => {
-          if (mia === generazione && audio.duration) {
-            avanzamento = (inizio + lunghezze[pezzo] * audio.currentTime / audio.duration) / totale;
-          }
-        };
-        const finito = new Promise((fatto, errore) => { audio.onended = fatto; audio.onerror = errore; });
-        await audio.play();
-        await finito;
-        URL.revokeObjectURL(url);
-        letti += lunghezze[pezzo];
-      }
-      if (mia === generazione) { avanzamento = 1; readingOver(); }
-    } catch (errore) {
-      // Il browser non lascia suonare: aspettiamo un tocco invece di tacere.
-      if (errore && errore.name === "NotAllowedError") {
-        console.warn("Il browser ha bloccato l'audio: tocca la pagina per sentire la voce.");
-        if (mia === generazione) {
-          inSospeso = testo;
-          const avviso = document.getElementById("attiva-voce");
-          if (avviso) avviso.hidden = false;
-          readingOver();  // waiting for a touch must not stop the game
-        }
-        return;
-      }
-      // Google non risponde, o la chiave non va: leggiamo con la voce gratis.
-      console.warn("Voce a consumo non disponibile, uso quella del browser.", errore);
-      if (mia === generazione) leggiColBrowser(testo, mia);
+    leggiCoda(story);
+  }
+
+  function leggi(testo, fatto = null) {
+    comincia(testo, true, fatto);
+  }
+
+  function inizia(testo) {
+    comincia(testo, false, null);
+  }
+
+  // More of the live story. Nothing to do if it is not the one we are reading.
+  function aggiorna(testo) {
+    if (story && !story.final) {
+      story.text = testo;
+      preparaProssimo(story);
+      leggiCoda(story);
+    } else if (!story && inSospeso !== null) {
+      inSospeso = testo;  // still waiting for a touch: it will read the longer text
     }
+  }
+
+  // The live story is complete: the last pieces, then whenDone.
+  function finisci(testo, fatto = null) {
+    if (story && !story.final) {
+      story.text = testo;
+      story.final = true;
+      whenDone = fatto;
+      if (story.done || story.muto) readingOver();
+      else leggiCoda(story);
+      return;
+    }
+    if (!story && inSospeso !== null) inSospeso = testo;
+    // Voice off, blocked, or someone asked to hear another story: nothing to wait for.
+    if (fatto) fatto();
   }
 
   function fermaTutto() {
@@ -208,12 +299,10 @@ const narratore = (() => {
 
   function zitto() {
     readingOver();
-    generazione++;
+    story = null;
     inSospeso = null;
-    testoInCorso = null;
     fermaTutto();
-    const avviso = document.getElementById("attiva-voce");
-    if (avviso) avviso.hidden = true;
+    mostraAvviso(false);
   }
 
   // Al primo tocco sulla pagina parte il racconto rimasto in sospeso.
@@ -223,8 +312,7 @@ const narratore = (() => {
       lettore.src = SILENZIO;
       lettore.play().catch(() => { sbloccato = false; });
     }
-    const avviso = document.getElementById("attiva-voce");
-    if (avviso) avviso.hidden = true;
+    mostraAvviso(false);
     if (inSospeso && modo !== "nessuna") {
       const testo = inSospeso;
       inSospeso = null;
@@ -243,9 +331,16 @@ const narratore = (() => {
     },
     get modo() { return modo; },
     // La voce sta leggendo questo racconto? Allora lo scorrimento la segue.
-    staLeggendo(testo) { return modo !== "nessuna" && testo === testoInCorso; },
-    get avanzamento() { return avanzamento; },
+    staLeggendo(testo) { return modo !== "nessuna" && story !== null && !story.muto && testo === story.text; },
+    // How much of the story has been heard, from zero to one.
+    get avanzamento() {
+      if (!story) return 0;
+      return story.done ? 1 : Math.min(1, story.read / Math.max(1, story.text.length));
+    },
     leggi,
+    inizia,
+    aggiorna,
+    finisci,
     zitto,
   };
 })();

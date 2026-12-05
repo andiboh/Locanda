@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
+from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
@@ -113,11 +114,15 @@ compaiono solo quando ha finito di leggere il pezzo che li precede.
 - Chiudi sempre il tuo racconto con un'ultima riga che dice a chi tocca. Quella riga non viene \
 letta ad alta voce. Scegli ogni volta la forma giusta:
   "Tocca a: Nome" quando ti rivolgi a un solo personaggio: solo lui potra' scrivere.
-  "Tocca a: tutti" oppure "Tocca a: Nome, Nome" quando ognuno deve dire cosa fa, per esempio \
-all'inizio di una scena nuova o in un piano di gruppo: aspetterai l'azione di ognuno.
-  "Tocca a: chiunque" oppure "Tocca a: il primo tra Nome, Nome" quando basta una risposta sola, \
-per esempio una domanda di un PNG, una porta da aprire o una decisione veloce: parti con la \
-prima azione che arriva.
+  "Tocca a: chiunque" oppure "Tocca a: il primo tra Nome, Nome" per ogni SCELTA DI GRUPPO: dove \
+andare, quale strada, porta o cunicolo prendere, se entrare o aspettare, se accettare un \
+incarico, come rispondere a un PNG. Il gruppo ne parla a voce attorno al tavolo e uno solo \
+scrive la decisione: parti con la prima risposta che arriva. Per esempio "Tentate la frana o \
+il cunicolo?" e' una scelta di gruppo: Tocca a: chiunque.
+  "Tocca a: tutti" oppure "Tocca a: Nome, Nome" solo per le AZIONI INDIVIDUALI, quando ognuno \
+deve dire cosa fa lui stesso e le azioni sono diverse: un round di combattimento, prove o \
+preparativi separati, un momento in cui ognuno sceglie per se'. Aspetterai l'azione di ognuno.
+  Nel dubbio, se la domanda ha una risposta sola per tutto il gruppo, e' una scelta di gruppo.
 
 Regole e strumenti:
 - Applica le regole in modo scorrevole. Se una regola rallenta il gioco, decidi tu.
@@ -682,21 +687,26 @@ class Master:
         inizio = len(stanza.storia)
         # La storia cresce solo aggiungendo in fondo: mai modificare i messaggi gia' inviati.
         stanza.storia.append({"role": "user", "content": testo_utente})
+        # The story goes to the TV while it is written (app/story_stream.py).
+        # The caller closes the last piece: it is the one with the "Tocca a" line.
+        stanza.live = LiveStory(stanza, notifica)
         try:
             return await self._giri(stanza, notifica)
         except Exception:
             # Se qualcosa va storto a meta' turno, togliamo il turno incompleto:
             # una richiesta di strumento senza risposta renderebbe la storia non valida.
             del stanza.storia[inizio:]
+            await stanza.live.drop()
+            stanza.live = None
             raise
 
-    async def _chiama(self, stanza: Stanza, messaggi: list, **altro):
+    async def _chiama(self, stanza: Stanza, messaggi: list, live: LiveStory | None = None, **altro):
         modello = MODELLI.get(stanza.master, MODELLI["pieno"])
         # Se Claude rifiuta di rispondere, il server riprova con un altro modello.
         # Non tutti i modelli lo supportano: per gli altri non lo chiediamo.
         paracadute = ({"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
                       if modello in CON_FALLBACK else {})
-        risposta = await self.client.beta.messages.create(
+        parametri = dict(
             model=modello,
             max_tokens=16000,
             system=sistema(stanza),
@@ -708,6 +718,19 @@ class Master:
             **paracadute,
             **altro,
         )
+        if live is None:
+            risposta = await self.client.beta.messages.create(**parametri)
+        else:
+            # Streaming: the words arrive while the model writes them, and every
+            # complete sentence goes to the TV at once. The final message is the
+            # same one create would return, so the rest of the turn does not change.
+            async with self.client.beta.messages.stream(**parametri) as flusso:
+                async for evento in flusso:
+                    if evento.type == "content_block_start" and evento.content_block.type == "text":
+                        live.begin_block()
+                    elif evento.type == "content_block_delta" and evento.delta.type == "text_delta":
+                        await live.add(evento.delta.text)
+                risposta = await flusso.get_final_message()
         registra_costi(stanza, risposta.usage, modello)
         return risposta.stop_reason, [a_dizionario(b) for b in risposta.content]
 
@@ -715,7 +738,7 @@ class Master:
         # Text held back until the end of the turn (see the ending below).
         held = ""
         for _ in range(MAX_GIRI_STRUMENTI):
-            stop_reason, contenuto = await self._chiama(stanza, stanza.storia)
+            stop_reason, contenuto = await self._chiama(stanza, stanza.storia, live=stanza.live)
             stanza.storia.append({"role": "assistant", "content": contenuto})
 
             if stop_reason == "tool_use":
@@ -725,6 +748,7 @@ class Master:
                     # The ending: the model sometimes stops mid-sentence to call
                     # concludi_avventura ("...e la partita") and finishes after.
                     # We keep the two pieces together and show them as one epilogue.
+                    # The live piece stays open too: the epilogue continues it on the TV.
                     held = join_text(held, testo)
                 elif testo:
                     # Il testo scritto prima degli strumenti va subito sulla TV: e' il
@@ -732,6 +756,10 @@ class Master:
                     # But first the TV finishes reading the previous one: no skipped paragraphs.
                     await stanza.wait_reading()
                     voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                    # Already on the TV while it was written: same number, final text.
+                    live = stanza.live.close()
+                    if live is not None:
+                        voce["live"] = live
                     stanza.start_reading(voce)
                     stanza.annota(voce)
                     await notifica({"tipo": "voce", "voce": voce})

@@ -929,3 +929,31 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 /* A portrait shows the middle of the image, a little higher: faces are usually up there. */
 .ritratto img { object-position: 50% 30%; }
 .anteprima-ritratto .pulsanti-ritratto button { font-size: 0.75em; }
+
+/* Pieraldo and his book (tv.html): pages turning while he thinks, slowly while he waits. */
+.pieraldo-riga { display: flex; align-items: center; gap: 0.8em; }
+.pieraldo-testi { display: flex; flex-direction: column; gap: 0.2em; min-width: 0; }
+.pieraldo-libro { display: flex; align-items: flex-end; gap: 0.1em; flex: none; font-size: 0.85em; }
+.pieraldo-ritratto .ritratto { --r: 3.2em; transform-origin: 50% 90%; animation: annuisce 3.2s ease-in-out infinite; }
+.libro { position: relative; width: 3.4em; height: 2.2em; margin: 0 0 0.15em -0.4em; perspective: 22em; isolation: isolate; }
+.libro::before {
+  content: ""; position: absolute; inset: 0.25em -0.25em -0.3em; z-index: -1;
+  background: #6b3a1f; border: 2px solid #111; border-radius: 0.25em;
+}
+.libro .pagina {
+  position: absolute; top: 0; width: 50%; height: 100%; box-sizing: border-box; border: 2px solid #111;
+  background: #f4e6c4 repeating-linear-gradient(to bottom, transparent 0 0.3em, rgba(60, 40, 20, 0.35) 0.3em 0.38em);
+  background-clip: padding-box; background-origin: content-box; padding: 0.3em 0.25em;
+}
+.libro .sinistra { left: 0; border-radius: 0.3em 0 0 0.3em; }
+.libro .destra, .libro .gira { left: 50%; border-radius: 0 0.3em 0.3em 0; }
+.libro .gira { transform-origin: left center; animation: sfoglia 1.6s ease-in-out infinite; background-color: #fbf1da; }
+.pieraldo-libro.aspetta .gira { animation-duration: 4.5s; }
+.pieraldo-libro.aspetta .ritratto { animation-duration: 5s; }
+@keyframes sfoglia { 0%, 20% { transform: rotateY(0deg); } 70%, 100% { transform: rotateY(-180deg); } }
+@keyframes annuisce { 50% { transform: rotate(-4deg) translateY(0.05em); } }
+@media (prefers-reduced-motion: reduce) {
+  .libro .gira, .pieraldo-ritratto .ritratto { animation: none; }
+}
+/* The story still arriving: the same comic, a little lighter until it is complete. */
+.tv .voce.master.in-arrivo .didascalia { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accento) 40%, transparent); }

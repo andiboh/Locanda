@@ -190,8 +190,8 @@ TEAM_RULES = """Come si gioca a squadre:
 - Ogni squadra ha un solo telefono, tenuto dal capogruppo, che scrive per tutta la squadra. \
 Le azioni ti arrivano come "Squadra Rossa, parla Nome: azione".
 - Rivolgiti alle squadre per nome. Nella riga finale scrivi "Tocca a: Squadra Rossa" per una \
-squadra sola, "Tocca a: tutte le squadre" quando ognuna deve dire cosa fa, oppure "Tocca a: la \
-prima squadra che risponde" quando basta una risposta.
+squadra sola, "Tocca a: tutte le squadre" quando ognuna deve dire cosa fa per conto suo, oppure \
+"Tocca a: la prima squadra che risponde" per le scelte di tutto il gruppo, per esempio dove andare.
 - Ogni tanto chiedi direttamente a un singolo personaggio, scrivendo il suo nome nella riga \
 Tocca a: risponde lui o lei dal telefono della squadra. Fallo soprattutto con chi parla poco.
 - Chiedi i tiri al personaggio che agisce, scelto tra i membri della squadra.
