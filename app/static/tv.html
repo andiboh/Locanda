@@ -402,7 +402,9 @@
       if (!stato.scene_ai_possible) {
         const note = document.createElement("span");
         note.className = "tenue piccolo";
-        note.textContent = "serve la chiave di Google (GEMINI_API_KEY): intanto le scene disegnate.";
+        note.textContent = stato.ai === false
+          ? "partita senza AI: le scene le disegna la Locanda."
+          : "serve la chiave di Google (GEMINI_API_KEY): intanto le scene disegnate.";
         parts.push(note);
       } else {
         for (const [on, name] of [[true, "accese"], [false, "spente"]]) {
@@ -745,7 +747,10 @@
       const riga = document.getElementById("master-tv");
       const etichetta = document.createElement("span");
       etichetta.textContent = "Master:";
-      const scelte = (infoStanza && !infoStanza.master_disponibile) ? ["umano"] : Object.keys(NOMI_MASTER);
+      // Without AI (chosen at the door) or without the key of Claude, only the human master.
+      const soloUmano = stato.ai === false || (infoStanza && !infoStanza.master_disponibile);
+      const scelte = soloUmano ? ["umano"] : Object.keys(NOMI_MASTER);
+      etichetta.textContent = stato.ai === false ? "Master (partita senza AI):" : "Master:";
       riga.replaceChildren(etichetta, ...scelte.map((chiave) => {
         const b = document.createElement("button");
         b.className = "secondario";
@@ -831,6 +836,7 @@
       const parti = [NOMI[stato.master] || stato.master, `difficoltà ${DIFF[stato.difficolta] || stato.difficolta}`,
                      stato.voce === "nessuna" ? "senza voce" : stato.voci[stato.voce],
                      stato.dadi === "fisici" ? "dadi veri" : "dadi virtuali"];
+      if (stato.ai === false) parti.unshift("senza AI");
       if (stato.story_views && stato.story_views[stato.story_view]) parti.push(`racconto a ${stato.story_views[stato.story_view]}`);
       if (stato.answer_seconds) parti.push(`${NOMI_TEMPO[stato.answer_seconds] || stato.answer_seconds + " secondi"} per rispondere`);
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
@@ -846,7 +852,9 @@
       const can = canGenerate = stato.portraits_can_generate;
       document.getElementById("ritratti-avviso").textContent = can
         ? "Google disegna il ritratto per pochi centesimi, e prima di tenerlo lo vedete in grande. Potete anche usare un'immagine vostra. Chi non ha un ritratto riceve un volto disegnato dalla Locanda."
-        : "Per farli disegnare a Google serve la chiave GEMINI_API_KEY nel file .env. Intanto potete usare un'immagine vostra, e chi non ha un ritratto riceve un volto disegnato dalla Locanda.";
+        : stato.ai === false
+          ? "Partita senza AI: potete usare un'immagine vostra, gratis, e chi non ha un ritratto riceve un volto disegnato dalla Locanda."
+          : "Per farli disegnare a Google serve la chiave GEMINI_API_KEY nel file .env. Intanto potete usare un'immagine vostra, e chi non ha un ritratto riceve un volto disegnato dalla Locanda.";
       // Pieraldo has two faces: the master during the game, the innkeeper while
       // he tells the story before the characters (key "master-locandiere").
       const masterLabel = stato.master_name || "Il master";

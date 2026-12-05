@@ -28,8 +28,8 @@
       <button type="button" id="entra-evento" class="pulsante-evento" disabled>Un momento...</button>
       <p id="errore" class="errore" role="alert"></p>
       <p class="tenue piccolo">
-        <a id="prova-bot" href="/">Provate prima la storia con i bot</a> ·
-        <a href="/">La pagina iniziale della Locanda</a>
+        <span id="riga-prova-bot"><a id="prova-bot" href="/?ai=si">Provate prima la storia con i bot</a> ·</span>
+        <a id="pagina-iniziale" href="/">La pagina iniziale della Locanda</a>
       </p>
     </section>
   </main>
@@ -71,7 +71,10 @@
         li.textContent = n;
         return li;
       }));
-      document.getElementById("prova-bot").href = `/?prova=${encodeURIComponent(`evento:${dati.id}`)}`;
+      document.getElementById("prova-bot").href = `/?ai=si&prova=${encodeURIComponent(`evento:${dati.id}`)}`;
+      // An event without AI: no bots (they are AI), and the home page opens on the free menu.
+      document.getElementById("riga-prova-bot").hidden = !dati.ai;
+      document.getElementById("pagina-iniziale").href = dati.ai ? "/" : "/?ai=no";
       if (!dati.pronta) {
         pulsante.textContent = "La storia non è ancora pronta";
         errore.textContent = "Va scritta e salvata prima: poi questa pagina apre la partita.";

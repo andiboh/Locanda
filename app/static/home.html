@@ -20,10 +20,31 @@
 
     <section class="pannello">
       <h2>Sulla TV</h2>
+      <!-- The door of the Locanda: first of all, with AI or without. With AI
+           the whole menu, where Claude and Google work (and cost); without AI
+           a smaller menu where nothing is paid for. -->
+      <div id="schermata-porta">
+        <p>Benvenuti alla Locanda. Come giocate stasera?</p>
+        <div class="scelte-porta">
+          <button type="button" id="porta-ai" class="pulsante-porta">
+            <strong>Gioca con AI</strong>
+            <span id="porta-ai-testo">Claude fa il master e scrive con voi: personaggi raccontati a parole, avventure su misura, ritratti e scene dipinte, voce. Si paga a consumo.</span>
+          </button>
+          <button type="button" id="porta-libera" class="pulsante-porta secondario">
+            <strong>Gioca senza AI</strong>
+            <span>Gratis, nessuna chiamata a pagamento. Il master è uno di voi, i personaggi si creano passo passo, volti e scene li disegna la Locanda.</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Una schermata alla volta: l'inizio ha solo le tre scelte, e ogni
            schermata dopo ha il suo pulsante Indietro. -->
-      <div id="schermata-inizio">
-      <p>Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.</p>
+      <div id="schermata-inizio" hidden>
+      <p class="modo-scelto">
+        <span id="modo-scelto"></span>
+        <button type="button" id="cambia-modo" class="secondario piccolo">Cambia</button>
+      </p>
+      <p id="testo-inizio">Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.</p>
       <div class="scelte">
         <button type="button" id="apri-nuova" aria-controls="pannello-nuova" aria-expanded="false">Nuova campagna</button>
         <button type="button" id="apri-continua" aria-controls="pannello-continua" aria-expanded="false">Continua una campagna</button>
@@ -219,7 +240,9 @@
     };
     function mostraSchermata(idPannello) {
       const inizio = idPannello === null;
-      document.getElementById("schermata-inizio").hidden = !inizio;
+      // Before the menu, the door: with AI or without.
+      document.getElementById("schermata-porta").hidden = !inizio || modoAi !== null;
+      document.getElementById("schermata-inizio").hidden = !inizio || modoAi === null;
       document.getElementById("pannello-telefono").hidden = !inizio;
       for (const [idPulsante, altroPannello] of Object.entries(pannelli)) {
         const aperto = altroPannello === idPannello;
@@ -235,6 +258,48 @@
       });
     }
     document.querySelectorAll(".torna-inizio").forEach((b) => b.addEventListener("click", () => mostraSchermata(null)));
+
+    // With AI or without: chosen at the door, kept in the address (?ai=si or
+    // ?ai=no) so that coming back from the TV, or a launcher, finds the same
+    // menu. null: not chosen yet, the door is shown.
+    const MODI_INDIRIZZO = { si: true, no: false };
+    let modoAi = MODI_INDIRIZZO[new URLSearchParams(window.location.search).get("ai")] ?? null;
+    let claudePresente = true;  // the server has the key of Claude (from /api/campagne)
+
+    function scegliModo(ai) {
+      modoAi = ai;
+      const indirizzo = new URL(window.location.href);
+      if (ai === null) indirizzo.searchParams.delete("ai");
+      else indirizzo.searchParams.set("ai", ai ? "si" : "no");
+      history.replaceState(null, "", indirizzo);
+      // Every choice of the menu starts again from what this mode allows.
+      scelte.gruppo = ai ? null : "pronte";
+      scelte.ambientazione = null;
+      scelte.master = ai && claudePresente ? "pieno" : "umano";
+      vaiAlPassoNuova(0);
+      mostraCampagne();
+      mostraSchermata(null);
+    }
+    // Claude works only with AI, and only if the key is there.
+    const conClaude = () => modoAi !== false && claudePresente;
+
+    function vestiModo() {
+      const libero = modoAi === false;
+      document.getElementById("modo-scelto").textContent = libero
+        ? "Senza AI: gratis, il master è uno di voi."
+        : "Con AI: Claude e le sue funzioni a consumo.";
+      document.getElementById("testo-inizio").textContent = libero
+        ? "Iniziate una nuova avventura da un'ambientazione pronta, oppure riprendete una campagna già in corso."
+        : "Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.";
+      // The bots are AI: not in the free menu.
+      document.getElementById("apri-prove").hidden = libero;
+      document.querySelector("#apri-demo span").textContent = libero
+        ? "Mezz'ora, da uno a cinque giocatori, personaggi già pronti, uno di voi fa il master"
+        : "Mezz'ora, da uno a cinque giocatori, personaggi già pronti";
+    }
+    document.getElementById("porta-ai").addEventListener("click", () => scegliModo(true));
+    document.getElementById("porta-libera").addEventListener("click", () => scegliModo(false));
+    document.getElementById("cambia-modo").addEventListener("click", () => scegliModo(null));
 
     // Un'icona a forma di puntina, disegnata in SVG: niente immagini esterne.
     const PUNTINA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
@@ -278,6 +343,8 @@
       mappe: { generate: "Le genera il programma", proprie: "Carico le mie" },
     };
     const gruppi = { master: [], difficolta: [], ambientazione: [], personaggi: [], gruppo: [], mappe: [] };
+    // Without AI (from the address) the group is the ready settings, and the master a person.
+    if (modoAi === false) Object.assign(scelte, { gruppo: "pronte", master: "umano" });
 
     function disegnaScelta(contenitore, tipo, opzioni, spenta = () => false) {
       gruppi[tipo].push(contenitore);
@@ -336,7 +403,7 @@
       if (demo.in_corso && !demo.conclusa) {
         testo.textContent = `${demo.nome}: è in corso. Potete riprenderla da dove eravate, oppure ricominciare.`;
         via.textContent = "Riprendi la demo";
-        via.onclick = async () => vaiAllaTv((await invia("/api/demo", {})).dati);
+        via.onclick = async () => vaiAllaTv((await invia("/api/demo", { ai: modoAi !== false })).dati);
         daCapo.hidden = false;
       } else {
         testo.textContent = demo.conclusa
@@ -344,44 +411,53 @@
           : `${demo.nome}: un'avventura breve per scoprire come si gioca alla Locanda.`;
         via.textContent = demo.conclusa ? "Gioca di nuovo" : "Inizia la demo";
         via.onclick = async () => vaiAllaTv((await invia("/api/demo",
-          { master: scelte.master, difficolta: scelte.difficolta, da_capo: demo.conclusa })).dati);
+          { master: scelte.master, difficolta: scelte.difficolta, da_capo: demo.conclusa, ai: modoAi !== false })).dati);
         daCapo.hidden = true;
       }
       daCapo.onclick = async () => vaiAllaTv((await invia("/api/demo",
-        { master: scelte.master, difficolta: scelte.difficolta, da_capo: true })).dati);
+        { master: scelte.master, difficolta: scelte.difficolta, da_capo: true, ai: modoAi !== false })).dati);
     }
 
     async function mostraCampagne() {
       const { demo, campagne, modalita_master, master_disponibile, difficolta, ambientazioni, ambientazioni_scritte,
               stagione } = await (await fetch("/api/campagne")).json();
       vestiStagione(stagione);
+      claudePresente = master_disponibile;
+      // At the door: without the key of Claude, "with AI" still has Google
+      // (portraits, scenes, voice), but no master Claude. We say it.
+      document.getElementById("porta-ai-testo").textContent = master_disponibile
+        ? "Claude fa il master e scrive con voi: personaggi raccontati a parole, avventure su misura, ritratti e scene dipinte, voce. Si paga a consumo."
+        : "Manca la chiave di Claude (ANTHROPIC_API_KEY): il master resta umano, ma ritratti, scene e voce di Google funzionano se c'è la loro chiave.";
+      vestiModo();
       // Il catalogo delle ambientazioni: titolo, descrizione e per chi e' adatta.
       gruppi.ambientazione = [];
       gruppi.gruppo = [];
       disegnaScelta(document.getElementById("gruppo-nuova"), "gruppo", {
         pronte: "Storie già scritte, con luoghi e personaggi: si parte subito.",
-        vostra: master_disponibile
+        vostra: conClaude()
           ? "Su misura, importata da un file, oppure la campagna che state già giocando."
           : "Serve il master Claude, cioè la chiave API.",
-      }, (chiave) => chiave === "vostra" && !master_disponibile);
+      }, (chiave) => chiave === "vostra" && !conClaude());
       TITOLI.ambientazione = Object.fromEntries(ambientazioni.map((a) => [a.id, a.nome]));
       TITOLI.ambientazione.su_misura = "Su misura";
       TITOLI.ambientazione.importata = "Importata";
       TITOLI.ambientazione.in_corso = "La vostra campagna";
       // In fondo al catalogo, le due avventure che scrive il master: servono Claude.
       const scritte = Object.fromEntries(Object.entries(ambientazioni_scritte).map(([k, v]) =>
-        [k, master_disponibile ? v : "Serve il master Claude, cioè la chiave API."]));
+        [k, conClaude() ? v : "Serve il master Claude, cioè la chiave API."]));
       disegnaScelta(document.getElementById("ambientazioni"), "ambientazione",
         Object.fromEntries(ambientazioni.map((a) => [a.id, `${a.descrizione} ${a.per_chi}`])));
       disegnaScelta(document.getElementById("ambientazioni-altre"), "ambientazione", scritte,
-        () => !master_disponibile);
+        () => !conClaude());
       vaiAlPassoNuova(passoNuova);
-      if (!master_disponibile) scelte.master = "umano";
-      const senzaClaude = (chiave) => !master_disponibile && chiave !== "umano";
+      if (!conClaude()) scelte.master = "umano";
+      const senzaClaude = (chiave) => !conClaude() && chiave !== "umano";
+      // Without AI the master is one of you: the only choice shown.
+      const modalita = modoAi === false ? { umano: modalita_master.umano } : modalita_master;
       gruppi.master = [];
       gruppi.difficolta = [];
       for (const luogo of ["nuova", "demo"]) {
-        disegnaScelta(document.getElementById(`master-${luogo}`), "master", modalita_master, senzaClaude);
+        disegnaScelta(document.getElementById(`master-${luogo}`), "master", modalita, senzaClaude);
         disegnaScelta(document.getElementById(`difficolta-${luogo}`), "difficolta", difficolta);
       }
       gruppi.mappe = [];
@@ -404,7 +480,7 @@
         });
         puntina.setAttribute("aria-pressed", c.fissata);
         return riga(c.nome, c.conclusa ? "conclusa" : `sessione ${c.sessione}`,
-          async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id })).dati), [puntina]);
+          async () => vaiAllaTv((await invia("/api/stanze", { campagna: c.id, ai: modoAi !== false })).dati), [puntina]);
       });
 
       elenco.replaceChildren(...righe);
@@ -423,6 +499,8 @@
     function passiNuova() {
       // Le impostazioni della partita (master e difficolta') sono sempre l'ultimo passo.
       const tutti = ["gruppo", "luogo", "dettagli", "nome", "master"];
+      // Without AI only the ready settings: no question about the group.
+      if (modoAi === false) return tutti.filter((p) => p !== "dettagli" && p !== "gruppo");
       return scelte.gruppo === "vostra" ? tutti : tutti.filter((p) => p !== "dettagli");
     }
 
@@ -469,13 +547,14 @@
       }
     });
     vaiAlPassoNuova(0);
+    mostraSchermata(null);  // the door, or the menu if the address already says how we play
 
     document.getElementById("nuova").addEventListener("submit", async (evento) => {
       evento.preventDefault();
       const nome = campoNome.value.trim();
       if (!nome) return;
       const richiesta = { nome, master: scelte.master, difficolta: scelte.difficolta,
-                          ambientazione: scelte.ambientazione, personaggi: scelte.personaggi };
+                          ambientazione: scelte.ambientazione, personaggi: scelte.personaggi, ai: modoAi !== false };
       const errore = document.getElementById("errore-campagna");
       try {
         if (scelte.ambientazione === "su_misura") {
@@ -630,6 +709,7 @@
     // From a special event page: /?prova=campagna:ID opens the tests with that adventure chosen.
     const provaChiesta = new URLSearchParams(window.location.search).get("prova");
     if (provaChiesta) {
+      if (modoAi === null) scegliModo(true);  // the bots are AI
       mostraSchermata("pannello-prove");
       mostraProve(provaChiesta);
     }

@@ -32,6 +32,40 @@ Ogni partita vive in una **stanza** identificata da un codice di quattro lettere
 tra quelle che non si confondono a voce. Ai telefoni basta inquadrare il codice QR
 mostrato dalla TV.
 
+## Con AI o senza AI
+
+La prima cosa che chiede la pagina iniziale è come si gioca: **con AI** o **senza AI**.
+Con AI si arriva al menu completo, dove lavorano i servizi a consumo: il master Claude
+(pieno, economico o ibrido), la creazione del personaggio raccontata a parole, le
+avventure su misura e importate, la preparazione della storia per il master umano, la
+presentazione scritta dal master, il fumetto della serata rifinito dal modello, i bot,
+e i servizi Google (ritratti, scene dipinte, ascolto, voce a consumo). Senza AI il menu è
+più piccolo e **nessuna funzione chiama un servizio a pagamento**: si parte solo dalle
+ambientazioni pronte, il master è una persona (con il suo schermo), i personaggi si
+creano passo passo dalla classe, i ritratti sono i volti disegnati dalla Locanda o
+un'immagine caricata, le scene sono gli sfondi disegnati, il microfono usa solo il
+riconoscimento del browser e la voce è quella del browser.
+
+La scelta resta nell'indirizzo (`/?ai=si`, `/?ai=no`): tornando dalla TV, o aprendo la
+pagina da un lanciatore, si ritrova lo stesso menu. Ogni apertura di una stanza la
+porta al server (`ai` nella richiesta), e la stanza la tiene in `Stanza.ai`.
+
+Il punto importante è che il controllo vive **nel server**, non solo nella pagina. Il
+menu nasconde i pulsanti, ma ogni strada che costa controlla la stanza:
+
+- `claude_for(stanza)` restituisce Claude solo se c'è la chiave **e** la stanza gioca
+  con AI; `master_di` ne dipende, quindi senza AI il master Claude non parte mai;
+- ritratti generati, ascolto con Gemini, voce Google e preparazione rispondono con un
+  errore chiaro; la scena dipinta non parte (`scenes.paint`);
+- lo stato mandato agli schermi (`ai`, `voci`, `scene_ai_possible`,
+  `portraits_can_generate`, `master_disponibile`) dice alla TV e ai telefoni cosa
+  mostrare.
+
+Una serata senza AI non cambia la campagna: `set_ai(False)` mette da parte il master e
+la voce scelti per le partite con AI (`ai_stash`), il salvataggio continua a scrivere
+quelli, e con AI tornano da soli. Così la stessa campagna si può giocare una sera con
+Claude e una sera tra amici, gratis.
+
 ## Pieraldo, il locandiere che fa da master
 
 La cornice di ogni partita è la Locanda stessa. I giocatori sono viandanti seduti nella
@@ -178,6 +212,8 @@ scritta e salvata, i personaggi pronti, e nel giorno della festa niente da scegl
 - le impostazioni della partita, applicate all'apertura finché la partita non è
   cominciata: master, gioco a squadre o no, difficoltà, voce, tempo per rispondere;
 - il nome del master ("Pieraldo"), che compare sulla TV e nelle istruzioni del master.
+- se si gioca con AI o senza (`"ai": false`): un evento senza AI si apre sempre così,
+  qualunque cosa sia stata scelta alla porta, e la sua pagina non propone i bot.
 
 Gli eventi veri, con nomi veri, stanno in `campagne/eventi/`, fuori da Git come ogni
 campagna; gli esempi in `esempi/eventi/`. La partita di un evento è una campagna
@@ -187,7 +223,8 @@ così l'esempio funziona subito.
 Il **lanciatore** è in `lanciatori/`: un file `.bat`, l'unico che Windows apre con un
 doppio clic, chiama uno script PowerShell che accende il server, se chiesto accende il
 tunnel di Cloudflare e ne legge l'indirizzo https dal registro, poi apre il browser sulla
-pagina dell'evento, anche a tutto schermo. Un `.bat` non ha un'icona sua: l'icona
+pagina dell'evento, anche a tutto schermo. Due lanciatori aprono direttamente un menu:
+`gioca-con-ai.bat` e `gioca-senza-ai.bat`. Un `.bat` non ha un'icona sua: l'icona
 (`lanciatori/icone/locanda-neve.ico`, una locanda sotto la neve) si mette sul
 collegamento al `.bat` che si crea sul desktop.
 

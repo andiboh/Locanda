@@ -241,6 +241,14 @@ body:has(.telefono) .stato-connessione { position: static; display: block; text-
 .pulsante-demo span { font-size: 0.8em; opacity: 0.85; }
 .pulsante-demo[aria-expanded="true"] { background: var(--accento); color: var(--su-accento); }
 .pulsanti-demo { display: grid; gap: 0.6em; }
+/* The door of the Locanda: with AI or without, two big buttons. */
+.scelte-porta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; }
+.pulsante-porta { display: grid; gap: 0.4em; align-content: start; padding: 1.1em 1em; text-align: left; }
+.pulsante-porta strong { font-size: 1.35em; }
+.pulsante-porta span { font-size: 0.85em; opacity: 0.85; line-height: 1.35; }
+@media (max-width: 520px) { .scelte-porta { grid-template-columns: 1fr; } }
+.modo-scelto { display: flex; align-items: center; justify-content: space-between; gap: 0.6em;
+  flex-wrap: wrap; margin-top: 0; font-size: 0.9em; color: var(--testo-tenue); }
 #nuova input { margin-bottom: 0.4em; }
 #nuova #crea { width: 100%; }
 .sotto-pannello > p:first-child { margin-top: 0; }
