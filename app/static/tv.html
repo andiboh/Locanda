@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Locanda</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&family=Bangers&display=swap">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -198,6 +198,7 @@
   <script src="/static/dice.js"></script>
   <script src="/static/atmosphere.js"></script>
   <script src="/static/comic.js"></script>
+  <script src="/static/camera.js"></script>
   <script src="/static/dialogue_box.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
@@ -211,7 +212,15 @@
       isReading: (t) => narratore.staLeggendo(t),
       progress: () => narratore.avanzamento,
       read: (t) => narratore.leggi(t),
+    }, {
+      // The master's stage directions (app/cues.py): the camera and the key moments.
+      onCue: (cue, text) => {
+        if (cue.kind === "camera") Camera.look(cue.shot);
+        else if (cue.kind === "moment") KeyMoment.show(cue, text);
+      },
+      onCueEnd: (cue) => KeyMoment.hide(cue),
     });
+    Camera.attach(document.getElementById("sfondo-scena"));
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
     // il server, che conosce il suo indirizzo nella rete di casa.
@@ -252,7 +261,7 @@
         // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
         p.title = "Tocca per riascoltare";
         p.addEventListener("click", () => narratore.leggi(voce.testo));
-        if (toBox) DialogueBox.showStory(voce.testo);
+        if (toBox) DialogueBox.showStory(voce.testo, { cues: voce.cues });
       } else if (voce.tipo === "azione") {
         // What a player wrote: a balloon on the right, next to their character.
         Comic.renderAction(p, voce.autore, voce.testo);
@@ -343,10 +352,10 @@
     // only the latest thing worth showing: the story arriving now, or the last
     // story of the master, or the last action of a player.
     function feedBox(voci) {
-      if (live) return DialogueBox.showStory(live.el.dataset.testo);
+      if (live) return DialogueBox.showStory(live.el.dataset.testo, { cues: live.cues });
       const last = [...voci].reverse().find((v) => v.tipo === "master" || v.tipo === "azione");
       if (!last) return;
-      if (last.tipo === "master") DialogueBox.showStory(last.testo);
+      if (last.tipo === "master") DialogueBox.showStory(last.testo, { cues: last.cues });
       else DialogueBox.showAction(last.autore, last.testo);
       refreshBox();
     }
@@ -444,7 +453,8 @@
       }
       const segments = Comic.renderStory(live.el, messaggio.testo);
       live.el.dataset.testo = messaggio.testo;
-      DialogueBox.showStory(messaggio.testo);
+      live.cues = messaggio.cues;
+      DialogueBox.showStory(messaggio.testo, { cues: messaggio.cues });
       refreshBox();
       attaccaRaccontoInArrivo();
       if (narratore.staLeggendo(messaggio.testo)) {
@@ -1189,6 +1199,7 @@
         cambiaTema(messaggio.stato.tema);
         disegnaTemi(messaggio.stato.temi);
         Comic.update(messaggio.stato, codice);
+        KeyMoment.update(messaggio.stato, codice);
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
@@ -1202,7 +1213,11 @@
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");
         // A new place during the game: its name in the middle, like a chapter title.
         const sceneKey = messaggio.stato.iniziata ? messaggio.stato.scena : null;
-        if (sceneKey && lastScene !== null && sceneKey !== lastScene) Atmosphere.sceneTitle(sceneKey);
+        if (sceneKey && lastScene !== null && sceneKey !== lastScene) {
+          Atmosphere.sceneTitle(sceneKey);
+          // A new place: the camera starts again from the whole picture.
+          Camera.reset();
+        }
         lastScene = sceneKey || "";
         // Con la mappa, lo schermo si divide: mappa a sinistra, racconto a destra.
         const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata;

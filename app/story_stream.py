@@ -23,6 +23,7 @@ that text on screen and only takes the final version and the reading_id.
 
 import re
 
+from app import cues as stage
 from app.stanze import Stanza
 
 # The end of a sentence: its punctuation, an optional closing quote, then a
@@ -32,14 +33,20 @@ SENTENCE_END = re.compile(r"[.!?…]+[\"»”')]*(?=\s)|\n")
 CLOSED = ".!?…»\"'"
 
 
-def visible_part(text: str) -> str:
-    """The part of a story being written that can already go on screen."""
+def visible_with_cues(text: str) -> tuple[str, list[dict]]:
+    """The part of a story being written that can already go on screen, and its directions."""
     cut = 0
     for match in SENTENCE_END.finditer(text):
         cut = match.end()
     lines = [line for line in text[:cut].split("\n")
              if not line.strip().strip("*_ ").lower().startswith("tocca a")]
-    return "\n".join(lines).strip()
+    # The camera and key moment lines are directions, not story (app/cues.py).
+    return stage.split("\n".join(lines).strip())
+
+
+def visible_part(text: str) -> str:
+    """The part of a story being written that can already go on screen."""
+    return visible_with_cues(text)[0]
 
 
 class LiveStory:
@@ -65,7 +72,7 @@ class LiveStory:
     async def add(self, delta: str) -> None:
         """A few more words from the model. If a sentence is complete, the TV gets it."""
         self.raw += delta
-        shown = visible_part(self.raw)
+        shown, directions = visible_with_cues(self.raw)
         if len(shown) <= len(self.sent):
             return
         if self.id is None:
@@ -75,7 +82,11 @@ class LiveStory:
             self.id = self.stanza.story_serial
         self.sent = shown
         self.stanza.live_text = shown
-        await self.notify({"tipo": "racconto", "id": self.id, "testo": shown})
+        # The directions travel with the text: the camera can move while the story arrives.
+        message = {"tipo": "racconto", "id": self.id, "testo": shown}
+        if directions:
+            message["cues"] = directions
+        await self.notify(message)
 
     def close(self) -> int | None:
         """The piece is complete: returns its number (None if nothing was sent) and starts over."""
