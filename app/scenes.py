@@ -29,7 +29,7 @@ import os
 import time
 from pathlib import Path
 
-from app import campagne, portraits
+from app import campagne, evening_comic, portraits
 
 log = logging.getLogger("locanda.scene")
 
@@ -301,5 +301,7 @@ async def _paint(stanza, tags: dict, description: str) -> None:
     # in the library for next time, but the TV shows it only if it is still here.
     if stanza.scene_tags == tags:
         stanza.scene_image = {"source": "libreria", "file": entry["file"]}
+        # The comic of the evening gets the picture too.
+        evening_comic.picture_arrived(stanza)
     stanza.salva()
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})

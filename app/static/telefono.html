@@ -86,7 +86,8 @@
     <section id="fine-sessione" class="pannello fine-telefono" hidden>
       <h1>Sessione chiusa</h1>
       <p>Grazie per aver giocato. La partita è salvata.</p>
-      <p class="tenue">Torniamo alla pagina iniziale...</p>
+      <p id="fumetto-telefono" hidden><a id="fumetto-telefono-link" class="pulsante-link">Il fumetto della serata</a></p>
+      <p id="ritorno-telefono" class="tenue">Torniamo alla pagina iniziale...</p>
     </section>
 
     <!-- Secondo momento: scheda e azioni -->
@@ -742,13 +743,23 @@
       // arriva con il numero di sessione gia' cresciuto.
       let sessioneIniziale = null;
       let finita = false;
-      function fineSerata() {
+      // The end of the evening. It can be called twice: first by the new state
+      // (the session number went up), then by the message that brings the comic.
+      let goingHome = null;
+      function fineSerata(comic = null) {
+        if (comic) {
+          // The comic of the evening: the phone stays here to open it.
+          clearTimeout(goingHome);
+          document.getElementById("fumetto-telefono-link").href = comic;
+          document.getElementById("fumetto-telefono").hidden = false;
+          document.getElementById("ritorno-telefono").hidden = true;
+        }
         if (finita) return;
         finita = true;
         narratore.zitto();
         document.getElementById("gioco").hidden = true;
         document.getElementById("fine-sessione").hidden = false;
-        setTimeout(() => { window.location.href = "/"; }, 5000);
+        if (!comic) goingHome = setTimeout(() => { window.location.href = "/"; }, 5000);
       }
 
       // Tocchi la tua pedina, poi un quadretto chiaro: il server controlla e la sposta.
@@ -778,7 +789,7 @@
           document.getElementById("sezione-mappa").hidden = !stato.mappa;
           mappaTelefono.aggiorna(stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
-          fineSerata();
+          fineSerata(messaggio.fumetto);
         } else if (messaggio.tipo === "errore") {
           document.getElementById("errore-squadra").textContent = messaggio.testo;
         } else if (messaggio.tipo === "voce") {

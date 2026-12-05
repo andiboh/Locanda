@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import bots as bot_players, campagne, moments, scenes, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, evening_comic, moments, scenes, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -143,6 +143,8 @@ class Stanza:
     scene_description: str = ""
     scene_ai: bool = True
     scene_pending: bool = False
+    # The log of the evening for its comic page (app/evening_comic.py).
+    scene_log: list = field(default_factory=list)
     connessioni: set = field(default_factory=set)
     # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
@@ -269,6 +271,7 @@ class Stanza:
             scene_tags=s.get("scene_tags") if isinstance(s.get("scene_tags"), dict) else None,
             scene_description=str(s.get("scene_description", "")),
             scene_ai=bool(s.get("scene_ai", True)),
+            scene_log=s.get("scene_log") if isinstance(s.get("scene_log"), list) else [],
             storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
@@ -304,7 +307,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
-                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_ai", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -422,6 +425,7 @@ class Stanza:
             "scene_tags": self.scene_tags,
             "scene_description": self.scene_description,
             "scene_ai": self.scene_ai,
+            "scene_log": self.scene_log,
             "personaggi": self.personaggi,
             "diario": self.diario,
             "storia": self.storia,
@@ -605,6 +609,8 @@ class Stanza:
         }
 
     def annota(self, voce: dict) -> None:
+        if self.iniziata:
+            evening_comic.note(self, voce)
         self.diario.append(voce)
         del self.diario[:-MAX_DIARIO]
 

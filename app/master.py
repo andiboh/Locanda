@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import cues as stage, moments, scenes
+from app import cues as stage, evening_comic, moments, scenes
 from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
@@ -672,6 +672,7 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         # The picture of the place: from the campaign, the shared library, or painted now.
         await scenes.show(stanza, stanza.scena, dati)
+        evening_comic.new_place(stanza)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
 

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Il fumetto della serata</title>
+  <link rel="icon" href="/static/icone/locanda-neve.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya:wght@400;600&family=Bangers&display=swap">
+  <style>
+    /* The comic of the evening (app/evening_comic.py): a page of a comic book,
+       made to be looked at on a phone, saved as PDF or printed. Its own style,
+       apart from the app: white paper, black ink, yellow captions. */
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #3a2c20; color: #1d1712; font-family: Alegreya, Georgia, serif; }
+    .pagina { max-width: 980px; margin: 1.2em auto; background: #fbf6ea; padding: 1.4em;
+      box-shadow: 0 0.6em 2em #0008; }
+    .testata { display: flex; justify-content: space-between; align-items: end; gap: 1em;
+      border-bottom: 0.25em solid #1d1712; padding-bottom: 0.4em; margin-bottom: 1em; }
+    .testata h1 { font-family: Bangers, Impact, sans-serif; font-weight: 400; letter-spacing: 0.04em;
+      font-size: clamp(2em, 6vw, 3.4em); line-height: 1; margin: 0; color: #8b3a1e;
+      text-shadow: 0.06em 0.06em 0 #1d1712; }
+    .testata .occhiello { font-family: "Alegreya SC", serif; margin: 0 0 0.2em; }
+    .testata .data { text-align: right; font-size: 0.95em; margin: 0; }
+    .tavole { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8em; }
+    .vignetta { position: relative; border: 0.22em solid #1d1712; background: #1d1712; overflow: hidden;
+      aspect-ratio: 16 / 9; break-inside: avoid; }
+    .vignetta.larga { grid-column: 1 / -1; }
+    .vignetta img.scena, .vignetta .disegno { position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: block; }
+    .vignetta .disegno svg { width: 100%; height: 100%; display: block; }
+    .vignetta.momento img.scena { transform: scale(1.35); transform-origin: 50% 55%; }
+    .vignetta.momento::after { content: ""; position: absolute; inset: 0;
+      box-shadow: inset 0 0 5em #000c; pointer-events: none; }
+    .didascalia { position: absolute; top: 0; left: 0; max-width: 75%; margin: 0; z-index: 2;
+      background: #f6d860; border: 0.15em solid #1d1712; border-width: 0 0.15em 0.15em 0;
+      padding: 0.35em 0.6em; font-size: clamp(0.8em, 1.9vw, 1em); line-height: 1.25; }
+    .scritta { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) rotate(-6deg); z-index: 2;
+      font-family: Bangers, Impact, sans-serif; font-size: clamp(2.4em, 9vw, 5em); color: #f6d860;
+      -webkit-text-stroke: 0.04em #1d1712; text-shadow: 0.07em 0.07em 0 #8b3a1e; white-space: nowrap; }
+    .battuta { position: absolute; right: 0.6em; bottom: 0.6em; z-index: 2; display: flex; align-items: end;
+      gap: 0.4em; max-width: 82%; }
+    .nuvola { background: #fff; border: 0.15em solid #1d1712; border-radius: 1.2em; padding: 0.4em 0.75em;
+      font-size: clamp(0.8em, 1.9vw, 1em); line-height: 1.25; position: relative; }
+    .nuvola b { font-family: "Alegreya SC", serif; display: block; font-size: 0.85em; color: #8b3a1e; }
+    .nuvola::after { content: ""; position: absolute; right: -0.55em; bottom: 0.6em; border: 0.45em solid transparent;
+      border-left-color: #1d1712; }
+    .battuta img { width: clamp(2.6em, 8vw, 4em); aspect-ratio: 1; object-fit: cover; border: 0.15em solid #fff;
+      outline: 0.12em solid #1d1712; background: #eadbc0; flex: none; }
+    .fine { font-family: Bangers, Impact, sans-serif; font-size: 1.6em; text-align: right; margin: 0.6em 0 0;
+      letter-spacing: 0.05em; }
+    .azioni { max-width: 980px; margin: 0 auto 2em; display: flex; gap: 0.6em; justify-content: center; flex-wrap: wrap; }
+    .azioni button, .azioni a { font: inherit; font-size: 1.05em; padding: 0.55em 1.1em; border-radius: 0.4em;
+      border: 0.12em solid #e0a84f; background: #2b221a; color: #f3e9dc; cursor: pointer; text-decoration: none; }
+    .vuoto { color: #f3e9dc; text-align: center; padding: 3em 1em; }
+    @media (max-width: 640px) {
+      .pagina { padding: 0.8em; margin: 0; }
+      .tavole { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; }
+      .pagina { box-shadow: none; margin: 0; max-width: none; }
+      .azioni { display: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <article id="pagina" class="pagina" hidden>
+    <header class="testata">
+      <div>
+        <p id="occhiello" class="occhiello">La Locanda dei Viandanti</p>
+        <h1 id="titolo"></h1>
+      </div>
+      <p id="data" class="data"></p>
+    </header>
+    <div id="tavole" class="tavole"></div>
+    <p class="fine">Fine… per stasera!</p>
+  </article>
+  <p id="vuoto" class="vuoto" hidden>Questo fumetto non c'è.</p>
+  <nav class="azioni">
+    <button type="button" id="stampa">Salva come PDF o stampa</button>
+    <a href="/">La Locanda</a>
+  </nav>
+
+  <script src="/static/comune.js"></script>
+  <script src="/static/sfondi.js"></script>
+  <script>
+    const [, , campaign, session] = location.pathname.split("/");
+    const base = `/api/campagne/${encodeURIComponent(campaign)}`;
+
+    function make(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    // A panel: the picture (painted, key moment, or the drawn background as
+    // on the TV), the yellow caption on top, the big word of a key moment,
+    // and the best line with the face of who said it.
+    function panel(p, wide) {
+      const box = make("figure", `vignetta${wide ? " larga" : ""}${p.kind === "momento" ? " momento" : ""}`);
+      box.style.margin = "0";
+      const drawing = make("div", "disegno");
+      drawing.innerHTML = sfondoSvg(p.ambiente || "locanda", p.momento || "notte", p.titolo || "");
+      box.append(drawing);
+      const sources = [];
+      if (p.kind === "momento" && p.nome) sources.push(`${base}/immagini/momento/${encodeURIComponent(p.nome)}`);
+      if (p.immagine && p.immagine.file) {
+        sources.push(`${base}/immagini/scena?source=${encodeURIComponent(p.immagine.source)}&file=${encodeURIComponent(p.immagine.file)}`);
+      }
+      if (sources.length) {
+        const img = make("img", "scena");
+        img.alt = p.titolo || "";
+        let next = 0;
+        // First the key moment's own picture, then the scene: the drawing stays if neither exists.
+        img.onerror = () => { if (next < sources.length) img.src = sources[next++]; else img.remove(); };
+        img.src = sources[next++];
+        // The key moment's own picture is already a close-up: no zoom on it.
+        img.onload = () => { img.style.transform = img.src.includes("/momento/") ? "none" : ""; };
+        box.append(img);
+      }
+      if (p.didascalia) box.append(make("figcaption", "didascalia", p.didascalia));
+      if (p.kind === "momento" && p.scritta) box.append(make("span", "scritta", p.scritta));
+      if (p.battuta) {
+        const line = make("div", "battuta");
+        const cloud = make("p", "nuvola");
+        cloud.style.margin = "0";
+        if (p.chi) cloud.append(make("b", "", p.chi));
+        cloud.append(document.createTextNode(`«${p.battuta}»`));
+        line.append(cloud);
+        if (p.ritratto) {
+          const face = make("img");
+          face.alt = "";
+          face.onerror = () => face.remove();
+          face.src = `${base}/immagini/ritratto/${encodeURIComponent(p.ritratto)}`;
+          line.append(face);
+        }
+        box.append(line);
+      }
+      return box;
+    }
+
+    async function draw() {
+      const answer = await fetch(`${base}/fumetti/${encodeURIComponent(session)}`);
+      if (!answer.ok) {
+        document.getElementById("vuoto").hidden = false;
+        return;
+      }
+      const page = await answer.json();
+      document.title = `${page.titolo} – il fumetto della serata`;
+      document.getElementById("titolo").textContent = page.titolo;
+      document.getElementById("occhiello").textContent =
+        page.titolo === page.nome_campagna ? "La Locanda dei Viandanti" : page.nome_campagna;
+      document.getElementById("data").textContent = `Sessione ${page.sessione}\n${page.data}`;
+      document.getElementById("data").style.whiteSpace = "pre-line";
+      // The rhythm of a comic page: the first panel and the key moments are wide,
+      // the others go two by two; a panel left alone at the end becomes wide.
+      const panels = page.pannelli;
+      const wide = panels.map((p, i) => i === 0 || p.kind === "momento");
+      let run = 0;
+      panels.forEach((p, i) => {
+        if (wide[i]) { if (run % 2 === 1) wide[i - 1] = true; run = 0; } else run += 1;
+      });
+      if (run % 2 === 1) wide[panels.length - 1] = true;
+      document.getElementById("tavole").replaceChildren(...panels.map((p, i) => panel(p, wide[i])));
+      document.getElementById("pagina").hidden = false;
+    }
+
+    document.getElementById("stampa").addEventListener("click", () => window.print());
+    draw();
+  </script>
+</body>
+</html>

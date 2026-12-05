@@ -41,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
-from app import cues as stage, moments, scenes
+from app import cues as stage, evening_comic, moments, scenes
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -149,6 +149,12 @@ def pagina_telefono(codice: str):
 @app.get("/master/{codice}")
 def pagina_master(codice: str):
     return FileResponse(CARTELLA_STATIC / "master.html")
+
+
+@app.get("/fumetto/{id_campagna}/{sessione}")
+def comic_page(id_campagna: str, sessione: int):
+    """The comic of an evening (app/evening_comic.py): a page to keep and share."""
+    return FileResponse(CARTELLA_STATIC / "fumetto.html")
 
 
 @app.get("/evento/{event_id}")
@@ -447,6 +453,64 @@ def moment_image(codice: str, nome: str):
     found = moments.paths(stanza.campagna) if stanza else {}
     if nome not in found:
         raise HTTPException(status_code=404, detail="Momento non trovato")
+    return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
+
+
+# The comic of the evening and its pictures, by campaign: the page lives after
+# the room is closed, so it cannot ask a room for anything.
+
+def campaign_or_404(id_campagna: str) -> str:
+    try:
+        campagne.cartella(id_campagna)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Campagna non trovata")
+    return id_campagna
+
+
+@app.get("/api/campagne/{id_campagna}/fumetti")
+def comic_list(id_campagna: str):
+    return {"sessioni": evening_comic.sessions(campaign_or_404(id_campagna))}
+
+
+@app.get("/api/campagne/{id_campagna}/fumetti/{sessione}")
+def comic_data(id_campagna: str, sessione: int):
+    page = evening_comic.load(campaign_or_404(id_campagna), sessione)
+    if page is None:
+        raise HTTPException(status_code=404, detail="Fumetto non trovato")
+    return page
+
+
+@app.get("/api/campagne/{id_campagna}/fumetti/{sessione}/qr")
+def comic_qr(id_campagna: str, sessione: int, richiesta: Request):
+    """A QR on the TV: the phones open the comic, with the key if the Locanda has a password."""
+    path = f"/fumetto/{campaign_or_404(id_campagna)}/{sessione}"
+    if accesso.attivo():
+        path += f"?chiave={accesso.gettone()}"
+    return immagine_qr(rete.indirizzo_per_telefono(
+        richiesta.url.hostname, richiesta.url.port, path, richiesta.url.scheme))
+
+
+@app.get("/api/campagne/{id_campagna}/immagini/scena")
+def comic_scene_image(id_campagna: str, source: str, file: str):
+    path = scenes.file_of(campaign_or_404(id_campagna), {"source": source, "file": file})
+    if path is None:
+        raise HTTPException(status_code=404, detail="Immagine non trovata")
+    return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/campagne/{id_campagna}/immagini/momento/{nome}")
+def comic_moment_image(id_campagna: str, nome: str):
+    found = moments.paths(campaign_or_404(id_campagna))
+    if nome not in found:
+        raise HTTPException(status_code=404, detail="Momento non trovato")
+    return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/campagne/{id_campagna}/immagini/ritratto/{nome}")
+def comic_portrait_image(id_campagna: str, nome: str):
+    found = portraits.paths(campaign_or_404(id_campagna))
+    if nome not in found:
+        raise HTTPException(status_code=404, detail="Ritratto non trovato")
     return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
 
 
@@ -1768,6 +1832,16 @@ async def chiudi_sessione(stanza: Stanza) -> None:
             return
         campagne.aggiungi_riassunto(
             stanza.campagna, stanza.sessione, testo or "Sessione chiusa senza riassunto del master.")
+        # The comic of the evening, from the log of the session: edited by the
+        # cheap model with Claude, made by the code alone otherwise.
+        comic_address = None
+        try:
+            page = await evening_comic.build(stanza, claude, MODELLI["economico"] if claude is not None else None)
+            if page["pannelli"]:
+                comic_address = evening_comic.save(page)
+        except Exception:
+            log.exception("Il fumetto della serata non e' stato salvato")
+        stanza.scene_log = []
         # Il costo della serata va in costi.md, poi il contatore riparte da zero.
         costo = round(stanza.costi["dollari"], 4)
         caratteri_voce = stanza.costi.get("caratteri_voce", 0)
@@ -1776,7 +1850,8 @@ async def chiudi_sessione(stanza: Stanza) -> None:
                 "costo_ascolto": round(stanza.costi.get("dollari_ascolto", 0.0), 4),
                 "ascolti": stanza.costi.get("ascolti", 0),
                 "costo_scene": round(stanza.costi.get("dollari_scene", 0.0), 4),
-                "scene": stanza.costi.get("scene", 0)}
+                "scene": stanza.costi.get("scene", 0),
+                "fumetto": comic_address}
         campagne.registra_costo_serata(stanza.campagna, stanza.sessione, stanza.master, stanza.costi)
         stanza.costi = costi_vuoti()
         stanza.sessione += 1
