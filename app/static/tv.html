@@ -120,15 +120,25 @@
     </section>
 
     <!-- The story before the characters: told on the TV, then the phones open the gallery -->
-    <section id="storia" class="storia-tv" hidden>
-      <p id="storia-titolo" class="titolo-attesa">Prima di tutto, la storia.</p>
-      <p id="storia-invito" class="tenue">Prima di scegliere i personaggi, ascoltate la storia che vi aspetta.</p>
-      <p id="storia-scrive" class="pensa" hidden>Il master sta scrivendo la storia...</p>
-      <div id="storia-testo" class="storia-testo" hidden></div>
-      <div class="pulsanti-storia">
-        <button id="racconta-storia" type="button">Racconta la storia</button>
-        <button id="avanti-personaggi" type="button" hidden>Avanti: scegliete i personaggi</button>
-        <button id="salta-storia" type="button" class="secondario">Saltate la storia</button>
+    <!-- Like a presentation: the innkeeper big on the left, the adventure on the right -->
+    <section id="storia" class="storia-tv apertura" hidden>
+      <div id="apertura-ritratto" class="apertura-ritratto" aria-hidden="true"></div>
+      <div class="apertura-colonna">
+        <p class="apertura-occhiello">Una nuova avventura</p>
+        <h2 id="storia-avventura" class="apertura-titolo"></h2>
+        <p id="storia-titolo" class="titolo-attesa">Prima di tutto, la storia.</p>
+        <p id="storia-invito" class="tenue">Prima di scegliere i personaggi, ascoltate la storia che vi aspetta.</p>
+        <p id="storia-scrive" class="pensa" hidden>Il master sta scrivendo la storia...</p>
+        <!-- A page at a time, like the dialogue box (dialogue_box.js) -->
+        <div id="storia-testo" class="storia-testo apertura-testo" tabindex="0" aria-live="polite" hidden>
+          <p class="riquadro-testo"></p>
+          <span class="riquadro-conta" aria-hidden="true"></span>
+        </div>
+        <div class="pulsanti-storia">
+          <button id="racconta-storia" type="button">Racconta la storia</button>
+          <button id="avanti-personaggi" type="button" hidden>Avanti: scegliete i personaggi</button>
+          <button id="salta-storia" type="button" class="secondario">Saltate la storia</button>
+        </div>
       </div>
     </section>
 
@@ -221,6 +231,13 @@
       onCueEnd: (cue) => KeyMoment.hide(cue),
     });
     Camera.attach(document.getElementById("sfondo-scena"));
+    // The opening: the innkeeper tells the story before the characters, a bigger page at a time.
+    const OpeningBox = makeDialogueBox({ pageChars: 300 });
+    OpeningBox.attach(document.getElementById("storia-testo"), {
+      isReading: (t) => narratore.staLeggendo(t),
+      progress: () => narratore.avanzamento,
+      read: (t) => narratore.leggi(t),
+    });
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
     // il server, che conosce il suo indirizzo nella rete di casa.
@@ -1133,7 +1150,16 @@
       document.getElementById("storia").hidden = !phase;
       if (!phase) { storyShown = false; return; }
       const host = stato.master_name || "Il locandiere";
+      document.getElementById("storia-avventura").textContent = stato.campagna || "";
+      // The innkeeper, big: his innkeeper portrait, or his master's face, or the drawn one.
+      const slot = document.getElementById("apertura-ritratto");
+      const face = `${host}|${JSON.stringify(stato.portraits || {})}`;
+      if (slot.dataset.face !== face) {
+        slot.dataset.face = face;
+        slot.replaceChildren(Comic.portrait(host, true, true));
+      }
       document.getElementById("storia-titolo").textContent = `${host} si alza dal bancone.`;
+      document.getElementById("storia-titolo").hidden = storyShown;
       document.getElementById("storia-invito").textContent =
         "Chiede silenzio alla sala: c'è una nuova avventura, e servono volontari. Ascoltate, poi decidete chi si fa avanti.";
       const ready = Boolean(stato.prologue);
@@ -1147,8 +1173,8 @@
     function tellStory(text) {
       storyShown = true;
       const box = document.getElementById("storia-testo");
-      const segments = Comic.renderStory(box, text, { host: true });
       box.hidden = false;
+      document.getElementById("storia-titolo").hidden = true;
       document.getElementById("storia-invito").hidden = true;
       document.getElementById("racconta-storia").hidden = true;
       document.getElementById("avanti-personaggi").hidden = false;
@@ -1156,7 +1182,7 @@
       // When the voice is over the characters open by themselves. If no voice
       // really speaks (voice off, or none on this TV) the text stays on screen
       // until someone presses Avanti: otherwise it would vanish at once.
-      if (ultimoStato && ultimoStato.voce === "nessuna") return;
+      if (ultimoStato && ultimoStato.voce === "nessuna") return OpeningBox.showStory(text, { host: true });
       // A voice that "finishes" within a few seconds has not really read a
       // story of two hundred words: it failed, so we keep the text.
       let spoke = false;
@@ -1165,9 +1191,8 @@
         if (spoke && Date.now() - started > 5000) canale.invia({ tipo: "storia_finita" });
       });
       spoke = narratore.staLeggendo(text);
-      if (spoke) {
-        Atmosphere.followVoice(segments, text, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
-      }
+      // The pages follow the voice; without it, the clock (dialogue_box.js).
+      OpeningBox.showStory(text, { host: true });
     }
     document.getElementById("racconta-storia").addEventListener("click", () => canale.invia({ tipo: "racconta_storia" }));
     document.getElementById("avanti-personaggi").addEventListener("click", () => {
