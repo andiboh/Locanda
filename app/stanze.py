@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import bots as bot_players, campagne, moments, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, moments, scenes, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -101,7 +101,8 @@ def costi_vuoti() -> dict:
     # lines, so the bill says who spent what: portraits and listening by Google
     # Gemini, the characters read by the Google voice.
     return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
-            "caratteri_voce": 0, "ritratti": 0, "dollari_ritratti": 0.0, "ascolti": 0, "dollari_ascolto": 0.0}
+            "caratteri_voce": 0, "ritratti": 0, "dollari_ritratti": 0.0, "ascolti": 0, "dollari_ascolto": 0.0,
+            "scene": 0, "dollari_scene": 0.0}
 
 
 @dataclass
@@ -133,6 +134,15 @@ class Stanza:
     # dialogue box at the bottom, like a role playing video game), "cinema"
     # (black bands and subtitles) or "diary" (the comic diary, as before).
     story_view: str = "box"
+    # The picture of the place, painted by Google (see app/scenes.py): what is
+    # shown ({"source", "file"}, or None for the drawn background), the tags of
+    # the scene, its description, whether pictures may be painted, and whether
+    # one is being painted now (not saved: a restart stops it).
+    scene_image: dict | None = None
+    scene_tags: dict | None = None
+    scene_description: str = ""
+    scene_ai: bool = True
+    scene_pending: bool = False
     connessioni: set = field(default_factory=set)
     # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
@@ -255,6 +265,10 @@ class Stanza:
             voce=s.get("voce", "gratis"),
             dadi=s.get("dadi", "virtuali"),
             story_view=s.get("story_view", "box") if s.get("story_view") in STORY_VIEWS else "box",
+            scene_image=s.get("scene_image") if isinstance(s.get("scene_image"), dict) else None,
+            scene_tags=s.get("scene_tags") if isinstance(s.get("scene_tags"), dict) else None,
+            scene_description=str(s.get("scene_description", "")),
+            scene_ai=bool(s.get("scene_ai", True)),
             storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
@@ -290,7 +304,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
-                      "story_view", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_ai", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -404,6 +418,10 @@ class Stanza:
             "voce": self.voce,
             "dadi": self.dadi,
             "story_view": self.story_view,
+            "scene_image": self.scene_image,
+            "scene_tags": self.scene_tags,
+            "scene_description": self.scene_description,
+            "scene_ai": self.scene_ai,
             "personaggi": self.personaggi,
             "diario": self.diario,
             "storia": self.storia,
@@ -428,6 +446,10 @@ class Stanza:
             "prossima_mappa": self.prossima_mappa,
             "costi": self.costi,
         })
+
+    def scene_picture(self) -> str | None:
+        path = scenes.file_of(self.campagna, self.scene_image)
+        return f"/api/stanze/{self.codice}/scena?v={path.stem}" if path else None
 
     def stato(self) -> dict:
         """Quello che ogni schermo deve sapere per disegnarsi da zero."""
@@ -479,6 +501,12 @@ class Stanza:
             "dadi": self.dadi,
             "story_view": self.story_view,
             "story_views": STORY_VIEWS,
+            # The picture of the place: an address that changes with the file.
+            "scene_picture": self.scene_picture(),
+            "scene_ai": self.scene_ai,
+            "scene_ai_possible": scenes.can_generate(),
+            "scene_pending": self.scene_pending,
+            "scene_variants": scenes.variants(self.scene_tags) if self.scene_tags else 0,
             "voci": voci_disponibili(),
             "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.

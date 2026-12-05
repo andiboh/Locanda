@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import cues as stage, moments
+from app import cues as stage, moments, scenes
 from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
@@ -160,7 +160,9 @@ telefono, al massimo della sua velocita', poi scrive la sua azione e resta fermo
 dopo. Ogni nemico si muove una volta sola per turno, al massimo della sua velocita'. Le posizioni \
 nello stato sono sempre quelle vere: fidati di quelle.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
-piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
+piu' vicino tra quelli disegnati, il momento del giorno e il meteo, il tipo di luogo (sempre con \
+le stesse parole per luoghi simili), la stagione e una breve descrizione del luogo senza persone: la \
+TV mostra un'immagine dipinta del posto. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
 - La telecamera: quando il racconto si posa su un punto preciso della scena, scrivi su una riga \
 a se' [inquadra: sinistra] subito prima della frase che ne parla, e l'immagine sulla TV ci scivola \
@@ -481,8 +483,18 @@ def strumenti(stanza: Stanza) -> list[dict]:
                     "meteo": {"type": "string", "enum": list(WEATHERS),
                               "description": "Il tempo nella scena: sulla TV cade la pioggia o la neve, "
                               "o sale la nebbia. Sereno anche al chiuso."},
+                    "luogo": {"type": "string",
+                              "description": "Il tipo di luogo in una o due parole, generico e senza nomi "
+                              "propri, sempre uguale per luoghi simili: taverna, bottega, miniera, bivio "
+                              "nel bosco, piazza del villaggio, cripta. Serve a ritrovare un'immagine gia' "
+                              "dipinta."},
+                    "stagione": {"type": "string", "enum": list(scenes.SEASONS)},
+                    "descrizione": {"type": "string",
+                                    "description": "Una o due frasi su come appare il luogo, SENZA persone "
+                                    "ne' personaggi: e' la richiesta per dipingere l'immagine se non c'e' "
+                                    "gia'. Cose da vedere, luci, colori."},
                 },
-                "required": ["titolo", "ambiente", "momento", "meteo"],
+                "required": ["titolo", "ambiente", "momento", "meteo", "luogo", "stagione", "descrizione"],
                 "additionalProperties": False,
             },
         },
@@ -658,6 +670,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             stanza.momento = dati["momento"]
         # A new place starts clear, unless the weather is said.
         stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
+        # The picture of the place: from the campaign, the shared library, or painted now.
+        await scenes.show(stanza, stanza.scena, dati)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
 
@@ -682,6 +696,10 @@ def stato_per_il_master(stanza: Stanza) -> str:
     for n in stanza.nemici:
         stato = "sconfitto" if n["pf"] == 0 else f"{n['pf']} punti ferita su {n['pf_max']}"
         righe.append(f"Nemico in scena, {n['nome']}: {stato}.")
+    own = scenes.own_names(stanza.campagna)
+    if own:
+        righe.append("Immagini pronte dei luoghi di questa storia (usa questi titoli in cambia_scena "
+                     "quando ci arrivate): " + ", ".join(own) + ".")
     ready = moments.paths(stanza.campagna)
     if ready:
         righe.append("Momenti chiave pronti, con la loro immagine: " + ", ".join(ready) + ".")

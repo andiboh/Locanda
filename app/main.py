@@ -41,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
-from app import cues as stage, moments
+from app import cues as stage, moments, scenes
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -448,6 +448,17 @@ def moment_image(codice: str, nome: str):
     if nome not in found:
         raise HTTPException(status_code=404, detail="Momento non trovato")
     return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/stanze/{codice}/scena")
+def scene_image(codice: str):
+    """The picture of the place shown now (app/scenes.py): the address carries the
+    file name as version, so a new picture is never hidden by the browser cache."""
+    stanza = locanda.trova(codice)
+    path = scenes.file_of(stanza.campagna, stanza.scene_image) if stanza else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="Nessuna immagine per questa scena")
+    return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
 
 
 @app.get("/api/stanze/{codice}/ritratti/{nome}")
@@ -1201,6 +1212,15 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         stanza.story_view = messaggio["view"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "scene_ai" and isinstance(messaggio.get("on"), bool):
+        # Pictures of the places painted by Google, or only the drawn backgrounds.
+        stanza.scene_ai = messaggio["on"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "scene_new":
+        # Another picture of this place: it costs, so only when someone asks.
+        # The new one goes to the library too, as one more variant.
+        scenes.paint(stanza, force=True)
     elif tipo == "modo_gioco" and not stanza.iniziata and messaggio.get("modo") in ("single", "teams"):
         # A phone each, or teams: chosen on the TV before starting.
         stanza.play_mode = messaggio["modo"]
@@ -1754,7 +1774,9 @@ async def chiudi_sessione(stanza: Stanza) -> None:
         bill = {"costo_ritratti": round(stanza.costi.get("dollari_ritratti", 0.0), 4),
                 "ritratti": stanza.costi.get("ritratti", 0),
                 "costo_ascolto": round(stanza.costi.get("dollari_ascolto", 0.0), 4),
-                "ascolti": stanza.costi.get("ascolti", 0)}
+                "ascolti": stanza.costi.get("ascolti", 0),
+                "costo_scene": round(stanza.costi.get("dollari_scene", 0.0), 4),
+                "scene": stanza.costi.get("scene", 0)}
         campagne.registra_costo_serata(stanza.campagna, stanza.sessione, stanza.master, stanza.costi)
         stanza.costi = costi_vuoti()
         stanza.sessione += 1

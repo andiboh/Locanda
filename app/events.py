@@ -18,6 +18,11 @@ campagne/eventi/, which is outside Git like every real campaign; the examples
 in esempi/eventi/. The game of the event is a normal campaign: if it does not
 exist yet and the event says "crea_da", it is created from that ready setting,
 so an example works at once.
+
+The folder of that campaign (campagne/<campagna>/) is the event's own folder:
+everything prepared for the occasion stays there, apart from every other
+story. ritratti/ holds the characters' portraits, scene/ the pictures of its
+places (app/scenes.py), momenti/ the key moments (app/moments.py).
 """
 
 import json

@@ -638,6 +638,8 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .strato-sfondo { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease; }
 .strato-sfondo.visibile { opacity: 1; }
 .strato-sfondo svg { width: 100%; height: 100%; display: block; }
+/* A painted picture of the place (app/scenes.py): 16:9, it covers the screen like the drawing. */
+.strato-sfondo .scena-dipinta { width: 100%; height: 100%; display: block; object-fit: cover; }
 body:has(.sfondo-scena) { background: transparent; }
 .home .sfondo-scena::after { opacity: 0.7; }
 .saluto-stagione { color: var(--accento); font-style: italic; margin-top: 0.3em; }
@@ -682,7 +684,7 @@ html[data-tema="bordo"] .sfondo-scena::after { opacity: 0.9; }
 
 /* Ken Burns: the background zooms and drifts very slowly, like a camera on a
    still picture. A full trip lasts a minute and then goes back. */
-body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinite alternate; transform-origin: 40% 60%; will-change: transform; }
+body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-dipinta { animation: camera 60s ease-in-out infinite alternate; transform-origin: 40% 60%; will-change: transform; }
 @keyframes camera {
   from { transform: scale(1) translate(0, 0); }
   to { transform: scale(1.09) translate(-1.5%, -1%); }
@@ -743,7 +745,7 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 .dice-stage.fumble .die svg { filter: grayscale(0.7) drop-shadow(0 0.25em 0.4em rgba(0, 0, 0, 0.6)); }
 
 @media (prefers-reduced-motion: reduce) {
-  body:has(main.tv) .strato-sfondo svg { animation: none; }
+  body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-dipinta { animation: none; }
   .die.rolling, .die.landed { animation: none; }
   .titolo-scena { transition: opacity 0.6s ease; }
 }
@@ -1114,3 +1116,11 @@ body.in-momento .riquadro, body.in-momento main.tv > header, body.in-momento .so
   .storia-tv.apertura { grid-template-columns: 1fr; justify-items: center; }
   .apertura-ritratto .ritratto { --r: min(36vh, 60vw); }
 }
+
+/* ---- Painted scenes (app/scenes.py) --------------------------------------
+   A painted picture is meant to be seen: with the dialogue box or the cinema
+   the text has its own background, so the veil over the scene gets thinner.
+   With the diary the text is on the picture, and the veil stays. */
+body:has(main.tv.vista-riquadro) .sfondo-scena:has(.visibile .scena-dipinta)::after,
+body:has(main.tv.vista-cinema) .sfondo-scena:has(.visibile .scena-dipinta)::after { opacity: 0.12; }
+#scene-tv button[disabled] { opacity: 0.6; cursor: progress; }
