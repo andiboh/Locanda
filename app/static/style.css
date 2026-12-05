@@ -966,3 +966,74 @@ body:has(main.tv) .strato-sfondo svg { animation: camera 60s ease-in-out infinit
 }
 /* The story still arriving: the same comic, a little lighter until it is complete. */
 .tv .voce.master.in-arrivo .didascalia { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accento) 40%, transparent); }
+
+/* The dialogue box and the cinema view -------------------------------------- */
+/* The story at the bottom of a scene that fills the screen, like the text box
+   of a role playing video game (dialogue_box.js). Parchment and ink, the same
+   colours as the portraits, with every theme. */
+.tv.vista-riquadro, .tv.vista-cinema { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.tv.vista-riquadro > .diario, .tv.vista-cinema > .diario { display: none; }
+.tv:not(.vista-riquadro):not(.vista-cinema) > .riquadro { display: none; }
+.tv > .riquadro { grid-row: 4; grid-column: 1 / -1; }
+.tv.vista-riquadro > .sotto-diario, .tv.vista-cinema > .sotto-diario { grid-row: 3; grid-column: 1 / -1; align-self: end;
+  text-shadow: 0 0 0.4em var(--sfondo), 0 0 0.15em var(--sfondo), 0 0 0.9em var(--sfondo); }
+/* With the map: the map in the middle of the scene, the box under it. */
+.tv.con-mappa.vista-riquadro, .tv.con-mappa.vista-cinema { grid-template-columns: minmax(0, 1fr); }
+.tv.con-mappa.vista-riquadro > .mappa-tv, .tv.con-mappa.vista-cinema > .mappa-tv { grid-column: 1; grid-row: 2; justify-self: center; height: 100%; }
+/* The scene is the protagonist now: almost no veil over it, since the words sit on the box. */
+body:has(main.tv.vista-riquadro) .sfondo-scena::after,
+body:has(main.tv.vista-cinema) .sfondo-scena::after { opacity: 0.08; }
+.tv.vista-riquadro header h1 {
+  justify-self: start; font-size: 0.8em; padding: 0.15em 0.7em; border-radius: 0.3em;
+  background: rgba(20, 14, 18, 0.72); border: 2px solid #eadbc0; color: #eadbc0;
+}
+.tv.vista-riquadro .codice { text-shadow: 0 0 0.4em #000, 0 0 0.15em #000; color: #eadbc0; }
+
+.riquadro {
+  position: relative; display: flex; gap: 1em; align-items: center; cursor: pointer;
+  margin: 0 0.3em 0.3em; padding: 0.55em 2.4em 0.55em 0.9em; min-height: 5.4em;
+  background: #eadbc0; color: #1f1612; border: 4px solid #1a1214; border-radius: 0.45em;
+  box-shadow: 0 0 0 3px #eadbc0, 0 0 0 7px #1a1214, 0 0.5em 1.2em rgba(0, 0, 0, 0.55);
+}
+.riquadro[hidden] { display: none; }
+.riquadro:focus-visible { outline: 3px solid var(--accento); outline-offset: 10px; }
+.riquadro-ritratto .ritratto { --r: 4.6em; transform: rotate(-2deg); }
+.riquadro-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.riquadro-nome {
+  align-self: flex-start; padding: 0.02em 0.6em; border: 2px solid #1a1214; border-radius: 0.25em;
+  font-family: "Alegreya SC", serif; font-size: 0.8em; color: #fff8ea; background: #2f4f6f;
+}
+.riquadro[data-speaker="png"] .riquadro-nome { background: #7b2d26; }
+.riquadro[data-speaker="giocatore"] .riquadro-nome { background: #3f6b3a; }
+.riquadro-testo { margin: 0; font-size: 1.05em; line-height: 1.3; min-height: 2.6em; text-shadow: none; }
+.riquadro-testo span { transition: opacity 0.4s ease; }
+.riquadro-testo .da-leggere { opacity: 0.3; }
+.riquadro-conta { position: absolute; right: 5.4em; bottom: 0.5em; font-size: 0.5em; color: #5a4636; }
+/* The little triangle that says "there is more": it bobs until the last page. */
+.riquadro:not(.ultima-pagina)::after {
+  content: ""; position: absolute; right: 0.8em; bottom: 0.5em;
+  border: 0.42em solid transparent; border-top: 0.6em solid #7b2d26; border-bottom: 0;
+  animation: avanti 1.1s ease-in-out infinite;
+}
+@keyframes avanti { 50% { transform: translateY(0.2em); opacity: 0.4; } }
+
+/* Cinema: black bands above and below the scene, the words as subtitles. */
+body.bande-cinema::before, body.bande-cinema::after {
+  content: ""; position: fixed; left: 0; right: 0; background: #0c0a0d; z-index: 0; pointer-events: none;
+}
+body.bande-cinema::before { top: 0; height: 15vh; }
+body.bande-cinema::after { bottom: 0; height: 30vh; }
+body.bande-cinema main.tv { position: relative; z-index: 1; }
+.tv.vista-cinema header h1 { font-size: 0.8em; letter-spacing: 0.2em; color: #c9b38e; text-transform: uppercase; }
+.tv.vista-cinema .riquadro {
+  justify-content: center; align-self: center; width: min(100%, 60em); margin: 0 auto; padding: 0.3em 2.4em 0.3em 0.6em;
+  background: transparent; color: #f4ead6; border: 0; box-shadow: none; min-height: 4em;
+}
+.tv.vista-cinema .riquadro-ritratto .ritratto { --r: 3.4em; border-radius: 50%; transform: none; }
+.tv.vista-cinema .riquadro-ritratto .ritratto img, .tv.vista-cinema .riquadro-ritratto .ritratto svg { border-radius: 50%; }
+.tv.vista-cinema .riquadro-nome { padding: 0; border: 0; background: none; color: #c9a35e; font-size: 0.7em; letter-spacing: 0.05em; }
+.tv.vista-cinema .riquadro[data-speaker] .riquadro-nome { background: none; }
+.tv.vista-cinema .riquadro-testo { color: #f4ead6; }
+.tv.vista-cinema .riquadro-conta { color: #9a8a76; }
+.tv.vista-cinema .riquadro:not(.ultima-pagina)::after { border-top-color: #c9a35e; }
+@media (prefers-reduced-motion: reduce) { .riquadro:not(.ultima-pagina)::after { animation: none; } }
