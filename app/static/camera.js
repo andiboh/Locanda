@@ -9,7 +9,8 @@
 // the splash page of a comic, with the paragraph that follows as the big
 // caption. With an image ready in the campaign (momenti/stella-spezzata.png,
 // see app/moments.py) the page shows it; without, it uses the scene itself,
-// very close, darker at the edges.
+// very close, darker at the edges, while Google paints the picture of the
+// moment: when it arrives (a new state) it fades in on the open page.
 //
 // Both are driven by the dialogue box (dialogue_box.js), which knows where
 // the voice is, or which page is on screen when there is no voice.
@@ -79,6 +80,14 @@ const KeyMoment = (() => {
     document.body.append(page);
   }
 
+  // The picture of the moment on the page, instead of the close-up of the scene.
+  function showImage(name) {
+    page.classList.remove("senza-immagine");
+    image.src = `/api/stanze/${code}/momenti/${name}?v=${images[name]}`;
+    image.hidden = false;
+    if (shotBefore !== null) { Camera.look(shotBefore); shotBefore = null; }
+  }
+
   function show(cue, text) {
     if (!page) build();
     const same = active && active.name === cue.name && active.at === cue.at;
@@ -88,12 +97,11 @@ const KeyMoment = (() => {
     const ready = images[cue.name] !== undefined;
     page.classList.toggle("senza-immagine", !ready);
     if (ready) {
-      image.src = `/api/stanze/${code}/momenti/${cue.name}?v=${images[cue.name]}`;
-      image.hidden = false;
+      showImage(cue.name);
     } else {
       image.removeAttribute("src");
       image.hidden = true;
-      // No picture: the scene itself, very close.
+      // No picture yet: the scene itself, very close.
       shotBefore = Camera.shot;
       Camera.look("vicino");
     }
@@ -101,7 +109,8 @@ const KeyMoment = (() => {
     word.hidden = !cue.word;
     page.hidden = false;
     document.body.classList.add("in-momento");
-    requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add("on")));
+    // Only if it is still the moment on screen: two frames later it may be over already.
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (active === cue) page.classList.add("on"); }));
   }
 
   function hide(cue = null) {
@@ -117,6 +126,10 @@ const KeyMoment = (() => {
     update(stato, room) {
       code = room;
       images = stato.moments || {};
+      // The picture painted for the moment on screen has just arrived.
+      if (active && page && page.classList.contains("senza-immagine") && images[active.name] !== undefined) {
+        showImage(active.name);
+      }
     },
     show,
     hide,

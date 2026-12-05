@@ -708,9 +708,15 @@ body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-di
   max-width: 85vw; text-align: center;
   font-family: "Alegreya SC", serif; font-size: clamp(32px, 5vw, 96px); color: var(--accento);
   text-shadow: 0 0 0.4em var(--sfondo), 0 0 0.1em var(--sfondo), 0 0 1.2em #000;
-  transition: opacity 1.2s ease, transform 4s ease-out;
 }
-.titolo-scena.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* In, still, out: one animation that always ends invisible, whatever the timers do. */
+.titolo-scena.on { animation: titolo-scena 5s ease-out both; }
+@keyframes titolo-scena {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  24% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
 /* The words the voice has not reached yet. */
 .tv .voce.master .da-leggere { opacity: 0.45; transition: opacity 0.4s ease; }
 .tv .voce.master span { transition: opacity 0.4s ease; }
@@ -755,7 +761,8 @@ body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-di
 @media (prefers-reduced-motion: reduce) {
   body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-dipinta { animation: none; }
   .die.rolling, .die.landed { animation: none; }
-  .titolo-scena { transition: opacity 0.6s ease; }
+  .titolo-scena.on { animation-name: titolo-scena-fermo; }
+  @keyframes titolo-scena-fermo { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
 }
 
 /* The comic on the TV ----------------------------------------------------- */
@@ -1193,3 +1200,34 @@ body.con-piccola-tv { overflow: hidden; }
   font-size: 0.75em; color: #eadbc0; background: rgba(20, 14, 18, 0.75); padding: 0.2em 0.7em; border-radius: 1em; }
 @media (orientation: landscape) { .gira-telefono { display: none; } }
 @media (orientation: portrait) { .piccola-tv { font-size: 3.6vmax; } .piccola-tv .titolo-striscia { top: 2.6em; } }
+
+/* ---- More room for the scene (5/12) ---------------------------------------
+   Andrea after the demo: between the box, the texts and the buttons the
+   painted picture was hard to see. During the game, with the dialogue box:
+   - no veil at all over a painted picture (the words have their own box);
+   - the room code and its QR get small and quiet in their corner: they serve
+     only who arrives late;
+   - the buttons at the bottom almost disappear until the mouse goes there;
+   - the box is a little lower and does not reach the edges of the screen.
+   And a tap on the scene itself hides everything for a while ("guarda la
+   scena"): another tap, or the next story, brings it all back. */
+body:has(main.tv.vista-riquadro) .sfondo-scena:has(.visibile .scena-dipinta)::after,
+body:has(main.tv.vista-cinema) .sfondo-scena:has(.visibile .scena-dipinta)::after { opacity: 0; }
+.tv.vista-riquadro:has(> #attesa[hidden]) .entrata { gap: 0.6vw; opacity: 0.75; }
+.tv.vista-riquadro:has(> #attesa[hidden]) .codice { font-size: 0.6em; }
+.tv.vista-riquadro:has(> #attesa[hidden]) .qr-piccolo { width: 3.6vw; min-width: 48px; }
+.tv.vista-riquadro:has(> #attesa[hidden]) header h1 { font-size: 0.7em; }
+body:has(main.tv.vista-riquadro > #attesa[hidden]) .pulsanti-angolo > button:not(:hover):not(:focus-visible),
+body:has(main.tv.vista-riquadro > #attesa[hidden]) .chiudi-sessione:not(.evidente):not(.conferma):not(:hover):not(:focus-visible) {
+  opacity: 0.18; transition: opacity 0.4s ease;
+}
+.tv.vista-riquadro > .riquadro { justify-self: center; width: min(100% - 0.6em, 86vw); box-sizing: border-box;
+  min-height: 4.6em; padding-block: 0.4em; }
+.tv.vista-riquadro .riquadro-ritratto .ritratto { --r: 3.9em; }
+.tv.vista-riquadro .riquadro-testo { font-size: 0.98em; }
+main.tv > header, main.tv > .riquadro, main.tv > .sotto-diario, main.tv > .mappa-tv,
+.pulsanti-angolo, .chiudi-sessione { transition: opacity 0.5s ease; }
+body.guarda-scena main.tv > header, body.guarda-scena main.tv > .riquadro, body.guarda-scena main.tv > .sotto-diario,
+body.guarda-scena main.tv > .mappa-tv, body.guarda-scena .pulsanti-angolo, body.guarda-scena .chiudi-sessione,
+body.guarda-scena .titolo-scena { opacity: 0 !important; pointer-events: none; }
+body.guarda-scena { cursor: zoom-out; }

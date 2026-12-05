@@ -129,20 +129,25 @@ const Atmosphere = (() => {
   }
 
   // Title card ---------------------------------------------------------------
-  let card = null, cardTimer = null;
+  let card = null;
+  // The title comes, stays and goes in one CSS animation (style.css). Before
+  // the 5/12 fix a timer took it away after 3.5 seconds, but it was shown two
+  // animation frames later: with the TV window covered or in the background
+  // the browser pauses the frames, the timer came first, and the title was
+  // shown after it, for good.
   function sceneTitle(text) {
     if (!text) return;
     if (!card) {
       card = document.createElement("div");
       card.className = "titolo-scena";
       card.setAttribute("aria-hidden", "true");
+      card.addEventListener("animationend", () => card.classList.remove("on"));
       document.body.append(card);
     }
     card.textContent = text;
     card.classList.remove("on");
-    clearTimeout(cardTimer);
-    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("on")));
-    cardTimer = setTimeout(() => card.classList.remove("on"), 3500);
+    void card.offsetWidth;  // the browser takes note: the animation starts again from zero
+    card.classList.add("on");
   }
 
   // The story filling up with the voice -------------------------------------

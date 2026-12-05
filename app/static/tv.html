@@ -1276,6 +1276,23 @@
     }
     document.getElementById("ferma-bot").addEventListener("click", () => canale.invia({ tipo: "ferma_bot" }));
 
+    // "Guarda la scena": a tap on the picture itself (not on the box, not on a
+    // button) hides the words and the buttons, to look at the place. Another
+    // tap anywhere, or the next story of the master, brings everything back.
+    const mainTv = document.querySelector("main.tv");
+    function lookAtScene(on) { document.body.classList.toggle("guarda-scena", on); }
+    // The tap that wakes the voice up ("toccate lo schermo") must not hide everything:
+    // we look before the narrator takes the notice away.
+    let tapForVoice = false;
+    window.addEventListener("pointerdown", () => {
+      tapForVoice = !document.getElementById("attiva-voce").hidden;
+    }, { capture: true });
+    document.addEventListener("click", (event) => {
+      if (document.body.classList.contains("guarda-scena")) { lookAtScene(false); return; }
+      const inGame = !diario.hidden && mainTv.classList.contains("vista-riquadro") && !tapForVoice;
+      if (inGame && (event.target === mainTv || event.target === document.body)) lookAtScene(true);
+    });
+
     const mappaTv = Mappa.crea(document.getElementById("mappa-tv"), { nomi: true });
     const canale = apriCanale(codice, {}, (messaggio) => {
       if (messaggio.tipo === "tema") {
@@ -1357,10 +1374,12 @@
         document.getElementById("sorteggio").hidden = false;
         document.getElementById("sorteggio-fatto").hidden = true;
       } else if (messaggio.tipo === "racconto") {
+        lookAtScene(false);
         mostraRaccontoInArrivo(messaggio);
       } else if (messaggio.tipo === "prologo") {
         tellStory(messaggio.testo);
       } else if (messaggio.tipo === "voce") {
+        lookAtScene(false);
         // Si leggono ad alta voce solo i racconti nuovi del master, non quelli
         // che ricompaiono quando la pagina si ricarica.
         if (messaggio.voce.tipo === "master") {

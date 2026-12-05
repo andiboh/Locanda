@@ -141,8 +141,14 @@ class Stanza:
     scene_image: dict | None = None
     scene_tags: dict | None = None
     scene_description: str = ""
+    # The title of the scene the picture belongs to: a new title is a new
+    # place, and gets a picture of its own even if its tags are the same.
+    scene_title: str = ""
     scene_ai: bool = True
     scene_pending: bool = False
+    # A new place arrived while another picture was being painted: when that
+    # one is done, this one is painted too (not saved).
+    scene_queued: bool = False
     # The log of the evening for its comic page (app/evening_comic.py).
     scene_log: list = field(default_factory=list)
     connessioni: set = field(default_factory=set)
@@ -277,6 +283,7 @@ class Stanza:
             scene_image=s.get("scene_image") if isinstance(s.get("scene_image"), dict) else None,
             scene_tags=s.get("scene_tags") if isinstance(s.get("scene_tags"), dict) else None,
             scene_description=str(s.get("scene_description", "")),
+            scene_title=str(s.get("scene_title", "")),
             scene_ai=bool(s.get("scene_ai", True)),
             scene_log=s.get("scene_log") if isinstance(s.get("scene_log"), list) else [],
             storia=storia_coerente(s.get("storia", [])),
@@ -314,7 +321,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
-                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -435,6 +442,7 @@ class Stanza:
             "scene_image": self.scene_image,
             "scene_tags": self.scene_tags,
             "scene_description": self.scene_description,
+            "scene_title": self.scene_title,
             "scene_ai": self.scene_ai,
             "scene_log": self.scene_log,
             "personaggi": self.personaggi,
@@ -653,6 +661,9 @@ class Stanza:
     def annota(self, voce: dict) -> None:
         if self.iniziata:
             evening_comic.note(self, voce)
+        # A key moment without its image: Gemini paints it (app/moments.py).
+        if voce.get("tipo") == "master" and voce.get("cues"):
+            moments.paint_missing(self, voce["testo"], voce["cues"], complete=True)
         self.diario.append(voce)
         del self.diario[:-MAX_DIARIO]
 

@@ -23,7 +23,7 @@ that text on screen and only takes the final version and the reading_id.
 
 import re
 
-from app import cues as stage
+from app import cues as stage, moments
 from app.stanze import Stanza
 
 # The end of a sentence: its punctuation, an optional closing quote, then a
@@ -86,6 +86,8 @@ class LiveStory:
         message = {"tipo": "racconto", "id": self.id, "testo": shown}
         if directions:
             message["cues"] = directions
+            # A key moment without its image: Gemini starts now, while the voice reads.
+            moments.paint_missing(self.stanza, shown, directions, complete=False)
         await self.notify(message)
 
     def close(self) -> int | None:
