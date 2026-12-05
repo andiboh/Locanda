@@ -409,6 +409,23 @@ pagamento.
   CSS, è istantaneo e non perde niente. La scelta (`story_view`) sta nelle impostazioni
   della partita e nel pulsante "Vista" in basso, vale anche a partita iniziata ed è
   salvata con la campagna.
+- **Telecamera e momenti chiave** (`app/cues.py`, `app/moments.py`, `app/static/camera.js`): il
+  master scrive nel racconto delle **indicazioni di regia**, ognuna su una riga a sé:
+  `[inquadra: sinistra]` (oppure destra, centro, alto, basso, vicino, tutto) e
+  `[momento: stella-spezzata | CRAC!]`. Il server le toglie dal testo, sia nel racconto in
+  streaming sia in quello finale, e ricorda **dove** erano, come posizione in caratteri nel
+  testo pulito. La TV le esegue quando il riquadro di dialogo arriva in quel punto: con la
+  voce accesa quando la voce lo legge, senza voce quando la pagina compare. La telecamera
+  sposta e ingrandisce lo sfondo con una transizione lenta, come su un quadro fermo; un
+  cambio di scena la riporta all'inquadratura intera. Un momento chiave apre una pagina a
+  tutto schermo, come una tavola di fumetto, con il paragrafo seguente come didascalia e una
+  scritta grande facoltativa; si chiude quando quel paragrafo è stato letto, o con un
+  tocco. Se nella cartella `momenti/` della campagna c'è un'immagine con quel nome la
+  pagina la mostra, altrimenti usa la scena stessa, molto vicina. I momenti pronti sono
+  nello stato della stanza e nello stato che riceve il master. Le indicazioni stanno nel
+  testo e non sono strumenti perché uno strumento si esegue solo dopo che il modello ha
+  finito di scrivere: la telecamera arriverebbe in ritardo sulla voce. Così invece non
+  c'è nessuna chiamata in più, e funzionano anche per il master umano.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

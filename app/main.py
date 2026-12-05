@@ -41,6 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import cues as stage, moments
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -437,6 +438,16 @@ async def keep_portrait(codice: str, key: str, richiesta: KeepRequest | None = N
         raise HTTPException(status_code=404, detail=str(error))
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"ritratto": key, "versione": kept}
+
+
+@app.get("/api/stanze/{codice}/momenti/{nome}")
+def moment_image(codice: str, nome: str):
+    """The image of a key moment (app/moments.py). Only names we know: no paths from outside."""
+    stanza = locanda.trova(codice)
+    found = moments.paths(stanza.campagna) if stanza else {}
+    if nome not in found:
+        raise HTTPException(status_code=404, detail="Momento non trovato")
+    return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
 
 
 @app.get("/api/stanze/{codice}/ritratti/{nome}")
@@ -1456,7 +1467,8 @@ async def messaggio_dal_master(stanza: Stanza, ws: WebSocket, messaggio: dict) -
         if tipo == "racconta":
             testo = str(messaggio.get("testo", "")).strip()[:4000]
             if testo:
-                voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                # A human master can write the same directions as Claude (app/cues.py).
+                voce = stage.master_voice(testo)
                 stanza.annota(voce)
                 await stanza.trasmetti({"tipo": "voce", "voce": voce})
         elif tipo == "chiedi_tiro":
@@ -1616,7 +1628,10 @@ async def turno_master(stanza: Stanza) -> None:
             if stanza.fine_in_arrivo and stanza.campagna == campagne.ID_DEMO:
                 # The demo is over: nobody has to write anything anymore.
                 stanza.new_turn()
-            voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
+            # The camera and key moment lines become directions for the TV (app/cues.py).
+            voce = stage.master_voice(testo) if testo else None
+            if voce is not None and not voce["testo"]:
+                voce = None
             # The last piece was already on the TV while it was written (app/story_stream.py).
             live, stanza.live = (stanza.live.close() if stanza.live else None), None
             if voce is not None and live is not None:

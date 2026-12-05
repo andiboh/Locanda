@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
+from app import cues as stage, moments
 from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
@@ -161,6 +162,18 @@ nello stato sono sempre quelle vere: fidati di quelle.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
 piu' vicino tra quelli disegnati, il momento del giorno e il meteo: la TV cambia l'immagine di sfondo. Usalo \
 anche all'inizio di ogni serata, per la prima scena.
+- La telecamera: quando il racconto si posa su un punto preciso della scena, scrivi su una riga \
+a se' [inquadra: sinistra] subito prima della frase che ne parla, e l'immagine sulla TV ci scivola \
+sopra mentre la voce legge. I punti sono: sinistra, destra, centro, alto, basso, vicino; con \
+[inquadra: tutto] si torna alla scena intera. Al massimo due o tre volte per racconto, e solo \
+quando aiuta a vedere: un bivio, una porta, qualcosa che si muove nell'ombra. Queste righe non \
+vengono lette: la TV le toglie.
+- I momenti chiave: per un momento davvero grande (la Stella che si spezza, un drago che appare, \
+un segreto svelato), al massimo due o tre per avventura, scrivi su una riga a se' [momento: nome] \
+subito prima del paragrafo che lo racconta, breve e potente. La TV lo mostra a tutto schermo come \
+una pagina di fumetto, con quel paragrafo come didascalia. Se nello stato ci sono momenti chiave \
+pronti, usa quei nomi al momento giusto della storia; altrimenti scegli tu un nome breve. Puoi \
+aggiungere una scritta da fumetto: [momento: stella-spezzata | CRAC!].
 - Incontri bilanciati per il numero di personaggi al tavolo e per la difficolta' scelta, sempre \
 con piu' di una soluzione possibile.
 
@@ -669,6 +682,9 @@ def stato_per_il_master(stanza: Stanza) -> str:
     for n in stanza.nemici:
         stato = "sconfitto" if n["pf"] == 0 else f"{n['pf']} punti ferita su {n['pf_max']}"
         righe.append(f"Nemico in scena, {n['nome']}: {stato}.")
+    ready = moments.paths(stanza.campagna)
+    if ready:
+        righe.append("Momenti chiave pronti, con la loro immagine: " + ", ".join(ready) + ".")
     if stanza.mappa is not None:
         stanza.allinea_mappa()
         nomi = {f"pg:{k}": p["nome"] for k, p in stanza.personaggi.items()}
@@ -750,12 +766,13 @@ class Master:
                     # We keep the two pieces together and show them as one epilogue.
                     # The live piece stays open too: the epilogue continues it on the TV.
                     held = join_text(held, testo)
-                elif testo:
+                elif testo and stage.split(testo)[0]:
                     # Il testo scritto prima degli strumenti va subito sulla TV: e' il
                     # momento di tensione prima di un tiro ("si stacca una polvere gelata...").
                     # But first the TV finishes reading the previous one: no skipped paragraphs.
                     await stanza.wait_reading()
-                    voce = {"tipo": "master", "autore": "Master", "testo": testo}
+                    # The camera and key moment lines become directions (app/cues.py).
+                    voce = stage.master_voice(testo)
                     # Already on the TV while it was written: same number, final text.
                     live = stanza.live.close()
                     if live is not None:

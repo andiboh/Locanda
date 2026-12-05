@@ -1037,3 +1037,45 @@ body.bande-cinema main.tv { position: relative; z-index: 1; }
 .tv.vista-cinema .riquadro-conta { color: #9a8a76; }
 .tv.vista-cinema .riquadro:not(.ultima-pagina)::after { border-top-color: #c9a35e; }
 @media (prefers-reduced-motion: reduce) { .riquadro:not(.ultima-pagina)::after { animation: none; } }
+
+/* The camera and the key moments (camera.js) --------------------------------- */
+/* The camera moves the layers of the scene: it slides and zooms slowly, like a
+   camera over a still painting. --camera is set on .sfondo-scena; the layers
+   of a new scene take it at once. */
+.sfondo-scena { --camera: none; }
+.strato-sfondo { transform: var(--camera); transform-origin: 0 0;
+  transition: opacity 1.5s ease, transform 2.6s cubic-bezier(0.45, 0, 0.25, 1); }
+/* A key moment: a full screen comic page above everything but the dice. */
+.momento-chiave {
+  position: fixed; inset: 0; z-index: 11; overflow: hidden; cursor: pointer;
+  background: #0c0a0d; opacity: 0; transition: opacity 0.9s ease;
+  font-size: clamp(20px, 2.1vw, 44px);
+}
+.momento-chiave.on { opacity: 1; }
+.momento-chiave[hidden] { display: none; }
+.momento-chiave img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  animation: momento-zoom 14s ease-out both; }
+@keyframes momento-zoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+/* Without an image the page is see-through: the scene, very close, dark at the edges. */
+.momento-chiave.senza-immagine { background: radial-gradient(ellipse at 50% 55%, transparent 35%, rgba(8, 6, 10, 0.85) 100%); }
+.momento-didascalia {
+  position: absolute; left: 4vw; top: 6vh; max-width: min(46vw, 24em); margin: 0;
+  padding: 0.5em 0.8em; background: #f5d77a; color: #1f1612; border: 4px solid #1a1214;
+  box-shadow: 0.25em 0.25em 0 #1a1214; font-size: 1.15em; line-height: 1.3; white-space: pre-line;
+  transform: translateY(-0.6em); opacity: 0; transition: transform 0.8s ease 0.3s, opacity 0.8s ease 0.3s;
+}
+.momento-chiave.on .momento-didascalia { transform: none; opacity: 1; }
+.momento-scritta {
+  position: absolute; right: 6vw; top: 8vh; font-family: Bangers, "Alegreya SC", sans-serif;
+  font-size: clamp(64px, 9vw, 220px); letter-spacing: 0.05em; color: #ffd35a;
+  -webkit-text-stroke: 0.06em #1a1214; text-shadow: 0.07em 0.07em 0 #7b2d26;
+  transform: rotate(-8deg) scale(0.4); opacity: 0;
+}
+.momento-chiave.on .momento-scritta { animation: scritta 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 0.5s both; }
+@keyframes scritta { from { transform: rotate(-14deg) scale(0.4); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+/* While a key moment is open, the box steps aside: the caption is its text. */
+body.in-momento .riquadro, body.in-momento main.tv > header, body.in-momento .sotto-diario { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .strato-sfondo { transition: opacity 1.5s ease; }
+  .momento-chiave img, .momento-chiave.on .momento-scritta { animation: none; opacity: 1; transform: rotate(-8deg); }
+}

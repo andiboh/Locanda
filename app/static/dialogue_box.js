@@ -17,6 +17,10 @@
 //
 // The diary of the classic view is still built underneath (comic.js): the box
 // reads the same texts, so switching view during the game loses nothing.
+//
+// The box also knows how far the story has gone, so it drives the stage
+// directions of the master (app/cues.py): the camera and the key moments
+// (camera.js) start when the voice, or the page on screen, reaches them.
 
 const DialogueBox = (() => {
   // About three lines on the TV. A sentence longer than this gets a page of its own.
@@ -31,6 +35,7 @@ const DialogueBox = (() => {
   let reader = null;          // { isReading(text), progress(), read(text) }
   let story = null;           // what the box is showing, see show()
   let frame = null, timer = null;
+  let onCue = () => {}, onCueEnd = () => {};
 
   // Pages ------------------------------------------------------------------
 
@@ -93,6 +98,51 @@ const DialogueBox = (() => {
     return pages;
   }
 
+  // Stage directions ---------------------------------------------------------
+  // reach: how far the story has gone, in characters of the text; a direction
+  // starts once, when reach gets to it. passed: what is behind us; a key
+  // moment ends when its paragraph is behind. With the voice the two are the
+  // same point; with pages, reach is the end of the page on screen and passed
+  // its start, so a key moment stays open while its paragraph is on screen.
+  function checkCues(reach, passed = reach) {
+    for (const cue of story.cues) {
+      if (!cue.fired && cue.at <= reach) {
+        cue.fired = true;
+        onCue(cue, story.text);
+      }
+      if (cue.kind === "moment" && cue.fired && !cue.ended && cue.end < passed) {
+        cue.ended = true;
+        onCueEnd(cue);
+      }
+    }
+  }
+
+  // Without the voice the page on screen is "where the story is": everything
+  // on it counts as reached.
+  function pageEnd() {
+    const next = story.pages[story.index + 1];
+    return next ? next.start - 1 : story.text.length;
+  }
+
+  // When the story changes, a key moment still open closes.
+  function endAll() {
+    if (!story || !story.cues) return;
+    for (const cue of story.cues) {
+      if (cue.kind === "moment" && cue.fired && !cue.ended) { cue.ended = true; onCueEnd(cue); }
+    }
+  }
+
+  // The directions of a story that got longer: the old ones keep their state.
+  function mergeCues(old, fresh) {
+    return (fresh || []).map((cue) => {
+      const was = (old || []).find((c) => c.kind === cue.kind && c.at === cue.at);
+      const merged = { ...cue, fired: Boolean(was && was.fired), ended: Boolean(was && was.ended) };
+      // A key moment on screen whose paragraph got longer: its caption grows too.
+      if (merged.kind === "moment" && merged.fired && !merged.ended && was && was.end !== cue.end) onCue(merged, story.text);
+      return merged;
+    });
+  }
+
   // Drawing a page ---------------------------------------------------------
 
   function draw() {
@@ -123,6 +173,7 @@ const DialogueBox = (() => {
     story.words = words;
     counter.textContent = story.pages.length > 1 ? `${story.index + 1} / ${story.pages.length}` : "";
     box.classList.toggle("ultima-pagina", story.index === story.pages.length - 1);
+    if (!story.author && !reader.isReading(story.text)) checkCues(pageEnd(), page.start);
   }
 
   function goTo(index) {
@@ -152,6 +203,7 @@ const DialogueBox = (() => {
     goTo(Math.max(index, story.index));
     // A few words ahead of the voice, so the eyes lead the ears a little.
     story.words.forEach((w) => w.span.classList.toggle("da-leggere", w.start > done + 25));
+    checkCues(done);
   }
 
   function tick() {
@@ -160,12 +212,13 @@ const DialogueBox = (() => {
     const reading = reader.isReading(story.text);
     if (reading) {
       story.started = true;
-      if (reader.progress() >= 1) { goTo(story.pages.length - 1); revealAll(); return; }
+      if (reader.progress() >= 1) { goTo(story.pages.length - 1); revealAll(); checkCues(story.text.length, story.text.length + 1); return; }
       followVoice();
     } else if (story.started) {
       // The voice has finished: everything has been read.
       goTo(story.pages.length - 1);
       revealAll();
+      checkCues(story.text.length, story.text.length + 1);
       return;
     } else if (performance.now() - story.shownAt > VOICE_WAIT_MS) {
       revealAll();
@@ -194,6 +247,7 @@ const DialogueBox = (() => {
     const growing = story && !story.author && story.text && text.startsWith(story.text);
     if (growing) {
       story.text = text;
+      story.cues = mergeCues(story.cues, options.cues);
       story.pages = paginate(text, Boolean(options.host));
       if (story.index >= story.pages.length) story.index = story.pages.length - 1;
       story.words = null;
@@ -207,8 +261,10 @@ const DialogueBox = (() => {
       return;
     }
     stop();
+    endAll();
     story = { text, pages: paginate(text, Boolean(options.host)), index: 0, author: null,
-      started: false, manual: false, shownAt: performance.now(), words: null };
+      started: false, manual: false, shownAt: performance.now(), words: null,
+      cues: mergeCues(null, options.cues) };
     if (!story.pages.length) return;
     draw();
     frame = requestAnimationFrame(tick);
@@ -220,7 +276,8 @@ const DialogueBox = (() => {
     // Already on screen (the diary was drawn again): leave it where it is.
     if (story && story.author === author && story.text === text) return;
     stop();
-    story = { text, pages: sentences(text, 0).flatMap(cutLong).reduce((pages, s) => {
+    endAll();
+    story = { cues: [], text, pages: sentences(text, 0).flatMap(cutLong).reduce((pages, s) => {
       const last = pages[pages.length - 1];
       if (last && last.text.length + 1 + s.text.length <= PAGE_CHARS) last.text += " " + s.text;
       else pages.push({ speaker: author, host: false, text: s.text, start: s.start });
@@ -243,6 +300,8 @@ const DialogueBox = (() => {
       revealAll();
     } else if (!story.author) {
       stop();
+      endAll();
+      story.cues.forEach((c) => { c.fired = false; c.ended = false; });
       story.started = false;
       story.manual = false;
       story.shownAt = performance.now();
@@ -256,9 +315,12 @@ const DialogueBox = (() => {
 
   return {
     // element: the box in tv.html. voice: how to ask the narrator what it is reading.
-    attach(element, voice) {
+    // hooks.onCue(cue, text) and hooks.onCueEnd(cue): the stage directions.
+    attach(element, voice, hooks = {}) {
       box = element;
       reader = voice;
+      if (hooks.onCue) onCue = hooks.onCue;
+      if (hooks.onCueEnd) onCueEnd = hooks.onCueEnd;
       portraitSlot = box.querySelector(".riquadro-ritratto");
       nameTab = box.querySelector(".riquadro-nome");
       textEl = box.querySelector(".riquadro-testo");
