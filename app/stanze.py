@@ -38,6 +38,14 @@ VOCI = {
     "a_consumo": "voce Google",
 }
 
+# How the TV shows the story, chosen in the game settings or with the "Vista"
+# button in the corner, also during the game. The names are what the TV shows.
+STORY_VIEWS = {
+    "box": "riquadro",
+    "cinema": "cinema",
+    "diary": "diario",
+}
+
 
 def voci_disponibili() -> dict:
     if voce_google.disponibile():
@@ -121,6 +129,10 @@ class Stanza:
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
     # il giocatore scrive il numero uscito e la Locanda aggiunge i bonus).
     dadi: str = "virtuali"
+    # How the TV shows the story: "box" (the scene on the whole screen and a
+    # dialogue box at the bottom, like a role playing video game), "cinema"
+    # (black bands and subtitles) or "diary" (the comic diary, as before).
+    story_view: str = "box"
     connessioni: set = field(default_factory=set)
     # Quale personaggio usa ogni telefono collegato adesso, e chi ha premuto
     # "Inizia" in questa sessione (anche se ora ha il telefono spento).
@@ -242,6 +254,7 @@ class Stanza:
             master_name=s.get("master_name", ""),
             voce=s.get("voce", "gratis"),
             dadi=s.get("dadi", "virtuali"),
+            story_view=s.get("story_view", "box") if s.get("story_view") in STORY_VIEWS else "box",
             storia=storia_coerente(s.get("storia", [])),
             novita=s.get("novita", []),
             partecipanti=s.get("partecipanti", []),
@@ -277,7 +290,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
-                      "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -390,6 +403,7 @@ class Stanza:
             "master_name": self.master_name,
             "voce": self.voce,
             "dadi": self.dadi,
+            "story_view": self.story_view,
             "personaggi": self.personaggi,
             "diario": self.diario,
             "storia": self.storia,
@@ -463,6 +477,8 @@ class Stanza:
             "master_name": innkeeper.name_of(self),
             "voce": self.voce,
             "dadi": self.dadi,
+            "story_view": self.story_view,
+            "story_views": STORY_VIEWS,
             "voci": voci_disponibili(),
             "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.

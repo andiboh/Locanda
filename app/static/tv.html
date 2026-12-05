@@ -61,6 +61,8 @@
           <div id="voce-tv" class="master-tv"></div>
           <div id="dadi-tv" class="master-tv"></div>
           <div id="tempo-tv" class="master-tv"></div>
+          <!-- How the TV shows the story: dialogue box, cinema or diary -->
+          <div id="vista-tv" class="master-tv"></div>
           <!-- Comic portraits: made once with Google, saved in the campaign -->
           <details id="ritratti-tv" class="ritratti-tv">
             <summary>Ritratti a fumetto</summary>
@@ -135,6 +137,17 @@
 
     <section id="diario" class="diario" hidden></section>
 
+    <!-- The dialogue box: the scene on the whole screen and the story at the
+         bottom, a page at a time, next to the portrait of who speaks (dialogue_box.js) -->
+    <section id="riquadro" class="riquadro" tabindex="0" aria-live="polite" aria-label="Il racconto. Toccate per andare avanti" hidden>
+      <div class="riquadro-ritratto"></div>
+      <div class="riquadro-corpo">
+        <span class="riquadro-nome"></span>
+        <p class="riquadro-testo"></p>
+      </div>
+      <span class="riquadro-conta" aria-hidden="true"></span>
+    </section>
+
     <div class="sotto-diario">
       <!-- I nemici in scena: immagine, nome e barra dei punti ferita -->
       <div id="nemici" class="nemici" aria-label="Nemici in scena" hidden></div>
@@ -172,6 +185,7 @@
     <div class="pulsanti-angolo">
       <button class="secondario" data-musica>Musica</button>
       <button id="voce-angolo" class="secondario">Voce</button>
+      <button id="vista-angolo" class="secondario" hidden>Vista</button>
       <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
     </div>
   </div>
@@ -184,6 +198,7 @@
   <script src="/static/dice.js"></script>
   <script src="/static/atmosphere.js"></script>
   <script src="/static/comic.js"></script>
+  <script src="/static/dialogue_box.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const diario = document.getElementById("diario");
@@ -191,6 +206,12 @@
     let firmaDiario = null;
     let lastScene = null;  // to notice when the scene changes and show its title
     document.getElementById("codice").textContent = codice;
+    const riquadro = document.getElementById("riquadro");
+    DialogueBox.attach(riquadro, {
+      isReading: (t) => narratore.staLeggendo(t),
+      progress: () => narratore.avanzamento,
+      read: (t) => narratore.leggi(t),
+    });
 
     // Il codice QR porta il telefono dritto alla stanza. L'immagine la prepara
     // il server, che conosce il suo indirizzo nella rete di casa.
@@ -208,7 +229,9 @@
     }
     mostraQr();
 
-    function mostraVoce(voce) {
+    // toBox: also show it in the dialogue box. When the whole diary is drawn
+    // again only the latest story goes there (see feedBox).
+    function mostraVoce(voce, toBox = true) {
       const p = document.createElement(voce.tipo === "dado" || voce.tipo === "sistema" ? "p" : "div");
       p.className = `voce ${voce.tipo}`;
       if (voce.tipo === "dado") {
@@ -229,9 +252,11 @@
         // Un tocco sul racconto lo fa rileggere: utile se la voce non e' partita.
         p.title = "Tocca per riascoltare";
         p.addEventListener("click", () => narratore.leggi(voce.testo));
+        if (toBox) DialogueBox.showStory(voce.testo);
       } else if (voce.tipo === "azione") {
         // What a player wrote: a balloon on the right, next to their character.
         Comic.renderAction(p, voce.autore, voce.testo);
+        if (toBox) DialogueBox.showAction(voce.autore, voce.testo);
       } else {
         const autore = document.createElement("span");
         autore.className = "autore";
@@ -243,6 +268,7 @@
       }
       if (voce.tipo === "azione" && voce.squadra) p.dataset.squadra = voce.squadra;
       diario.append(p);
+      refreshBox();
       // Sulla TV teniamo solo le ultime voci, grandi e leggibili.
       while (diario.children.length > VOCI_VISIBILI) diario.firstElementChild.remove();
       inquadra();
@@ -312,6 +338,55 @@
       }, 50);
     }
 
+    // The dialogue box ----------------------------------------------------------
+    // When the diary is drawn again (a page reload, a new line) the box gets
+    // only the latest thing worth showing: the story arriving now, or the last
+    // story of the master, or the last action of a player.
+    function feedBox(voci) {
+      if (live) return DialogueBox.showStory(live.el.dataset.testo);
+      const last = [...voci].reverse().find((v) => v.tipo === "master" || v.tipo === "azione");
+      if (!last) return;
+      if (last.tipo === "master") DialogueBox.showStory(last.testo);
+      else DialogueBox.showAction(last.autore, last.testo);
+      refreshBox();
+    }
+    // The box is there during the game, once there is something to show.
+    function refreshBox() {
+      riquadro.hidden = diario.hidden || DialogueBox.empty;
+    }
+
+    // The view: "box" (scene and dialogue box), "cinema" (bands and subtitles)
+    // or "diary" (the comic diary). Chosen in the settings, or with the button
+    // in the corner during the game, which moves to the next one.
+    function drawView(stato) {
+      const view = stato.story_view || "box";
+      const main = document.querySelector("main.tv");
+      main.classList.toggle("vista-riquadro", view === "box");
+      main.classList.toggle("vista-cinema", view === "cinema");
+      document.body.classList.toggle("bande-cinema", view === "cinema" && stato.iniziata);
+      const views = stato.story_views || { box: "riquadro", cinema: "cinema", diary: "diario" };
+      const label = document.createElement("span");
+      label.textContent = "Racconto:";
+      document.getElementById("vista-tv").replaceChildren(label,
+        ...Object.entries(views).map(([key, name]) => {
+          const b = document.createElement("button");
+          b.className = "secondario";
+          b.textContent = name;
+          b.setAttribute("aria-pressed", view === key);
+          b.addEventListener("click", () => canale.invia({ tipo: "story_view", view: key }));
+          return b;
+        }));
+      const corner = document.getElementById("vista-angolo");
+      const keys = Object.keys(views);
+      corner.textContent = `Vista: ${views[view]}`;
+      corner.dataset.next = keys[(keys.indexOf(view) + 1) % keys.length];
+      corner.hidden = !stato.iniziata;
+      refreshBox();
+      // Back to the diary: frame the latest story, as it was hidden until now.
+      if (view === "diary" && main.dataset.view && main.dataset.view !== "diary") inquadra();
+      main.dataset.view = view;
+    }
+
     let masterAlLavoro = false;
     let tiroInAttesa = null;
     function mostraMasterAlLavoro(attivo) {
@@ -369,6 +444,8 @@
       }
       const segments = Comic.renderStory(live.el, messaggio.testo);
       live.el.dataset.testo = messaggio.testo;
+      DialogueBox.showStory(messaggio.testo);
+      refreshBox();
       attaccaRaccontoInArrivo();
       if (narratore.staLeggendo(messaggio.testo)) {
         Atmosphere.followVoice(segments, messaggio.testo, (t) => narratore.staLeggendo(t), () => narratore.avanzamento);
@@ -675,6 +752,7 @@
       const parti = [NOMI[stato.master] || stato.master, `difficoltà ${DIFF[stato.difficolta] || stato.difficolta}`,
                      stato.voce === "nessuna" ? "senza voce" : stato.voci[stato.voce],
                      stato.dadi === "fisici" ? "dadi veri" : "dadi virtuali"];
+      if (stato.story_views && stato.story_views[stato.story_view]) parti.push(`racconto a ${stato.story_views[stato.story_view]}`);
       if (stato.answer_seconds) parti.push(`${NOMI_TEMPO[stato.answer_seconds] || stato.answer_seconds + " secondi"} per rispondere`);
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
     }
@@ -916,6 +994,13 @@
       portraitForm.hidden = true;
     });
 
+    document.getElementById("vista-angolo").addEventListener("click", (e) => {
+      canale.invia({ tipo: "story_view", view: e.currentTarget.dataset.next });
+    });
+    riquadro.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); riquadro.click(); }
+    });
+
     document.getElementById("voce-angolo").addEventListener("click", (e) => {
       canale.invia({ tipo: "scegli_voce", voce: e.currentTarget.dataset.prossima });
     });
@@ -1134,6 +1219,8 @@
         drawStory(stato);
         const appenaIniziata = diario.hidden && stato.iniziata;
         diario.hidden = !stato.iniziata;
+        DialogueBox.update(stato);
+        drawView(stato);
         disegnaAttesa(stato);
         disegnaMasterTv(stato);
         disegnaTiro(stato);
@@ -1153,8 +1240,9 @@
         if (firma !== firmaDiario) {
           firmaDiario = firma;
           diario.replaceChildren();
-          ultime.forEach(mostraVoce);
+          ultime.forEach((voce) => mostraVoce(voce, false));
           if (live) { attaccaRaccontoInArrivo(); inquadra(); }
+          feedBox(ultime);
         } else if (appenaIniziata) {
           inquadra();
         }

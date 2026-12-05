@@ -43,7 +43,7 @@ from pydantic import BaseModel
 from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
-from app.stanze import TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
+from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -1183,6 +1183,11 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "scegli_dadi" and messaggio.get("dadi") in DADI:
         stanza.dadi = messaggio["dadi"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "story_view" and messaggio.get("view") in STORY_VIEWS:
+        # Like the voice, the view can change during the game: only the TV uses it.
+        stanza.story_view = messaggio["view"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "modo_gioco" and not stanza.iniziata and messaggio.get("modo") in ("single", "teams"):

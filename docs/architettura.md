@@ -396,6 +396,19 @@ pagamento.
   cartolina la disegna l'app in CSS, identica per ogni ritratto. In alternativa si usa un'immagine propria, gratis e così
   com'è, anche dal telefono di ogni giocatore; un'immagine propria si può anche far
   ridisegnare da Google nello stile della Locanda, tenendo il personaggio.
+- **Tre viste del racconto** (`app/static/dialogue_box.js`): di base la scena occupa tutto
+  lo schermo e il racconto sta in un **riquadro di dialogo** in basso, come nei giochi di
+  ruolo per console: il ritratto di chi parla, il suo nome su una targhetta e il testo. Un
+  racconto lungo non scorre: è diviso in pagine di una o due frasi, senza mai mescolare
+  due persone nella stessa pagina. Ogni pagina ricorda dove comincia nel testo, così con la
+  voce accesa il riquadro gira pagina quando la voce ci arriva; senza voce ogni pagina
+  resta il tempo di leggerla, e un tocco la gira a mano. Il racconto in streaming allunga
+  le pagine senza farle ripartire. La vista **cinema** è lo stesso riquadro con un altro
+  foglio di stile (bande nere, sottotitoli, ritratto tondo), e la vista **diario** è il
+  fumetto di prima. Il diario si costruisce sempre: cambiare vista cambia solo una classe
+  CSS, è istantaneo e non perde niente. La scelta (`story_view`) sta nelle impostazioni
+  della partita e nel pulsante "Vista" in basso, vale anche a partita iniziata ed è
+  salvata con la campagna.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si
