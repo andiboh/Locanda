@@ -15,7 +15,7 @@ import app.main as server
 import app.master as master_mod
 from app import campagne
 from app.master import Master
-from tests.aiuti import partita_iniziata
+from tests.aiuti import FintoClient, partita_iniziata
 
 
 def blocco_testo(t):
@@ -30,38 +30,6 @@ def risposta(stop_reason, *blocchi):
     usage = SimpleNamespace(input_tokens=1000, output_tokens=200,
                             cache_creation_input_tokens=0, cache_read_input_tokens=500)
     return SimpleNamespace(stop_reason=stop_reason, content=list(blocchi), usage=usage)
-
-
-class FintoClient:
-    """Imita client.beta.messages.create e ricorda le richieste ricevute."""
-
-    def __init__(self, risposte):
-        self.risposte = list(risposte)
-        self.richieste = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create, stream=self._stream))
-
-    def _stream(self, **parametri):
-        # Imita "async with client.beta.messages.stream(...) as flusso".
-        finto = self
-
-        class Flusso:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *errore):
-                return False
-
-            async def get_final_message(self):
-                return await finto._create(**parametri)
-        return Flusso()
-
-    async def _create(self, **parametri):
-        # Copiamo la lista: la storia vera continua a crescere dopo la chiamata.
-        self.richieste.append({**parametri, "messages": list(parametri["messages"])})
-        esito = self.risposte.pop(0)
-        if isinstance(esito, Exception):
-            raise esito
-        return esito
 
 
 @pytest.fixture

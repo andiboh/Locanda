@@ -251,6 +251,18 @@ Alcuni principi guidano il disegno:
   racconto successivo, il server aspetta che la TV dica di aver finito di leggere quel
   numero. Se la conferma non arriva, smette di aspettare dopo un tempo stimato dalla
   lunghezza del testo. Senza voce, o senza TV collegata, non aspetta niente.
+- **Il racconto in diretta.** Le chiamate del turno usano lo streaming dell'API: il testo
+  arriva a pezzi mentre il modello lo scrive. Ogni volta che una frase è completa, il
+  server manda alla TV tutto quello che è pronto (`app/story_stream.py`), e la voce
+  comincia a leggere la prima frase mentre il modello scrive ancora le successive. Solo
+  frasi intere, mai la riga "Tocca a", e un pezzo nuovo aspetta che la TV abbia finito
+  di leggere il precedente. Quando il pezzo è completo arriva il solito evento del
+  racconto, con lo stesso numero: la TV tiene il testo che ha già e prende la versione
+  finale. Se il turno si rompe a metà, la TV toglie il pezzo incompleto.
+- **Le scelte di gruppo.** Una decisione che ha una sola risposta per tutto il gruppo
+  (dove andare, quale strada prendere) si chiude con "Tocca a: chiunque": il gruppo ne
+  parla al tavolo e il master riparte con la prima risposta. "Tocca a: tutti" resta per
+  le azioni individuali, come un round di combattimento.
 - **La fine dell'avventura.** Il master chiama lo strumento di chiusura prima di scrivere
   l'epilogo, e la risposta dello strumento gli chiede un epilogo completo. Se il modello
   spezza comunque una frase attorno allo strumento, il server ricuce i due pezzi in un
@@ -398,12 +410,20 @@ Il racconto può essere letto ad alta voce in tre modi, scelti per campagna: sen
 con la sintesi vocale del browser (gratis) o con Google Text-to-Speech (a consumo, con
 una soglia gratuita mensile ampia).
 
-- La voce del browser legge il testo frase per frase, per evitare le interruzioni sulle
+- Il narratore (`static/narratore.js`) legge una coda di pezzi fatti di frasi intere.
+  Un racconto completo e un racconto ancora in arrivo passano dalla stessa coda: quando
+  la voce arriva in fondo a quello che c'è, aspetta il resto, e avvisa di aver finito
+  solo dopo l'ultimo pezzo di un racconto completo.
+- La voce del browser legge una frase alla volta, per evitare le interruzioni sulle
   letture lunghe, e il testo sulla TV scorre seguendo le parole pronunciate.
 - Per la voce Google la TV chiede l'audio al server della Locanda, mai a Google
-  direttamente: la chiave resta sul server. Il server accetta solo testi che sono davvero
-  racconti recenti del master in quella stanza, divide il racconto in pezzi brevi e la
-  TV scarica il pezzo successivo mentre suona il precedente.
+  direttamente: la chiave resta sul server. Il server accetta solo pezzi che stanno
+  davvero dentro un racconto recente del master in quella stanza, dentro quello che sta
+  scrivendo o dentro la storia iniziale. Il primo pezzo è una frase sola, per partire
+  subito; i successivi sono più lunghi, e la TV scarica il prossimo mentre suona il
+  precedente.
+- Mentre il master pensa, Pieraldo sfoglia il suo libro accanto alla scritta; mentre
+  aspetta i giocatori lo sfoglia più lentamente.
 - I browser permettono il suono solo dopo un gesto della persona. La TV prepara un unico
   lettore audio al primo tocco e lo riusa per tutta la serata; se il suono viene bloccato,
   mostra un avviso invece di restare muta.
@@ -472,6 +492,7 @@ app/
   main.py          server FastAPI: pagine, API e canale WebSocket
   stanze.py        stanze, stato di gioco, turni e invio dei messaggi agli schermi
   master.py        il master Claude: istruzioni, strumenti, ciclo agentico, costi
+  story_stream.py  il racconto in diretta: le frasi complete vanno alla TV mentre il master scrive
   preparazione.py  la storia preparata per il master umano
   creazione.py     creazione dei personaggi
   su_misura.py     avventure su misura, importate e campagne già in corso

@@ -198,6 +198,13 @@ class Stanza:
     reading_id: int = 0
     reading_done: asyncio.Event = field(default_factory=_finished_event)
     reading_deadline: float = 0.0
+    # The story written live (see app/story_stream.py): the number of the last
+    # piece sent to the TV while being written, the piece itself (the voice
+    # may read it before it is complete) and the LiveStory of the turn in
+    # progress, if any. Not saved.
+    story_serial: int = 0
+    live_text: str = ""
+    live: object = None
     turno_master: asyncio.Lock = field(default_factory=asyncio.Lock)
     costi: dict = field(default_factory=costi_vuoti)
     # A test with bot players (see app/bots.py): how it is going and its bill.

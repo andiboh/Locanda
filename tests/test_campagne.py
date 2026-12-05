@@ -10,7 +10,7 @@ import app.main as server
 from app import campagne
 from app.master import Master, sistema
 from app.stanze import Locanda, storia_coerente
-from tests.aiuti import partita_iniziata
+from tests.aiuti import FintoClient, partita_iniziata
 
 
 @pytest.fixture
@@ -82,17 +82,6 @@ def risposta(stop_reason, testo):
                             cache_creation_input_tokens=0, cache_read_input_tokens=0)
     return SimpleNamespace(stop_reason=stop_reason, usage=usage,
                            content=[SimpleNamespace(type="text", text=testo)])
-
-
-class FintoClient:
-    def __init__(self, risposte):
-        self.risposte = list(risposte)
-        self.richieste = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
-
-    async def _create(self, **parametri):
-        self.richieste.append(parametri)
-        return self.risposte.pop(0)
 
 
 def test_chiudere_la_sessione(client, monkeypatch):

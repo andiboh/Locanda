@@ -714,14 +714,24 @@ async def voce_stanza(codice: str, richiesta: RichiestaVoce):
     nessuno deve poterla usare per leggere altro a nostre spese.
     L'intestazione X-Pezzi dice quanti caratteri ha ogni pezzo, cosi' la TV sa
     quanti pezzi chiedere e a che punto del racconto e' arrivata la voce.
+
+    With the live story (app/story_stream.py) the TV asks for a few sentences
+    at a time, often before the story is complete: so a piece of a story is
+    fine too, as long as it is really inside one the master wrote, or inside
+    the one he is writing now, or the prologue.
     """
     stanza = trova_o_404(codice)
     if stanza.voce != "a_consumo" or not voce.disponibile():
         raise HTTPException(409, "La voce a consumo non e' attiva in questa stanza.")
-    racconti = [v.get("testo") for v in stanza.diario[-20:] if v.get("tipo") == "master"]
-    if richiesta.testo not in racconti:
+    racconti = [v.get("testo") or "" for v in stanza.diario[-20:] if v.get("tipo") == "master"]
+    racconti += [stanza.live_text, prologue.read(stanza.campagna) or ""]
+    testo = richiesta.testo.strip()
+    if not testo or not any(testo in r for r in racconti if r):
         raise HTTPException(404, "Questo testo non e' un racconto del master.")
     elenco = voce.pezzi(richiesta.testo)
+    if richiesta.pezzo == 0 and len(testo.encode()) <= voce.MASSIMO_BYTE:
+        # A few sentences of the live story: one request, even if a sentence is very long.
+        elenco = [testo]
     if not 0 <= richiesta.pezzo < len(elenco):
         raise HTTPException(404, "Pezzo inesistente.")
     try:
@@ -1573,6 +1583,13 @@ async def turno_master(stanza: Stanza) -> None:
                 # The demo is over: nobody has to write anything anymore.
                 stanza.new_turn()
             voce = {"tipo": "master", "autore": "Master", "testo": testo} if testo else None
+            # The last piece was already on the TV while it was written (app/story_stream.py).
+            live, stanza.live = (stanza.live.close() if stanza.live else None), None
+            if voce is not None and live is not None:
+                voce["live"] = live
+            elif live is not None:
+                # Only the "Tocca a" line was missing: nothing to read, the TV drops it.
+                await stanza.trasmetti({"tipo": "racconto", "id": live, "annullato": True})
         except TiroAnnullato:
             # La sessione si sta chiudendo mentre il master aspettava un dado.
             await imposta_al_lavoro(stanza, False)
