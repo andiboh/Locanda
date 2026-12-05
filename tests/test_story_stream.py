@@ -1,7 +1,9 @@
 """The live story: the master's text on the TV while it is written (app/story_stream.py)."""
 
-from fastapi.testclient import TestClient
+from itertools import pairwise
+
 import pytest
+from fastapi.testclient import TestClient
 
 import app.main as server
 from app.master import Master
@@ -69,7 +71,7 @@ def test_the_story_arrives_sentence_by_sentence(client, monkeypatch):
     assert second[0]["testo"] == "La nebbia sale dal fiume e copre il molo."
     # It only grows, and the "Tocca a" line never reaches the screen.
     texts = [m["testo"] for m in second]
-    assert all(b.startswith(a) for a, b in zip(texts, texts[1:]))
+    assert all(b.startswith(a) for a, b in pairwise(texts))
     assert texts[-1] == finals[1]["testo"] == racconto.split("\nTocca a")[0]
     assert not any("Tocca a" in m["testo"] for m in live)
     # The die comes after the first piece is complete.
