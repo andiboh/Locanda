@@ -466,6 +466,16 @@ pagamento.
   la TV mostra un QR per i telefoni, che hanno anche un pulsante, e la pagina si salva come
   PDF dalla stampa del browser. Riusa le immagini che ci sono già (scene, momenti, ritratti),
   quindi non costa nessuna immagine nuova.
+- **La scena sul telefono** (`app/static/phone_screen.js`): durante il gioco in cima alla
+  scheda c'è una striscia con l'immagine del luogo (la stessa della TV, dipinta o disegnata)
+  e il suo titolo; nel turno del telefono compare il cartellino "Tocca a voi!" e il telefono
+  vibra una volta. Sotto, tre schede: Racconto, Scheda, Inventario. La pagina resta quella di
+  prima: ogni parte dichiara a quali schede appartiene (`data-schede`), e una regola CSS
+  nasconde le altre. Nella scheda Racconto, con il telefono in orizzontale, o toccando la
+  striscia, si apre la **piccola TV**: la scena in 16:9 a tutto schermo con il riquadro di
+  dialogo in basso, a pagine come sulla TV (un'altra istanza di `makeDialogueBox`). Dove il
+  browser lo permette va anche a schermo intero e si blocca in orizzontale; sull'iPhone, che
+  non lo permette, un avviso chiede di girare il telefono.
 - **Mappa a quadretti** (`app/mappa.py` e `app/static/mappa.js`): griglie generate per
   ambiente, con stanze e corridoi, automi cellulari per le grotte, alberi e acqua sparsi
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si

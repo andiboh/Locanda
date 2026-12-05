@@ -106,13 +106,27 @@
         <div id="chi-scrive" class="chi-scrive" role="group" aria-label="Di chi è la scheda"></div>
       </div>
 
+      <!-- The scene on the phone (static/phone_screen.js): the place on top,
+           then three tabs. A tap on the strip opens the small TV. -->
+      <div id="striscia-scena" class="striscia-scena" role="button" tabindex="0"
+           aria-label="Guarda il racconto come sulla TV" hidden>
+        <div id="sfondo-striscia" class="sfondo-telefono" aria-hidden="true"></div>
+        <p id="titolo-striscia" class="titolo-striscia"></p>
+        <p id="tocca-a-voi" class="tocca-a-voi" hidden>Tocca a voi!</p>
+      </div>
+      <nav id="schede-telefono" class="schede-telefono" aria-label="Sezioni" hidden>
+        <button type="button" data-tab="racconto">Racconto</button>
+        <button type="button" data-tab="scheda">Scheda</button>
+        <button type="button" data-tab="inventario">Inventario</button>
+      </nav>
+
       <!-- La mappa del combattimento: compare quando ci sono nemici in scena -->
       <div id="sezione-mappa" class="pannello sezione-mappa" hidden>
         <div id="mappa-telefono" class="mappa-telefono"></div>
         <p id="legenda-mappa" class="tenue piccolo"></p>
       </div>
 
-      <div class="pannello">
+      <div class="pannello" data-schede="scheda">
         <!-- Your portrait: free, from an image of yours (a drawing, a photo, one made elsewhere) -->
         <div class="mio-ritratto">
           <div id="mio-ritratto-immagine"></div>
@@ -141,16 +155,17 @@
         </div>
       </div>
 
-      <div class="pannello numeri" id="numeri"></div>
+      <div class="pannello numeri" id="numeri" data-schede="scheda"></div>
 
       <!-- Il racconto anche sul telefono: per chi gioca a distanza e non vede la TV -->
-      <details class="pannello racconto-telefono" id="sezione-racconto" hidden>
+      <details class="pannello racconto-telefono" id="sezione-racconto" data-schede="racconto" hidden>
         <summary>Il racconto</summary>
+        <button type="button" id="apri-piccola-tv" class="secondario piccolo apri-piccola-tv">Guarda come sulla TV</button>
         <div id="racconto" class="racconto" aria-live="polite"></div>
         <label class="leggi-voce"><input type="checkbox" id="leggi-voce"> Leggi ad alta voce su questo telefono</label>
       </details>
 
-      <form id="azione" class="pannello modulo-azione" hidden>
+      <form id="azione" class="pannello modulo-azione" data-schede="racconto scheda" hidden>
         <label for="testo" id="etichetta-azione">Cosa fai?</label>
         <p id="di-turno" class="tenue piccolo" hidden></p>
         <p id="tempo-azione" class="conto-alla-rovescia piccolo" hidden></p>
@@ -170,7 +185,7 @@
         <p id="ultimo-dado" class="ultimo-dado"></p>
       </form>
 
-      <details class="pannello" id="sezione-bonus" hidden>
+      <details class="pannello" id="sezione-bonus" data-schede="scheda" hidden>
         <summary>Attacchi, abilità e tiri salvezza</summary>
         <h2 class="sottotitolo" id="titolo-attacchi">Attacchi</h2>
         <ul id="attacchi" class="elenco-bonus"></ul>
@@ -181,23 +196,39 @@
         <p class="tenue piccolo">Il numero è quello che si aggiunge al dado. Per le altre prove vale il bonus della caratteristica, nei riquadri qui sopra.</p>
       </details>
 
-      <details class="pannello" id="sezione-magie" hidden>
+      <details class="pannello" id="sezione-magie" data-schede="scheda" hidden>
         <summary>Magie e capacità</summary>
         <dl id="magie" class="elenco-magie"></dl>
       </details>
 
-      <details class="pannello" id="sezione-storia" hidden>
+      <details class="pannello" id="sezione-storia" data-schede="scheda" hidden>
         <summary>Storia</summary>
         <p id="storia"></p>
       </details>
 
-      <details class="pannello">
+      <details class="pannello" id="sezione-inventario" data-schede="inventario">
         <summary>Inventario e oro</summary>
         <p>Oro: <strong id="oro"></strong> monete</p>
         <ul id="inventario"></ul>
       </details>
     </section>
   </main>
+
+  <!-- The small TV: the scene 16:9 on the whole screen, the dialogue box at the bottom. -->
+  <div id="piccola-tv" class="piccola-tv" hidden>
+    <div id="sfondo-piccola-tv" class="sfondo-telefono" aria-hidden="true"></div>
+    <p id="titolo-piccola-tv" class="titolo-striscia"></p>
+    <section id="riquadro-telefono" class="riquadro riquadro-telefono" hidden tabindex="0">
+      <div class="riquadro-ritratto"></div>
+      <div class="riquadro-corpo">
+        <span class="riquadro-nome"></span>
+        <p class="riquadro-testo"></p>
+      </div>
+      <span class="riquadro-conta"></span>
+    </section>
+    <button type="button" id="esci-piccola-tv" class="esci-piccola-tv" aria-label="Torna alla scheda">✕</button>
+    <p class="gira-telefono">Girate il telefono per vederla meglio.</p>
+  </div>
 
   <!-- Il tiro: una finestra sopra la pagina, cosi' la pagina sotto non si muove.
        Prima la richiesta del master, poi il dado che rotola, poi il risultato. -->
@@ -223,6 +254,9 @@
   <script src="/static/narratore.js"></script>
   <script src="/static/mappa.js"></script>
   <script src="/static/comic.js"></script>
+  <script src="/static/sfondi.js"></script>
+  <script src="/static/dialogue_box.js"></script>
+  <script src="/static/phone_screen.js"></script>
   <script src="/static/microphone.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
@@ -762,6 +796,13 @@
         if (!comic) goingHome = setTimeout(() => { window.location.href = "/"; }, 5000);
       }
 
+      // The scene strip, the tabs and the small TV (static/phone_screen.js).
+      PhoneScreen.attach({
+        isReading: (t) => narratore.staLeggendo(t),
+        progress: () => narratore.avanzamento,
+        read: (t) => narratore.leggi(t),
+      });
+
       // Tocchi la tua pedina, poi un quadretto chiaro: il server controlla e la sposta.
       // A team phone moves the pawns of all its members.
       const mappaTelefono = Mappa.crea(document.getElementById("mappa-telefono"), {
@@ -786,6 +827,7 @@
           disegnaMomento(stato);
           disegnaRacconto(stato);
           disegnaTurno(stato);
+          PhoneScreen.update(stato);
           document.getElementById("sezione-mappa").hidden = !stato.mappa;
           mappaTelefono.aggiorna(stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
@@ -794,6 +836,7 @@
           document.getElementById("errore-squadra").textContent = messaggio.testo;
         } else if (messaggio.tipo === "voce") {
           aggiungiAlRacconto(messaggio.voce, true);
+          PhoneScreen.show(messaggio.voce);
         }
         if (messaggio.tipo === "voce" && messaggio.voce.tipo === "dado" && ultimoStato
             && Object.keys(ultimoStato.personaggi).some((k) => mine(k) && nameOf(k) === messaggio.voce.autore)) {
@@ -1013,6 +1056,8 @@
         nota.hidden = !avviso;
         document.getElementById("testo").disabled = !!avviso;
         document.querySelector("#azione button[type=submit]").disabled = !!avviso;
+        // "Tocca a voi!" on the scene strip: the master is waiting for this phone.
+        PhoneScreen.setTurn(!avviso && attesi.length > 0 && !stato.master_al_lavoro);
         microphone.refresh();
         // The safety net: how long is left to answer.
         countdownEnd = stato.countdown === null || stato.countdown === undefined
