@@ -12,6 +12,10 @@ ready, and on the day it must start with no choices to make. So an event has:
   to answer;
 - a launcher on the desktop (see lanciatori/): a double click starts the
   server, and the tunnel if wanted, and opens the event page.
+- with AI or without ("ai": false): an event without AI is played with a
+  human master, the drawn faces and the browser's voice, and costs nothing.
+  The event decides it, not the door of the Locanda: its page opens the game
+  directly.
 
 An event is a small JSON file. The private ones (with real names) live in
 campagne/eventi/, which is outside Git like every real campaign; the examples
@@ -79,6 +83,8 @@ def load(event_id: str) -> dict:
         "crea_da": raw.get("crea_da"),
         "tema": raw.get("tema"),
         "master_nome": str(raw.get("master_nome") or "").strip()[:40],
+        # With AI (the default) or without: an evening with no paid calls at all.
+        "ai": raw.get("ai", True) is not False,
         "home": {**DEFAULT_HOME, **(raw.get("home") or {})},
         "al_tavolo": {"titolo": str(table.get("titolo") or "Oggi al tavolo"),
                       "nomi": [str(n).strip()[:40] for n in table.get("nomi", []) if str(n).strip()][:40]},

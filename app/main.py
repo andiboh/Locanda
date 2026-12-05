@@ -173,6 +173,8 @@ class FileCaricato(BaseModel):
 
 class NuovaCampagna(BaseModel):
     nome: str
+    # With AI or without, as chosen at the door of the Locanda (see set_ai in app/stanze.py).
+    ai: bool = True
     ambientazione: str = campagne.AMBIENTAZIONE_PREDEFINITA
     master: str = "pieno"
     difficolta: str = "media"
@@ -204,6 +206,7 @@ class NuovoPersonaggio(BaseModel):
 
 class AperturaStanza(BaseModel):
     campagna: str
+    ai: bool = True
 
 
 class Fissaggio(BaseModel):
@@ -212,19 +215,33 @@ class Fissaggio(BaseModel):
 
 class AperturaDemo(BaseModel):
     da_capo: bool = False
+    ai: bool = True
     master: str | None = None
     difficolta: str | None = None
+
+
+def claude_for(stanza: Stanza):
+    """Claude for the paid work of this room (writing, preparing, proposing), or None.
+
+    None when the key is missing, and when the room plays without AI: that
+    choice, made at the door of the Locanda, switches off every paid call.
+    """
+    return master if master is not None and stanza.ai else None
 
 
 def master_di(stanza: Stanza):
     """Il master Claude di questa stanza, o None se racconta un essere umano.
 
-    None anche quando manca la chiave API: allora l'unica scelta e' il master umano.
+    None anche quando manca la chiave API, o si gioca senza AI: allora l'unica
+    scelta e' il master umano.
     """
-    return master if master is not None and stanza.master != "umano" else None
+    return claude_for(stanza) if stanza.master != "umano" else None
 
 
 def scegli_master(stanza: Stanza, scelta: str | None) -> None:
+    if not stanza.ai:
+        stanza.master = "umano"  # without AI the master is always a person
+        return
     if scelta in MODALITA and (scelta == "umano" or master is not None):
         stanza.master = scelta
     elif master is None:
@@ -277,6 +294,7 @@ async def apri_demo(richiesta: AperturaDemo):
     if stanza is None:
         campagne.prepara_demo()
         stanza = locanda.apri(campagne.ID_DEMO)
+        stanza.set_ai(richiesta.ai)
         scegli_master(stanza, richiesta.master)
         scegli_difficolta(stanza, richiesta.difficolta)
         stanza.salva()
@@ -290,9 +308,15 @@ async def apri_demo(richiesta: AperturaDemo):
             scelta = richiesta.master or stanza.master
             difficolta = richiesta.difficolta or stanza.difficolta
             stanza.ricarica()
+            stanza.set_ai(richiesta.ai)
             scegli_master(stanza, scelta)
             scegli_difficolta(stanza, difficolta)
             stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif stanza.ai != richiesta.ai:
+        # The demo is open and now it is played the other way: the screens change at once.
+        stanza.set_ai(richiesta.ai)
+        stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"codice": stanza.codice}
 
@@ -309,6 +333,8 @@ AMBIENTAZIONI_SCRITTE = {
 async def nuova_campagna(richiesta: NuovaCampagna):
     pronti = richiesta.personaggi != "nuovi"
     costi = costi_vuoti()
+    if not richiesta.ai and richiesta.ambientazione in AMBIENTAZIONI_SCRITTE:
+        raise HTTPException(400, "Senza AI si gioca con le ambientazioni pronte: queste avventure le scrive Claude.")
     try:
         if richiesta.ambientazione in AMBIENTAZIONI_SCRITTE:
             id_campagna = await campagna_scritta(richiesta, pronti, costi)
@@ -319,6 +345,7 @@ async def nuova_campagna(richiesta: NuovaCampagna):
     except ValueError as errore:
         raise HTTPException(status_code=400, detail=str(errore))
     stanza = locanda.apri(id_campagna)
+    stanza.set_ai(richiesta.ai)
     # Quello che e' costato scrivere l'avventura va nel conto della prima serata.
     stanza.costi = {k: stanza.costi.get(k, 0) + costi.get(k, 0) for k in stanza.costi}
     scegli_master(stanza, richiesta.master)
@@ -372,6 +399,8 @@ async def make_portrait(codice: str, richiesta: PortraitRequest):
     The draft is shown big on the TV; it becomes the portrait only with "tieni".
     """
     stanza = room_or_404(codice)
+    if not stanza.ai and richiesta.modo != "carica":
+        raise HTTPException(409, "Partita senza AI: usate un'immagine vostra, oppure il volto disegnato dalla Locanda.")
     name = richiesta.nome.strip()[:60]
     photo = None
     if richiesta.foto is not None:
@@ -628,13 +657,19 @@ def file_originali(richiesta: NuovaCampagna) -> list:
 
 
 @app.post("/api/stanze")
-def apri_stanza(richiesta: AperturaStanza):
+async def apri_stanza(richiesta: AperturaStanza):
     try:
         if not campagne.cartella(richiesta.campagna).exists():
             raise ValueError
     except ValueError:
         raise HTTPException(status_code=404, detail="Campagna non trovata")
-    return {"codice": locanda.apri(richiesta.campagna).codice}
+    stanza = locanda.apri(richiesta.campagna)
+    if stanza.ai != richiesta.ai:
+        # The last choice at the door wins, also for a room already open.
+        stanza.set_ai(richiesta.ai)
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return {"codice": stanza.codice}
 
 
 def trova_o_404(codice: str) -> Stanza:
@@ -679,17 +714,18 @@ def leggi_stanza(codice: str, richiesta: Request):
         "teams": stanza.teams,
         "master": stanza.master,
         "master_attivo": master_di(stanza) is not None,
-        "master_disponibile": master is not None,
+        "master_disponibile": claude_for(stanza) is not None,
+        "ai": stanza.ai,
         "difficolta": stanza.difficolta,
         "scelte_difficolta": DIFFICOLTA,
         "tema": stanza.tema,
         # Si possono creare personaggi nuovi finche' la sessione non comincia.
         "creazione_aperta": not stanza.iniziata,
-        "master_crea_schede": master is not None,
+        "master_crea_schede": claude_for(stanza) is not None,
         # The microphone: can the server write down a recording, for the phones
         # whose browser cannot? And does the house want it always (LOCANDA_ASCOLTO=google)?
-        "ascolto_google": listening.available(),
-        "ascolto_sempre_google": listening.always_google(),
+        "ascolto_google": stanza.ai and listening.available(),
+        "ascolto_sempre_google": stanza.ai and listening.always_google(),
     }
 
 
@@ -712,7 +748,7 @@ async def proponi_personaggio(codice: str, richiesta: IdeaPersonaggio):
     mostra al giocatore. Poi la scheda nasce come sempre, da crea_personaggio.
     """
     stanza = trova_o_404(codice)
-    if master is None:
+    if claude_for(stanza) is None:
         raise HTTPException(503, "Serve Claude per farsi guidare dal master: scegli passo passo.")
     idea = richiesta.idea.strip()
     if len(idea) < 3:
@@ -741,7 +777,7 @@ async def crea_personaggio(codice: str, richiesta: NuovoPersonaggio):
     except ValueError as errore:
         raise HTTPException(400, str(errore)) from errore
     scheda = base
-    if master is not None:
+    if claude_for(stanza) is not None:
         try:
             scheda = await master.crea_scheda(stanza, scelte, base)
         except Exception:
@@ -799,6 +835,8 @@ async def listen(codice: str, richiesta: Request, secondi: float = 0):
     only the text: the phone puts it in the box, and the player sends it.
     """
     stanza = room_or_404(codice)
+    if not stanza.ai:
+        raise HTTPException(409, "Partita senza AI: si parla con il microfono del telefono, gratis.")
     if int(richiesta.headers.get("content-length") or 0) > listening.MAX_AUDIO_BYTES:
         raise HTTPException(413, "Registrazione troppo lunga: dillo in poche frasi.")
     if listening.google_type(richiesta.headers.get("content-type", "")) is None:
@@ -836,7 +874,7 @@ async def voce_stanza(codice: str, richiesta: RichiestaVoce):
     the one he is writing now, or the prologue.
     """
     stanza = trova_o_404(codice)
-    if stanza.voce != "a_consumo" or not voce.disponibile():
+    if not stanza.ai or stanza.voce != "a_consumo" or not voce.disponibile():
         raise HTTPException(409, "La voce a consumo non e' attiva in questa stanza.")
     racconti = [v.get("testo") or "" for v in stanza.diario[-20:] if v.get("tipo") == "master"]
     racconti += [stanza.live_text, prologue.read(stanza.campagna) or ""]
@@ -908,7 +946,7 @@ def materiale_master(codice: str, m: str | None = None):
         "facce": sorted(dadi.FACCE_VALIDE),
         # La storia a scene e brani, se c'e' gia'; altrimenti si puo' far preparare.
         "preparazione": preparazione.leggi(stanza.campagna),
-        "si_puo_preparare": master is not None,
+        "si_puo_preparare": claude_for(stanza) is not None,
         # Le mappe caricate dal gruppo, da scegliere per un combattimento.
         "mappe": campagne.mappe_caricate(stanza.campagna),
     }
@@ -925,8 +963,8 @@ async def prepara_storia(codice: str, m: str | None = None):
     stanza = trova_o_404(codice)
     if not chiave_master_giusta(stanza, m):
         raise HTTPException(403, "Serve il codice QR del master, quello sulla TV.")
-    if master is None:
-        raise HTTPException(503, "Per preparare la storia serve Claude, cioe' la chiave API.")
+    if claude_for(stanza) is None:
+        raise HTTPException(503, "Per preparare la storia serve Claude, cioe' la chiave API (e la partita con AI).")
     try:
         dal_master = await master.risposta_json(stanza, MODELLI["pieno"], preparazione.ISTRUZIONI,
                                                  preparazione.contenuto(stanza.campagna), preparazione.SCHEMA,
@@ -960,7 +998,8 @@ def event_info(event_id: str):
             "campagna": event["campagna"],
             "pronta": events.campaign_ready(event) or bool(event["crea_da"]),
             "in_corso": open_room is not None and open_room.iniziata,
-            "master_disponibile": master is not None}
+            "ai": event["ai"],
+            "master_disponibile": master is not None and event["ai"]}
 
 
 @app.post("/api/eventi/{event_id}/apri")
@@ -981,7 +1020,11 @@ async def open_event(event_id: str):
 
 
 def apply_event(stanza: Stanza, event: dict) -> None:
-    """The settings of the event. A game already started keeps its own: only the names change."""
+    """The settings of the event. A game already started keeps its own: only the names change.
+
+    With AI or without is the exception: the event says it, and it always holds.
+    """
+    stanza.set_ai(event["ai"])
     if event["tema"] in TEMI:
         stanza.tema, stanza.theme_chosen = event["tema"], True
     stanza.master_name = event["master_nome"]
@@ -992,7 +1035,7 @@ def apply_event(stanza: Stanza, event: dict) -> None:
         scegli_master(stanza, game["master"])
     if "difficolta" in game:
         scegli_difficolta(stanza, game["difficolta"])
-    if game.get("voce") in voci_disponibili():
+    if game.get("voce") in stanza.voices():
         stanza.voce = game["voce"]
     elif game.get("voce") == "a_consumo":
         stanza.voce = "gratis"  # the Google voice is not set up: the free one
@@ -1262,7 +1305,7 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         stanza.tema, stanza.theme_chosen = messaggio["tema"], True
         stanza.salva()
         await stanza.trasmetti({"tipo": "tema", "tema": stanza.tema})
-    elif tipo == "scegli_voce" and messaggio.get("voce") in voci_disponibili():
+    elif tipo == "scegli_voce" and messaggio.get("voce") in stanza.voices():
         # La voce si puo' cambiare anche a partita in corso: solo la TV la usa.
         stanza.voce = messaggio["voce"]
         stanza.salva()
@@ -1883,7 +1926,7 @@ async def write_prologue(stanza: Stanza) -> None:
     Claude is there. With the human master we still use Claude: it is a single
     short text, and the human master can read it aloud too.
     """
-    if (master is None or stanza.prologue_writing or not prologue.still_to_tell(stanza)
+    if (claude_for(stanza) is None or stanza.prologue_writing or not prologue.still_to_tell(stanza)
             or prologue.read(stanza.campagna)):
         return
     stanza.prologue_writing = True

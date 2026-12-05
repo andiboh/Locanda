@@ -158,6 +158,13 @@ class Stanza:
     giocatori_attesi: int | None = None
     # Chi fa il master: "pieno", "economico" o "umano" (vedi app/master.py).
     master: str = "pieno"
+    # Playing with AI or without (chosen at the door of the Locanda, see
+    # set_ai): without AI nothing is paid for, the master is a person and the
+    # voice is the browser's. ai_stash keeps the master and the voice chosen
+    # for the games with AI, so the save still has them. Not saved: every
+    # opening says again how this evening is played.
+    ai: bool = True
+    ai_stash: dict = field(default_factory=dict)
     # Il master ha chiamato concludi_avventura (qui c'e' il titolo): la fine si
     # mostra solo dopo il suo ultimo testo, non a meta' turno.
     fine_in_arrivo: str | None = None
@@ -311,6 +318,10 @@ class Stanza:
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
+        if not self.ai:
+            # The save has the choices for the games with AI: without AI they go aside again.
+            self.ai = True
+            self.set_ai(False)
 
     def siede(self, personaggio: str) -> bool:
         """Segna che un personaggio gioca (ha premuto Inizia). True se e' nuovo."""
@@ -418,7 +429,7 @@ class Stanza:
             "tema": self.tema,
             "theme_chosen": self.theme_chosen,
             "master_name": self.master_name,
-            "voce": self.voce,
+            "voce": self.ai_stash.get("voce", self.voce) if not self.ai and self.voce == "gratis" else self.voce,
             "dadi": self.dadi,
             "story_view": self.story_view,
             "scene_image": self.scene_image,
@@ -432,7 +443,7 @@ class Stanza:
             "novita": self.novita,
             "partecipanti": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,
-            "master": self.master,
+            "master": self.master if self.ai else self.ai_stash.get("master", self.master),
             "difficolta": self.difficolta,
             "iniziata": self.iniziata,
             "conclusa": self.conclusa,
@@ -450,6 +461,35 @@ class Stanza:
             "prossima_mappa": self.prossima_mappa,
             "costi": self.costi,
         })
+
+    def set_ai(self, on: bool) -> None:
+        """Plays this evening with AI or without.
+
+        Without AI the master is a person and the voice is the browser's (the
+        Google voice is paid by the character). What was chosen for the games
+        with AI is kept aside and comes back when AI comes back, and the save
+        keeps it in the meantime: switching AI off for one evening does not
+        change the campaign.
+        """
+        if on == self.ai:
+            return
+        if on:
+            self.master = self.ai_stash.get("master", self.master)
+            if self.voce == "gratis":
+                self.voce = self.ai_stash.get("voce", self.voce)
+            if self.voce not in voci_disponibili():
+                self.voce = "gratis"
+            self.ai_stash = {}
+        else:
+            self.ai_stash = {"master": self.master, "voce": self.voce}
+            self.master = "umano"
+            if self.voce == "a_consumo":
+                self.voce = "gratis"
+        self.ai = on
+
+    def voices(self) -> dict:
+        """The voices this room may use: without AI never the paid one."""
+        return {k: v for k, v in voci_disponibili().items() if self.ai or k != "a_consumo"}
 
     def scene_picture(self) -> str | None:
         path = scenes.file_of(self.campagna, self.scene_image)
@@ -508,16 +548,18 @@ class Stanza:
             # The picture of the place: an address that changes with the file.
             "scene_picture": self.scene_picture(),
             "scene_ai": self.scene_ai,
-            "scene_ai_possible": scenes.can_generate(),
+            "scene_ai_possible": self.ai and scenes.can_generate(),
             "scene_pending": self.scene_pending,
             "scene_variants": scenes.variants(self.scene_tags) if self.scene_tags else 0,
-            "voci": voci_disponibili(),
+            "voci": self.voices(),
             "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.
             "portraits": portraits.versions(self.campagna),
             # The key moments that have an image ready (app/moments.py).
             "moments": moments.versions(self.campagna),
-            "portraits_can_generate": portraits.api_key() is not None,
+            "portraits_can_generate": self.ai and portraits.api_key() is not None,
+            # Played with AI or without (chosen at the door): the screens hide what costs.
+            "ai": self.ai,
         }
 
     def countdown(self) -> int | None:

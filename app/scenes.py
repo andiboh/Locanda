@@ -274,7 +274,8 @@ async def show(stanza, title: str, data: dict) -> None:
 
 def paint(stanza, force: bool = False) -> bool:
     """Starts painting the current scene, if allowed. False if it does not start."""
-    if not (stanza.scene_ai and can_generate() and stanza.scene_tags) or stanza.scene_pending:
+    # Without AI (chosen at the door of the Locanda) nothing is painted: the drawn backgrounds.
+    if not (getattr(stanza, "ai", True) and stanza.scene_ai and can_generate() and stanza.scene_tags) or stanza.scene_pending:
         return False
     if not force and stanza.scene_image is not None:
         return False
