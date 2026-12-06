@@ -110,6 +110,14 @@ aprono la **galleria dei personaggi**: ritratto, nome, una frase del personaggio
 riga di descrizione. Il master, all'inizio della partita, sa che la storia è già stata
 raccontata e non la ripete.
 
+L'inizio di ogni avventura ha quindi **tre fasi nette**: alla Locanda il locandiere
+racconta il gancio, senza chiedere azioni né tiri; poi i volontari scelgono o creano i
+personaggi, e nessuno riceve una scena tutta sua; infine si parte, con un solo racconto
+d'ingresso per tutto il gruppo che comincia già dentro il primo luogo dell'avventura (il
+viaggio dalla Locanda è dato per fatto) e una prima domanda rivolta a tutti. Il master
+viene chiamato per la prima volta solo nella terza fase, quindi le prime due non possono
+trasformarsi in gioco per errore.
+
 ## A squadre, fino a venti persone
 
 Con molte persone a tavola (un pranzo di famiglia) non tutti hanno un telefono, e venti
@@ -481,8 +489,14 @@ pagamento.
   un'immagine in quest'ordine: le immagini proprie della campagna (`campagne/<id>/scene/`,
   col nome del titolo o del tipo di luogo: è lì che un evento come il pranzo di Natale tiene
   le sue), poi la **libreria comune** `campagne/_locanda/scene/`, condivisa da tutte le
-  storie, con un indice JSON delle etichette. Tipo di luogo e momento devono coincidere, la
-  stagione pure se entrambe la dicono; meteo e ambiente danno solo punti. A parità vince
+  storie, con un indice JSON delle etichette. Il tipo di luogo deve coincidere, la
+  stagione pure se entrambe la dicono. L'**ora** non moltiplica le immagini: al chiuso non
+  conta, all'aperto le immagini nuove si dipingono di giorno e la TV le scurisce per il
+  tramonto e la notte con un velo di colore in CSS (`data-tinta`), mentre una vera
+  immagine notturna, se c'è, vince di notte. Momento, meteo e ambiente danno punti. Il
+  master riceve nelle istruzioni il **catalogo dei luoghi già dipinti** (tipo di luogo e
+  una riga di descrizione, i più usati prima) e sceglie lui di riusarne uno: il codice
+  confronta parole esatte, quindi è il master a dover dire "cripta" e non "sotterraneo". A parità vince
   l'immagine vista meno di recente, così le varianti dello stesso luogo si alternano.
   L'abbinamento è codice, quindi gratis. Un **titolo nuovo è un luogo nuovo**: anche con le
   stesse etichette (due corridoi di notte) la scena non tiene l'immagine di prima, ne prende

@@ -648,6 +648,16 @@ ul { margin: 0.5em 0 0; padding-left: 1.2em; }
 .strato-sfondo svg { width: 100%; height: 100%; display: block; }
 /* A painted picture of the place (app/scenes.py): 16:9, it covers the screen like the drawing. */
 .strato-sfondo .scena-dipinta { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Sunset and night over a picture painted in daylight (app/scenes.py, tint):
+   the picture is dimmed, and a coloured veil multiplies over it, like a gel
+   on a stage light. One painting serves the whole day. */
+.strato-sfondo[data-tinta] .scena-dipinta { transition: filter 1.5s ease; }
+.strato-sfondo[data-tinta="tramonto"] .scena-dipinta { filter: brightness(0.92) saturate(1.1) sepia(0.18); }
+.strato-sfondo[data-tinta="notte"] .scena-dipinta { filter: brightness(0.62) saturate(0.6) contrast(1.05); }
+.strato-sfondo[data-tinta]::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  mix-blend-mode: multiply; }
+.strato-sfondo[data-tinta="tramonto"]::after { background: linear-gradient(180deg, #ff9d5c 0%, #e2785a 55%, #8a4c63 100%); opacity: 0.38; }
+.strato-sfondo[data-tinta="notte"]::after { background: linear-gradient(180deg, #0d1b3d 0%, #1f3263 60%, #2b3550 100%); opacity: 0.62; }
 body:has(.sfondo-scena) { background: transparent; }
 .home .sfondo-scena::after { opacity: 0.7; }
 .saluto-stagione { color: var(--accento); font-style: italic; margin-top: 0.3em; }

@@ -34,6 +34,13 @@ from app import campagne, evening_comic, portraits
 log = logging.getLogger("locanda.scene")
 
 SEASONS = ("primavera", "estate", "autunno", "inverno")
+# Inside there is no sky: the time of day changes nothing (the same set as static/sfondi.js).
+INTERIORS = frozenset({"locanda", "tempio", "grotta", "sotterraneo"})
+# Outside, a picture painted in daylight serves every hour: the TV tints it
+# for sunset and night (style.css, data-tinta). One picture instead of three.
+DAYLIGHT = "giorno"
+# How many places of the library the master sees in his instructions.
+CATALOGUE_LIMIT = 40
 IMAGE_TYPES = portraits.PORTRAIT_TYPES
 INDEX = "indice.json"
 # The model can change from .env, apart from the portraits' one.
@@ -142,20 +149,85 @@ def own_picture(id_campagna: str, title: str, place: str) -> str | None:
     return None
 
 
+def is_inside(tags: dict) -> bool:
+    return tags.get("ambiente") in INTERIORS
+
+
+def hour_fits(entry: dict, tags: dict) -> bool:
+    """Can this picture be shown at the hour of the scene?
+
+    Inside, always: a crypt is the same at noon and at midnight. Outside, a
+    picture of the same hour, or one painted in daylight, which the TV tints.
+    Before 6/12 the hour had to be the same, so one place cost three pictures.
+    """
+    if is_inside(tags) or entry.get("momento") == tags["momento"]:
+        return True
+    return entry.get("momento") == DAYLIGHT
+
+
 def score(entry: dict, tags: dict) -> int | None:
     """How well a picture of the library fits: None if it does not fit at all.
 
-    The kind of place and the time of day must be the same (a tavern at night
-    is not a tavern at noon), and the season too when both say it (snow!).
-    The weather and the drawn setting only add points: the particles on the TV
-    already draw rain and snow over any picture.
+    The kind of place must be the same, the hour must fit (hour_fits), and the
+    season too when both say it (snow!). The rest only adds points: the same
+    hour (a real night beats a tinted one), the weather, the drawn setting.
+    The particles on the TV already draw rain and snow over any picture.
     """
-    if entry.get("luogo") != tags["luogo"] or entry.get("momento") != tags["momento"]:
+    if entry.get("luogo") != tags["luogo"] or not hour_fits(entry, tags):
         return None
     if tags["stagione"] and entry.get("stagione") and entry["stagione"] != tags["stagione"]:
         return None
-    return 2 * (entry.get("meteo") == tags["meteo"]) + (entry.get("ambiente") == tags["ambiente"]) \
-        + (entry.get("stagione") == tags["stagione"])
+    return 3 * (entry.get("momento") == tags["momento"]) + 2 * (entry.get("meteo") == tags["meteo"]) \
+        + (entry.get("ambiente") == tags["ambiente"]) + (entry.get("stagione") == tags["stagione"])
+
+
+def tint(choice: dict | None, tags: dict | None) -> str | None:
+    """The colour the TV lays over the picture: "tramonto", "notte" or None.
+
+    Only on a daylight picture of the library shown outside at another hour.
+    A campaign's own pictures are painted on purpose, as the story wants them.
+    """
+    if not choice or not tags or choice.get("source") != "libreria" or is_inside(tags):
+        return None
+    if choice.get("momento") == DAYLIGHT and tags.get("momento") in ("tramonto", "notte"):
+        return tags["momento"]
+    return None
+
+
+def catalogue(limit: int = CATALOGUE_LIMIT) -> list[tuple[str, str]]:
+    """The kinds of place already painted, each with one line about it.
+
+    It goes in the master's instructions: the master chooses an existing
+    kind when the new place looks like it, and the picture is free and
+    ready at once. Before 6/12 the master made up the word ("sotterraneo"
+    instead of "cripta") and the code, which matches words exactly, found
+    nothing and painted again. The most used places come first.
+    """
+    places: dict[str, dict] = {}
+    for entry in load_index():
+        place = str(entry.get("luogo") or "")
+        if not place:
+            continue
+        known = places.setdefault(place, {"count": 0, "line": ""})
+        known["count"] += 1
+        if not known["line"]:
+            known["line"] = " ".join(str(entry.get("descrizione") or "").split())[:90]
+    ranked = sorted(places.items(), key=lambda item: (-item[1]["count"], item[0]))
+    return [(place, data["line"]) for place, data in ranked[:limit]]
+
+
+def catalogue_for_master() -> str:
+    """The catalogue, written for the master's instructions; empty if the library is empty."""
+    lines = []
+    for place, line in catalogue():
+        lines.append(f"- {place.replace('-', ' ')}: {line}" if line else f"- {place.replace('-', ' ')}")
+    if not lines:
+        return ""
+    return ("Nella libreria della Locanda ci sono gia' immagini dipinte di questi tipi di luogo. "
+            "Quando il gruppo arriva in un posto che somiglia a uno di questi, in cambia_scena usa "
+            "come luogo esattamente quel nome: l'immagine e' pronta subito e non costa niente. "
+            "Inventa un tipo di luogo nuovo solo se nessuno va bene. Vale per l'ora del giorno: "
+            "un'immagine di giorno si usa anche al tramonto e di notte.\n" + "\n".join(lines))
 
 
 def pick(tags: dict, avoid: str | None = None) -> dict | None:
@@ -192,7 +264,12 @@ def choose(id_campagna: str, title: str, tags: dict, avoid: dict | None = None) 
     if own and not ((avoid or {}).get("source") == "campagna" and own == avoided):
         return {"source": "campagna", "file": own}
     entry = pick(tags, avoid=avoided if (avoid or {}).get("source") == "libreria" else None)
-    return {"source": "libreria", "file": entry["file"]} if entry else None
+    return library_choice(entry) if entry else None
+
+
+def library_choice(entry: dict) -> dict:
+    """A picture of the library on screen. It keeps its hour, for the tint."""
+    return {"source": "libreria", "file": entry["file"], "momento": entry.get("momento", "")}
 
 
 def file_of(id_campagna: str, choice: dict | None) -> Path | None:
@@ -227,8 +304,17 @@ def add(image: bytes, mime: str, tags: dict, description: str, origin: str) -> d
 
 # Painting a new picture --------------------------------------------------
 
+def painted_hour(tags: dict) -> str:
+    """The hour a new picture is painted at. Outside always daylight, so the same
+    picture serves the whole day (the TV tints it); inside the hour does not show."""
+    return tags["momento"] if is_inside(tags) else DAYLIGHT
+
+
 def prompt(description: str, tags: dict) -> str:
-    when = {"giorno": "in daylight", "tramonto": "at sunset", "notte": "at night"}.get(tags["momento"], "")
+    if is_inside(tags):
+        when = "lit by warm lanterns, candles or a fire, as the place wants"
+    else:
+        when = "in clear soft daylight, with even light (the game itself darkens it for dusk and night)"
     weather = {"pioggia": "while it rains", "neve": "while it snows", "nebbia": "in the fog"}.get(tags["meteo"], "")
     season = {"primavera": "in spring", "estate": "in summer", "autunno": "in autumn",
               "inverno": "in winter"}.get(tags["stagione"], "")
@@ -264,7 +350,8 @@ async def paint_picture(text: str) -> tuple[bytes, str]:
 async def generate(description: str, tags: dict, origin: str) -> dict:
     """Asks Gemini for the picture of a place and puts it in the library."""
     image, mime = await paint_picture(prompt(description[:DESCRIPTION_LIMIT], tags))
-    entry = add(image, mime, tags, description[:DESCRIPTION_LIMIT], origin)
+    # Saved with the hour it was really painted at: outside that is daylight.
+    entry = add(image, mime, {**tags, "momento": painted_hour(tags)}, description[:DESCRIPTION_LIMIT], origin)
     log.info("Scena dipinta: %s (%s), circa %.3f dollari.", entry["file"], model(), price())
     return entry
 
@@ -342,7 +429,7 @@ async def _paint(stanza, tags: dict, title: str, description: str) -> None:
     # The group may have moved on while Google was painting: the picture stays
     # in the library for next time, but the TV shows it only if it is still here.
     if stanza.scene_tags == tags and stanza.scene_title == title:
-        stanza.scene_image = {"source": "libreria", "file": entry["file"]}
+        stanza.scene_image = library_choice(entry)
         # The comic of the evening gets the picture too.
         evening_comic.picture_arrived(stanza)
     elif queued:

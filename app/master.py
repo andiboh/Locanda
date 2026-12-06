@@ -221,6 +221,11 @@ def sistema(stanza: Stanza) -> str:
     small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
     if small:
         testo += f"\n\n# Bambini al tavolo\n\n{small}"
+    # The places already painted: the master reuses them, the picture is free.
+    # Read once per session, so the prompt cache still works.
+    painted = scenes.catalogue_for_master()
+    if painted:
+        testo += f"\n\n# Luoghi gia' dipinti\n\n{painted}"
     name = innkeeper.name_of(stanza)
     if name:
         # Pieraldo, the innkeeper who is also the master (see app/innkeeper.py).
@@ -302,6 +307,24 @@ def volunteer_for(stanza: Stanza) -> str:
             f"un buon motivo per partire.\n\n{text}")
 
 
+# Every adventure starts in three clean phases (Andrea, 6/12):
+# 1. at the Locanda: the innkeeper tells the hook (app/prologue.py), no actions;
+# 2. the volunteers: characters are chosen or made, no story for anyone yet;
+# 3. the departure: ONE opening for the whole group, already inside the first
+#    scene, and the first question to everybody.
+# The master is called for the first time only in phase 3, so the first two
+# cannot ask for actions. Before this fix the opening said "present each
+# character briefly": the master made a little scene for each one (Franco, the
+# traveller who had already been to Porto Lanterna, was asked for an action),
+# then started again from the door of the inn. No clean line.
+START = ("Si parte. Scrivi un solo racconto d'ingresso per tutto il gruppo, che comincia gia' "
+         "dentro la prima scena dell'avventura: il viaggio dalla Locanda e' gia' fatto, non "
+         "raccontare la partenza ne' la strada. Usa cambia_scena per quel primo luogo. Non "
+         "presentare i personaggi uno per uno e non fare scene per un solo personaggio: se li "
+         "nomini, nominali insieme, dentro il racconto. Chiudi con una domanda a tutto il gruppo "
+         "e la riga Tocca a: chiunque.")
+
+
 def apertura(stanza: Stanza) -> str:
     """Il primo messaggio della sessione, quando tutti hanno premuto Inizia."""
     nomi = ", ".join(stanza.personaggi[k]["nome"] for k in stanza.partecipanti) or "nessuno"
@@ -310,8 +333,8 @@ def apertura(stanza: Stanza) -> str:
         nomi = "; ".join(f"{t['nome']}, con " + ", ".join(stanza.personaggi[k]["nome"] for k in t["membri"])
                          for t in squadre.playing(stanza.teams))
     if stanza.sessione == 1:
-        testo = (f"[Inizio della partita] Al tavolo ci sono: {nomi}. Presenta brevemente ogni "
-                 "personaggio e apri la prima scena.")
+        # The third phase of the start (see START below): straight into the story.
+        testo = f"[Inizio della partita] Al tavolo ci sono: {nomi}. {START}"
         heard = prologue.for_opening(stanza)
         return f"{testo}\n\n{heard}" if heard else testo
     return (f"[Inizio della sessione {stanza.sessione}] Al tavolo ci sono: {nomi}. Ricorda in "
@@ -487,7 +510,8 @@ def strumenti(stanza: Stanza) -> list[dict]:
                               "description": "Il tipo di luogo in una o due parole, generico e senza nomi "
                               "propri, sempre uguale per luoghi simili: taverna, bottega, miniera, bivio "
                               "nel bosco, piazza del villaggio, cripta. Serve a ritrovare un'immagine gia' "
-                              "dipinta."},
+                              "dipinta. Se tra i luoghi gia' dipinti ce n'e' uno simile, usa esattamente "
+                              "quel nome."},
                     "stagione": {"type": "string", "enum": list(scenes.SEASONS)},
                     "descrizione": {"type": "string",
                                     "description": "Una o due frasi su come appare il luogo, SENZA persone "

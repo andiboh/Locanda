@@ -50,7 +50,7 @@ def test_the_library_matches_by_tags_and_takes_turns():
     first = scenes.add(PNG, "image/png", tags(), "una taverna", "a")
     second = scenes.add(PNG, "image/png", tags(meteo="neve"), "una taverna", "b")
     scenes.add(PNG, "image/png", tags(momento="giorno"), "una taverna", "c")
-    # The time of day must be the same; the weather only adds points.
+    # The same hour wins over another one; the weather only adds points.
     assert scenes.pick(tags(meteo="neve"))["file"] == second["file"]
     assert scenes.pick(tags(meteo="pioggia"))["file"] in (first["file"], second["file"])
     # Equal pictures take turns: the one seen least recently comes first.
@@ -59,7 +59,48 @@ def test_the_library_matches_by_tags_and_takes_turns():
     # The season must agree when both say it; a different place never fits.
     assert scenes.pick(tags(stagione="estate")) is None
     assert scenes.pick(tags(luogo="miniera")) is None
-    assert scenes.variants(tags()) == 2
+    # Inside the hour does not show: the tavern at noon fits the night too.
+    assert scenes.variants(tags()) == 3
+
+
+def test_outside_a_daylight_picture_serves_every_hour_with_a_tint():
+    square = dict(luogo="piazza", ambiente="villaggio")
+    day = scenes.add(PNG, "image/png", tags(momento="giorno", **square), "una piazza", "a")
+    night = scenes.add(PNG, "image/png", tags(momento="notte", **square), "una piazza", "b")
+    # A real night picture wins at night, and it is not tinted.
+    chosen = scenes.choose("x", "", tags(momento="notte", **square))
+    assert chosen["file"] == night["file"] and scenes.tint(chosen, tags(momento="notte", **square)) is None
+    # At sunset only the daylight picture fits, tinted by the TV.
+    chosen = scenes.choose("x", "", tags(momento="tramonto", **square))
+    assert chosen == {"source": "libreria", "file": day["file"], "momento": "giorno"}
+    assert scenes.tint(chosen, tags(momento="tramonto", **square)) == "tramonto"
+    # A night picture never serves the day.
+    (scenes.library_folder() / day["file"]).unlink()
+    assert scenes.pick(tags(momento="giorno", **square)) is None
+    # No tint inside, nor on the campaign's own pictures.
+    assert scenes.tint({"source": "libreria", "file": "f", "momento": "giorno"}, tags()) is None
+    assert scenes.tint({"source": "campagna", "file": "f"}, tags(momento="notte", **square)) is None
+
+
+def test_outside_new_pictures_are_painted_in_daylight(monkeypatch):
+    sent = fake_google(monkeypatch)
+    entry = asyncio.run(scenes.generate("Una piazza con la fontana.", tags(luogo="piazza", ambiente="villaggio"), "a"))
+    assert entry["momento"] == "giorno" and "daylight" in sent[0][0]["contents"][0]["parts"][0]["text"]
+    # Inside the hour stays as it was asked.
+    entry = asyncio.run(scenes.generate("Una cripta.", tags(luogo="cripta", ambiente="sotterraneo"), "a"))
+    assert entry["momento"] == "notte"
+
+
+def test_the_master_sees_the_catalogue_of_painted_places(client):
+    code, room = open_room(client)
+    assert "Luoghi gia' dipinti" not in master.sistema(room)
+    scenes.add(PNG, "image/png", tags(luogo="cripta", ambiente="sotterraneo"), "Volte basse e tombe di pietra.", "a")
+    scenes.add(PNG, "image/png", tags(luogo="cripta", ambiente="sotterraneo"), "Un'altra cripta.", "b")
+    scenes.add(PNG, "image/png", tags(luogo="bivio-nel-bosco", ambiente="foresta"), "", "c")
+    assert scenes.catalogue() == [("cripta", "Volte basse e tombe di pietra."), ("bivio-nel-bosco", "")]
+    text = master.sistema(room)
+    assert "# Luoghi gia' dipinti" in text
+    assert "- cripta: Volte basse e tombe di pietra." in text and "- bivio nel bosco" in text
 
 
 def test_a_picture_deleted_by_hand_leaves_the_library():
@@ -203,7 +244,8 @@ def test_without_painting_the_old_picture_stays_for_a_new_place_of_the_same_kind
     room.ambiente, room.momento, room.weather = "sotterraneo", "notte", "sereno"
     asyncio.run(scenes.show(room, "Il corridoio dei topi", corridor("Il corridoio dei topi")))
     asyncio.run(scenes.show(room, "La porta delle tre campane", corridor("La porta delle tre campane")))
-    assert room.scene_image == {"source": "libreria", "file": entry["file"]} and not scenes._running
+    assert room.scene_image == {"source": "libreria", "file": entry["file"], "momento": "notte"}
+    assert not scenes._running
 
 
 def test_a_place_reached_while_google_paints_is_painted_after(client, monkeypatch):

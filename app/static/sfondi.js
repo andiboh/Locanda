@@ -335,12 +335,15 @@ function sfondoSvg(ambiente, momento = "notte", seme = "") {
 
 // Mostra uno sfondo in un contenitore, con una dissolvenza dal precedente.
 // Se la scena non e' cambiata non ridisegna niente.
-function mostraSfondo(contenitore, ambiente, momento, seme, immagine = null) {
-  const chiave = `${ambiente}|${momento}|${seme}|${immagine || ""}`;
+// tinta: "tramonto" or "notte" over a picture painted in daylight (app/scenes.py,
+// tint): one picture of a place serves the whole day.
+function mostraSfondo(contenitore, ambiente, momento, seme, immagine = null, tinta = null) {
+  const chiave = `${ambiente}|${momento}|${seme}|${immagine || ""}|${tinta || ""}`;
   if (!contenitore || contenitore.dataset.chiave === chiave) return;
   contenitore.dataset.chiave = chiave;
   const strato = document.createElement("div");
   strato.className = "strato-sfondo";
+  if (immagine && tinta) strato.dataset.tinta = tinta;
   // A painted picture of the place (app/scenes.py) wins over the drawing. The
   // layer fades in only once the picture has arrived: until then, and if it
   // never arrives, the drawing underneath stays on screen.
