@@ -171,7 +171,9 @@ con quindici persone vere non si può, quindi la Locanda riempie il tavolo di **
   venti), con qualche bambino piccolo se si vuole provare anche quello. Se l'avventura
   ha meno personaggi che persone, quelli mancanti nascono sul momento con le regole di
   `creazione.py`, senza chiamare nessun modello;
-- il master è quello vero, pieno o economico, con i suoi strumenti;
+- il master è quello vero, pieno o economico, con i suoi strumenti e lo stile di
+  racconto scelto per la prova (essenziale, variabile, ricco), che finisce nel conto:
+  così si confrontano anche gli stili, a parità di avventura;
 - quando tocca ai bot, **una sola chiamata** al modello economico scrive le azioni di
   tutti quelli attesi, con un output strutturato: la risposta è un JSON con una voce per
   ogni chiave attesa, e le chiavi possibili sono un `enum` nello schema. Chi manca riceve
@@ -309,6 +311,17 @@ Alcuni principi guidano il disegno:
   (dove andare, quale strada prendere) si chiude con "Tocca a: chiunque": il gruppo ne
   parla al tavolo e il master riparte con la prima risposta. "Tocca a: tutti" resta per
   le azioni individuali, come un round di combattimento.
+- **Il ritmo variabile.** Una partita è una conversazione, non un libro letto ad alta
+  voce. Le istruzioni chiedono un racconto ricco solo entrando in un luogo nuovo e nei
+  momenti chiave, e per il resto risposte brevi: la prima frase è l'effetto dell'azione
+  dei giocatori, i PNG parlano a battute corte invece di essere riassunti, ogni risposta
+  lascia una scelta o una posta in gioco, e la domanda finale è rivolta a un personaggio
+  preciso, a rotazione, invece di un generico "cosa fate?". Lo **stile del racconto**
+  (`story_style`: essenziale, variabile, ricco; variabile di base) sposta solo la
+  manopola: si sceglie nella scheda Racconto e voce, si cambia anche a partita iniziata e
+  si salva con la campagna. Viaggia nello stato in fondo a ogni messaggio, non nel prompt
+  di sistema: così vale dal turno dopo e la cache dei prompt non si rompe. Con il master
+  umano la scelta non compare.
 - **La fine dell'avventura.** Il master chiama lo strumento di chiusura prima di scrivere
   l'epilogo, e la risposta dello strumento gli chiede un epilogo completo. Se il modello
   spezza comunque una frase attorno allo strumento, il server ricuce i due pezzi in un
@@ -680,7 +693,7 @@ della richiesta: scritto dentro il testo verrebbe letto ad alta voce).
 
 Le impostazioni stanno in un pop-up diviso in tre schede, così nessuna lista è lunga:
 **Partita** (master, difficoltà, dadi, tempo per rispondere), **Racconto e voce** (vista,
-voce, cast delle voci Gemini) e **Immagini** (scene dipinte, ritratti). Ogni scheda ha la
+stile del racconto, voce, cast delle voci Gemini) e **Immagini** (scene dipinte, ritratti). Ogni scheda ha la
 stessa altezza e scorre al suo interno, quindi il pop-up non salta cambiando scheda; si
 riapre sull'ultima scheda usata. Il pop-up sta fuori dalla sala d'attesa: prima di
 cominciare si apre dal pulsante sotto il QR, durante la partita dall'ingranaggio

@@ -184,6 +184,9 @@
     <section id="pannello-racconto" class="pannello-impostazioni" role="tabpanel" aria-labelledby="scheda-racconto" data-scheda="racconto" hidden>
       <!-- How the TV shows the story: dialogue box, cinema or diary -->
       <div id="vista-tv" class="master-tv"></div>
+      <!-- How much the master tells: essential, variable (the base) or rich -->
+      <div id="stile-tv" class="master-tv"></div>
+      <p id="nota-stile" class="tenue piccolo nota-impostazioni"></p>
       <div id="voce-tv" class="master-tv"></div>
       <p id="nota-voce" class="tenue piccolo nota-impostazioni"></p>
       <!-- The cast of the Gemini voice: the narrator and every character who has spoken -->
@@ -575,7 +578,7 @@
       document.body.classList.toggle("bande-cinema", view === "cinema" && stato.iniziata);
       const views = stato.story_views || { box: "riquadro", cinema: "cinema", diary: "diario" };
       const label = document.createElement("span");
-      label.textContent = "Racconto:";
+      label.textContent = "Vista:";
       document.getElementById("vista-tv").replaceChildren(label,
         ...Object.entries(views).map(([key, name]) => {
           const b = document.createElement("button");
@@ -586,6 +589,7 @@
           return b;
         }));
       drawSceneSettings(stato);
+      drawStyle(stato);
       const corner = document.getElementById("vista-angolo");
       const keys = Object.keys(views);
       corner.textContent = `Vista: ${views[view]}`;
@@ -595,6 +599,34 @@
       // Back to the diary: frame the latest story, as it was hidden until now.
       if (view === "diary" && main.dataset.view && main.dataset.view !== "diary") inquadra();
       main.dataset.view = view;
+    }
+
+    // How much the master tells. Only for Claude: a human master tells as they like.
+    // It can change during the game and works from the next turn.
+    const STYLE_NOTES = {
+      essenziale: "Poche frasi, più dialoghi e scelte: per chi vuole giocare più che ascoltare.",
+      variabile: "Ricco nei luoghi nuovi e nei momenti chiave, breve per il resto.",
+      ricco: "Più atmosfera nei luoghi nuovi e nei momenti chiave, le risposte restano brevi.",
+    };
+    function drawStyle(stato) {
+      const box = document.getElementById("stile-tv");
+      const note = document.getElementById("nota-stile");
+      const claude = stato.ai !== false && stato.master !== "umano";
+      box.hidden = note.hidden = !claude;
+      if (!claude) return;
+      const style = stato.story_style || "variabile";
+      const styles = stato.story_styles || { essenziale: "essenziale", variabile: "variabile", ricco: "ricco" };
+      const label = document.createElement("span");
+      label.textContent = "Racconto:";
+      box.replaceChildren(label, ...Object.entries(styles).map(([key, name]) => {
+        const b = document.createElement("button");
+        b.className = "secondario";
+        b.textContent = name;
+        b.setAttribute("aria-pressed", style === key);
+        b.addEventListener("click", () => canale.invia({ tipo: "story_style", style: key }));
+        return b;
+      }));
+      note.textContent = STYLE_NOTES[style] || "";
     }
 
     let masterAlLavoro = false;
@@ -1057,7 +1089,8 @@
                      stato.voce === "nessuna" ? "senza voce" : stato.voci[stato.voce],
                      stato.dadi === "fisici" ? "dadi veri" : "dadi virtuali"];
       if (stato.ai === false) parti.unshift("senza AI");
-      if (stato.story_views && stato.story_views[stato.story_view]) parti.push(`racconto a ${stato.story_views[stato.story_view]}`);
+      if (stato.story_views && stato.story_views[stato.story_view]) parti.push(`vista a ${stato.story_views[stato.story_view]}`);
+      if (stato.story_styles && stato.master !== "umano" && stato.ai !== false && stato.story_styles[stato.story_style]) parti.push(`racconto ${stato.story_styles[stato.story_style]}`);
       if (stato.answer_seconds) parti.push(`${NOMI_TEMPO[stato.answer_seconds] || stato.answer_seconds + " secondi"} per rispondere`);
       document.getElementById("riassunto-impostazioni").textContent = parti.join(", ");
     }

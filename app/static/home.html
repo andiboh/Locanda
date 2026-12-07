@@ -160,6 +160,12 @@
             <option value="pieno">Master pieno, quello delle serate importanti</option>
             <option value="economico">Master economico</option>
           </select>
+          <label for="prova-stile">Che racconto provate?</label>
+          <select id="prova-stile">
+            <option value="variabile">Variabile: ricco nei luoghi nuovi, breve per il resto</option>
+            <option value="essenziale">Essenziale: poche frasi, più dialoghi e scelte</option>
+            <option value="ricco">Ricco: più atmosfera</option>
+          </select>
           <label for="prova-turni">Quanti turni del master, al massimo?</label>
           <select id="prova-turni"></select>
           <label class="scelta-voce"><input id="prova-voce" type="checkbox"> Con la voce sulla TV, al ritmo di una serata vera (più lenta)</label>
@@ -671,7 +677,7 @@
       const righe = dati.storico.map((r) => [
         r.data.replace("T", " ").slice(0, 16), r.avventura,
         `${r.persone} ${r.modo === "teams" ? "a squadre" : "con un telefono a testa"}${r.bambini ? `, ${r.bambini} bambini` : ""}`,
-        r.master, r.turni, euro(r.dollari_master), euro(r.dollari_ogni_dieci_turni), euro(r.dollari_bot), r.fine]);
+        r.stile ? `${r.master}, ${r.stile}` : r.master, r.turni, euro(r.dollari_master), euro(r.dollari_ogni_dieci_turni), euro(r.dollari_bot), r.fine]);
       tabella.replaceChildren(...[intestazione, ...righe].map((celle, i) => {
         const tr = document.createElement("tr");
         tr.append(...celle.map((c) => { const td = document.createElement(i ? "td" : "th"); td.textContent = c; return td; }));
@@ -696,6 +702,7 @@
         persone: Number(campoPersone.value),
         bambini: Number(document.getElementById("prova-bambini").value),
         master: document.getElementById("prova-master").value,
+        stile: document.getElementById("prova-stile").value,
         turni: Number(document.getElementById("prova-turni").value),
         voce: document.getElementById("prova-voce").checked,
       });

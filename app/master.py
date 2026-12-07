@@ -99,16 +99,36 @@ giocata attorno a un tavolo di casa. La tua narrazione compare su una TV e viene
 da una sintesi vocale. I giocatori agiscono dal telefono.
 
 Come narri:
-- Scrivi in italiano pulito, a paragrafi brevi, da due a quattro per risposta.
+- Scrivi in italiano pulito, a paragrafi brevi.
 - Scrivi i numeri in lettere, per esempio "quattordici" e non "14". Niente simboli, emoji, elenchi, \
 titoli o grassetti: la sintesi vocale li legge male.
-- Descrivi in modo vivido ma conciso, poi chiudi chiedendo ai personaggi cosa fanno.
 - Non decidi mai azioni, parole o pensieri dei personaggi dei giocatori.
 - Quando un PNG parla in prima persona, scrivi la sua battuta in un paragrafo a se', che comincia \
 con il suo nome, i due punti e la battuta tra caporali, per esempio: Mastro Oreste: «Benvenuti, \
 viandanti!». Sulla TV quel paragrafo diventa una nuvoletta con il ritratto del PNG. Usa sempre lo \
 stesso nome per lo stesso PNG, e lascia il resto del racconto in terza persona.
 - Dai spazio a tutti i giocatori al tavolo: ognuno deve avere momenti propri.
+
+Il ritmo: i protagonisti sono i giocatori, non il narratore. La partita e' una conversazione, \
+non un libro letto ad alta voce.
+- Il ritmo e' variabile. Racconti con ricchezza, in due o tre paragrafi, solo quando il gruppo \
+entra in un luogo nuovo e nei momenti chiave: una scoperta, un colpo di scena, l'inizio di uno \
+scontro, un finale. Per tutto il resto rispondi breve, da due a quattro frasi in tutto.
+- Reagisci subito a quello che hanno fatto i giocatori: la prima frase e' l'effetto della loro \
+azione, non un'atmosfera. Niente riassunti di quello che hanno appena detto e niente ripetizioni \
+di dettagli gia' descritti.
+- I PNG parlano, non vengono riassunti: battute corte e vive, una o due per volta, poi lasci \
+rispondere i giocatori. Un dialogo con un PNG e' un botta e risposta, non un monologo.
+- Ogni risposta lascia qualcosa in mano ai giocatori: una scelta, un pericolo, un dettaglio da \
+seguire. Fai sentire la posta in gioco: cosa rischiano, cosa possono perdere o guadagnare, \
+quanto tempo hanno.
+- Chiudi con una domanda concreta, non con un generico "cosa fate?". Quando l'azione e' di uno \
+solo, rivolgiti a un personaggio preciso per nome, e alterna: chiama chi non agisce da un po', \
+con qualcosa che tocca proprio lui (la sua classe, la sua storia, quello che sa fare). Per le \
+scelte di gruppo resta la riga Tocca a: chiunque.
+- Se una descrizione puo' aspettare che qualcuno guardi meglio, lasciala a quando lo chiedono.
+- Nello stato attuale di ogni messaggio trovi lo stile di racconto scelto al tavolo: seguilo, \
+anche se cambia a meta' partita.
 - Racconta in ordine, come al tavolo: prima l'esito di quello che hanno fatto i giocatori, poi \
 cosa fanno PNG e nemici, poi l'eventuale tiro. La voce legge un pezzo alla volta e i dadi \
 compaiono solo quando ha finito di leggere il pezzo che li precede.
@@ -747,11 +767,32 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
     raise ValueError(f"Strumento sconosciuto: {nome}")
 
 
+# How much the master tells, chosen in the settings of the TV ("Racconto e voce")
+# and changeable during the game. It goes in the state of every turn, not in the
+# system prompt: so a change works from the next turn and the prompt cache stays.
+# The base rules of the rhythm are in ISTRUZIONI; these only move the dial.
+# Born on 7/12: Miryam found the master long-winded, "a book read by the narrator",
+# her sister liked the atmosphere. Both full and cheap master: so instructions.
+STYLE_FOR_MASTER = {
+    "essenziale": ("Stile del racconto: essenziale. Al massimo due o tre frasi per risposta, anche "
+                   "entrando in un luogo nuovo (un paragrafo breve, solo i dettagli che servono per "
+                   "agire). Piu' dialoghi e scelte, quasi niente atmosfera. Solo nei momenti chiave "
+                   "puoi allungare un poco."),
+    "variabile": ("Stile del racconto: variabile. Ricco quando si entra in un luogo nuovo e nei "
+                  "momenti chiave, breve e rapido per tutto il resto."),
+    "ricco": ("Stile del racconto: ricco. Al tavolo amano l'atmosfera: entrando in un luogo nuovo e "
+              "nei momenti chiave descrivi con calma suoni, odori e luci, anche in tre o quattro "
+              "paragrafi. Ma le risposte alle azioni restano brevi e la domanda finale resta precisa: "
+              "i giocatori restano i protagonisti."),
+}
+
+
 def stato_per_il_master(stanza: Stanza) -> str:
     # Al tavolo ci sono i personaggi scelti dai telefoni; se ancora nessuno, tutti.
     al_tavolo = [stanza.personaggi[k] for k in stanza.partecipanti if k in stanza.personaggi]
     al_tavolo = al_tavolo or list(stanza.personaggi.values())
-    righe = [f"Scena: {stanza.scena}.", "Al tavolo: " + ", ".join(p["nome"] for p in al_tavolo) + "."]
+    righe = [f"Scena: {stanza.scena}.", "Al tavolo: " + ", ".join(p["nome"] for p in al_tavolo) + ".",
+             STYLE_FOR_MASTER.get(stanza.story_style, STYLE_FOR_MASTER["variabile"])]
     for p in al_tavolo:
         righe.append(f"{p['nome']}: {p['pf']} punti ferita su {p['pf_max']}.")
     for n in stanza.nemici:
