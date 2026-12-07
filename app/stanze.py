@@ -107,7 +107,7 @@ def costi_vuoti() -> dict:
     # Gemini, the characters read by the Google voice.
     return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
             "caratteri_voce": 0, "ritratti": 0, "dollari_ritratti": 0.0, "ascolti": 0, "dollari_ascolto": 0.0,
-            "scene": 0, "dollari_scene": 0.0, "dollari_voce": 0.0}
+            "scene": 0, "dollari_scene": 0.0, "dollari_voce": 0.0, "richieste_voce": 0}
 
 
 @dataclass

@@ -7,9 +7,13 @@
 //   le voci italiane piu' naturali, Chrome ha "Google italiano".
 // - "a_consumo": la voce di Google, chiesta pezzo per pezzo al nostro server,
 //   che ha la chiave. Se Google non risponde, si ripiega sulla voce gratis.
-// - "gemini": the Gemini voice (app/gemini_voice.py), asked the same way, but
-//   one paragraph at a time: the server gives the narrator's voice to the
-//   story and each character's own voice to their lines ("Nome: «...»").
+// - "gemini": the Gemini voice (app/gemini_voice.py). Google gives only 100
+//   requests a day per model, so a story is asked in two pieces: the first
+//   paragraph alone (the voice starts at once), then, once the master has
+//   finished writing, all the rest in one request while the first is read.
+//   The server gives the narrator's voice to the story and each character's
+//   own voice to their lines ("Nome: «...»"), and says where each part ends
+//   in the audio (X-Segni), so the lit words follow the voice.
 //
 // Tre accorgimenti:
 // 1. Il testo si divide in frasi. Chrome interrompe le letture lunghe dopo
@@ -64,6 +68,9 @@ const narratore = (() => {
   // this many characters: fewer requests, no gaps.
   const MINIMO = 40;
   const MASSIMO_GOOGLE = 600;
+  // Gemini: the rest of a story in one request, up to this many characters
+  // (two or three minutes of voice); a longer story takes one more.
+  const MASSIMO_GEMINI = 4000;
 
   // The current text is over: say it once and forget the callback.
   function readingOver() {
@@ -109,6 +116,7 @@ const narratore = (() => {
   function prossimoPezzo(s, massimo) {
     const resto = s.text.slice(s.queued);
     if (!resto.trim()) return null;
+    if (s.gemini) return pezzoGemini(s, resto);
     const confini = [];
     const fine = /[.!?…]+["»”')]*\s+|\n+/g;
     let m;
@@ -121,17 +129,51 @@ const narratore = (() => {
       taglio = resto.length;
     }
     for (const c of confini) if (c > taglio && c <= massimo) taglio = c;
-    // Gemini: never past the end of a paragraph, so a piece is all narrator or
-    // all one character, and the server can give it the right voice.
-    if (s.gemini) {
-      const fineParagrafo = /\n+/g;
-      fineParagrafo.lastIndex = Math.max(resto.search(/\S/), 0);
-      const a = fineParagrafo.exec(resto);
-      if (a && a.index + a[0].length < taglio) taglio = a.index + a[0].length;
-    }
+    return prendi(s, resto, taglio);
+  }
+
+  function prendi(s, resto, taglio) {
     const pezzo = { inizio: s.queued, lunghezza: taglio, testo: resto.slice(0, taglio).trim() };
     s.queued += taglio;
     return pezzo;
+  }
+
+  // The last place in "resto" where a piece may end, at most "massimo"
+  // characters in: the end of a paragraph if there is one, else of a sentence.
+  function ultimoTaglio(resto, massimo) {
+    let taglio = 0;
+    const dopoParagrafo = /\n+/g;
+    let m;
+    while ((m = dopoParagrafo.exec(resto)) !== null) {
+      const c = m.index + m[0].length;
+      if (c > massimo) break;
+      if (resto.slice(0, m.index).trim()) taglio = c;
+    }
+    if (taglio) return taglio;
+    const dopoFrase = /[.!?…]+["»”')]*\s+/g;
+    while ((m = dopoFrase.exec(resto)) !== null && m.index + m[0].length <= massimo) taglio = m.index + m[0].length;
+    return taglio;
+  }
+
+  // Gemini: two pieces per story. The first paragraph, as soon as it is
+  // written (a very long one is cut at a sentence); then, only when the
+  // story is complete, all the rest (cut only if longer than MASSIMO_GEMINI).
+  function pezzoGemini(s, resto) {
+    if (s.queued === 0) {
+      const primaLettera = Math.max(resto.search(/\S/), 0);
+      const aCapo = resto.indexOf("\n", primaLettera);
+      let taglio = aCapo >= 0 ? aCapo : (s.final ? resto.length : 0);
+      // A very long first paragraph (or one still growing past the limit): cut at a sentence.
+      if (taglio > MASSIMO_GOOGLE || (!taglio && resto.length > MASSIMO_GOOGLE)) {
+        taglio = ultimoTaglio(resto, MASSIMO_GOOGLE) || taglio;
+      }
+      if (!taglio) return null;  // the first paragraph is still being written
+      return prendi(s, resto, taglio);
+    }
+    if (!s.final) return null;
+    const taglio = resto.length <= MASSIMO_GEMINI ? resto.length
+      : ultimoTaglio(resto, MASSIMO_GEMINI) || resto.length;
+    return prendi(s, resto, taglio);
   }
 
   // Reads the queue, one piece after the other, until it is empty. When more
@@ -225,15 +267,31 @@ const narratore = (() => {
 
   // La voce di Google: chiediamo al server l'audio di un pezzo. Se Google non
   // risponde entro venti secondi, si passa alla voce del browser.
+  // Gemini takes longer for the long rest of a story: up to two minutes.
   async function scarica(testo) {
     const risposta = await fetch(`/api/stanze/${codiceStanza}/voce`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ testo, pezzo: 0 }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(modo === "gemini" ? 130000 : 20000),
     });
     if (!risposta.ok) throw new Error(`voce: ${risposta.status}`);
-    return URL.createObjectURL(await risposta.blob());
+    // "120:4.5,380:16.2": the part that ends at character 120 ends at second 4.5.
+    const segni = (risposta.headers.get("X-Segni") || "").split(",").filter(Boolean)
+      .map((x) => x.split(":").map(Number)).filter(([c, t]) => c >= 0 && t >= 0);
+    return { url: URL.createObjectURL(await risposta.blob()), segni };
+  }
+
+  // How many characters of the piece have been heard after "tempo" seconds:
+  // exact at the end of each part, at an even pace inside it.
+  function caratteriAl(segni, tempo, durata, lunghezza) {
+    if (!segni.length) return lunghezza * tempo / durata;
+    let c0 = 0, t0 = 0;
+    for (const [c, t] of segni) {
+      if (tempo <= t) return c0 + (c - c0) * (tempo - t0) / Math.max(t - t0, 0.001);
+      c0 = c; t0 = t;
+    }
+    return lunghezza;
   }
 
   // While a piece plays, the next one downloads: no silence between them.
@@ -247,15 +305,21 @@ const narratore = (() => {
   }
 
   async function suonaGoogle(s, pezzo) {
-    const url = await (pezzo.audio || scarica(pezzo.testo));
+    const { url, segni } = await (pezzo.audio || scarica(pezzo.testo));
     if (s !== story) { URL.revokeObjectURL(url); return; }
+    // The marks count from the first letter the server got (the piece is trimmed).
+    const spazi = s.text.slice(pezzo.inizio).search(/\S/);
+    const inizioTesto = pezzo.inizio + Math.max(spazi, 0);
     preparaProssimo(s);
     audio = lettore || new Audio();
     audio.src = url;
     window.audioNarratore = audio;  // la musica lo guarda per abbassarsi
     audio.ontimeupdate = () => {
       if (s === story && audio && audio.duration) {
-        s.read = pezzo.inizio + pezzo.lunghezza * audio.currentTime / audio.duration;
+        const letti = segni.length
+          ? inizioTesto + caratteriAl(segni, audio.currentTime, audio.duration, pezzo.testo.length)
+          : pezzo.inizio + pezzo.lunghezza * audio.currentTime / audio.duration;
+        s.read = Math.min(pezzo.inizio + pezzo.lunghezza, letti);
       }
     };
     const finito = new Promise((fatto, errore) => { audio.onended = fatto; audio.onerror = errore; });
@@ -316,7 +380,7 @@ const narratore = (() => {
       story.final = true;
       whenDone = fatto;
       if (story.done || story.muto) readingOver();
-      else leggiCoda(story);
+      else { preparaProssimo(story); leggiCoda(story); }
       return;
     }
     if (!story && inSospeso !== null) inSospeso = testo;

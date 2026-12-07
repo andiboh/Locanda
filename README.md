@@ -99,7 +99,10 @@ microfono funziona solo da un indirizzo https (il tunnel), non da `http://192.16
 Con la stessa chiave compare anche la **voce Gemini**, che recita: il narratore ha la sua
 voce (Fenrir, cambiabile con `LOCANDA_VOCE_MASTER`) e ogni personaggio riceve la sua la
 prima volta che parla. Il modello si cambia con `LOCANDA_MODELLO_VOCE` (di base
-`gemini-3.8-flash-tts`).
+`gemini-3.8-flash-tts`). Google concede 100 richieste al giorno per modello: la Locanda
+ne usa circa due per risposta del master e, quando un modello le ha finite, passa da sola
+ai modelli di riserva (`LOCANDA_MODELLI_VOCE_RISERVA`, separati da virgole), poi alla voce
+Google e infine a quella del browser.
 
 Poi:
 
