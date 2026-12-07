@@ -23,7 +23,7 @@ import asyncio
 import logging
 from pathlib import Path
 
-from app import campagne, portraits, scenes
+from app import campagne, portraits, scenes, shots
 from app.cues import slug
 
 log = logging.getLogger("locanda.momenti")
@@ -36,11 +36,15 @@ def folder(id_campagna: str) -> Path:
 
 
 def paths(id_campagna: str) -> dict[str, Path]:
-    """Slug -> image file. Only names that are already slugs: no paths from outside."""
+    """Slug -> image file. Only names that are already slugs: no paths from outside.
+
+    The moments prepared in the story's list (app/shots.py) come from its store,
+    shared by every copy of the story; the campaign's own momenti/ win.
+    """
+    found = shots.moment_paths(id_campagna)
     where = folder(id_campagna)
     if not where.is_dir():
-        return {}
-    found = {}
+        return found
     for path in sorted(where.iterdir()):
         if path.is_file() and path.suffix.lower() in IMAGE_TYPES and slug(path.stem) == path.stem:
             found[path.stem] = path
@@ -99,6 +103,12 @@ def paint_missing(stanza, text: str, cues: list[dict], complete: bool) -> list[s
             continue
         if not complete and cue.get("end", 0) >= len(text):
             continue  # its paragraph is still being written
+        listed = shots.start_moment(stanza, cue["name"])
+        if listed is not None:
+            # A moment of the story's list: painted from its own description, kept for every copy.
+            if listed:
+                started.append(cue["name"])
+            continue
         key = (stanza.campagna, cue["name"])
         if key in _asked:
             continue

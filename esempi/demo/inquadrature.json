@@ -51,5 +51,12 @@
       "momento": "giorno",
       "descrizione": "Fuori, a mezzogiorno, in una giornata limpida d'inverno. La stessa cappella di pietra con il campanile, vista dal sentiero, sotto un cielo azzurro e un sole caldo. Sulla porta e lungo il sentiero ghirlande di rami di pino e fiori di campo, nastri colorati, lanterne di carta. La neve si sta sciogliendo e brilla. In fondo alla valle il villaggio con il fumo che esce dai camini. Atmosfera di festa serena e di pace."
     }
+  ],
+  "momenti": [
+    {
+      "nome": "spettro-erminio",
+      "quando": "scena quattro: lo spettro di Erminio compare accanto alla sua tomba",
+      "descrizione": "La piccola cripta rotonda sotto la cappella, con la tomba semplice di pietra e i mazzetti di fiori di campo. Dalla tomba sale una luce azzurrina che prende la forma di un vecchio campanaro, pallido e trasparente, con un mantello consumato e una piccola campana tra le mani, visto di tre quarti e non troppo vicino. Polvere che brilla nella luce, candele che tremano. Malinconia gentile e meraviglia, nessuna paura: e' un fantasma triste, non cattivo."
+    }
   ]
 }

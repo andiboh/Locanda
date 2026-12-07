@@ -57,7 +57,8 @@ RULES = (
     "Fixed rules, more important than anything above: "
     "1. Only the place: no people, no characters, no animals in the foreground, no faces. "
     "2. The lower third of the picture is calm and simple (floor, ground, water, a table top), "
-    "because a dialogue box covers it; the interesting things are in the middle and the top. "
+    "because the game lays its own text over it; the interesting things are in the middle and the top. "
+    "Do not draw any empty box, panel, label or blank area for that text. "
     "3. Friendly and warm, suitable for a family game night with small children: nothing scary "
     "or gory, even at night. 4. No text, no letters, no signs with writing, no frame, no border. "
     "5. The whole picture fills the 16:9 frame edge to edge."
@@ -374,16 +375,18 @@ def allowed(stanza) -> bool:
     return bool(getattr(stanza, "ai", True) and stanza.scene_ai and can_generate())
 
 
-async def show(stanza, title: str, data: dict, paint_new: bool = True) -> None:
+async def show(stanza, title: str, data: dict, paint_new: bool = True) -> bool:
     """A new place: a picture at once if there is one, else one is painted in the
     background and arrives on the TV when ready. Nothing waits for it.
 
     paint_new False: the story of this turn already has a shot for the place
-    (app/shots.py), so the library may lend a picture but nothing is painted.
+    (app/shots.py), or it may still get one, so the library may lend a picture
+    but nothing is painted now. Returns True if the place still needs a
+    picture of its own: the caller may paint it later (master.py, end of turn).
     """
     tags = tags_of(data, stanza.ambiente, stanza.momento, stanza.weather)
     if tags == stanza.scene_tags and title == stanza.scene_title and stanza.scene_image is not None:
-        return  # the same place again: the picture stays, no flicker
+        return False  # the same place again: the picture stays, no flicker
     before = stanza.scene_image
     stanza.scene_tags = tags
     stanza.scene_title = title
@@ -392,13 +395,15 @@ async def show(stanza, title: str, data: dict, paint_new: bool = True) -> None:
     if fresh is not None:
         stanza.scene_image = fresh
         stanza.scene_queued = False  # a picture painting for an older place is not needed now
-        return
+        return False
     # Nothing new fits. The picture of before, if it fits this place too,
     # stays on screen while Google paints a new one; without Google it stays
     # for good (better than the drawn background).
     stanza.scene_image = choose(stanza.campagna, title, tags)
     if paint_new:
         paint(stanza, force=True)
+        return False
+    return True
 
 
 def paint(stanza, force: bool = False) -> bool:

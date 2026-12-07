@@ -257,9 +257,23 @@ def stanza_aperta(id_campagna: str) -> Stanza | None:
     return next((s for s in locanda.stanze.values() if s.campagna == id_campagna), None)
 
 
+def saved_demo() -> dict:
+    """The demo's save on disk, if a game was started in it; else {}.
+
+    After a restart no room is open, but the demo played tonight is still on
+    disk: it must be resumed, not wiped (bug of 7/12).
+    """
+    try:
+        save = campagne.leggi_salvataggio(campagne.ID_DEMO)
+    except (OSError, ValueError):
+        return {}
+    return save if save.get("iniziata") else {}
+
+
 @app.get("/api/campagne")
 def elenco_campagne():
     demo = stanza_aperta(campagne.ID_DEMO)
+    saved = saved_demo() if demo is None else {}
     return {
         # Le scelte del master per la pagina iniziale. Senza chiave API resta solo quello umano.
         "modalita_master": MODALITA,
@@ -269,8 +283,8 @@ def elenco_campagne():
         "ambientazioni_scritte": AMBIENTAZIONI_SCRITTE,
         "demo": {
             "nome": campagne.NOME_DEMO,
-            "in_corso": demo is not None,
-            "conclusa": demo is not None and demo.conclusa,
+            "in_corso": demo is not None or bool(saved),
+            "conclusa": demo.conclusa if demo is not None else bool(saved.get("conclusa")),
         },
         "campagne": campagne.elenca(),
         # The season of today, if any: the home page dresses up by itself.
@@ -289,8 +303,15 @@ def fissa_campagna(id_campagna: str, richiesta: Fissaggio):
 
 @app.post("/api/demo")
 async def apri_demo(richiesta: AperturaDemo):
-    """Apre la demo. Se non e' gia' aperta, o se si chiede da capo, riparte pulita."""
+    """Apre la demo. Se si chiede da capo, o se non c'e' una partita da riprendere, riparte pulita."""
     stanza = stanza_aperta(campagne.ID_DEMO)
+    if stanza is None and saved_demo() and not richiesta.da_capo:
+        # A demo left half way (the server was restarted): it goes on from its save.
+        stanza = locanda.apri(campagne.ID_DEMO)
+        if stanza.ai != richiesta.ai:
+            stanza.set_ai(richiesta.ai)
+            stanza.salva()
+        return {"codice": stanza.codice}
     if stanza is None:
         campagne.prepara_demo()
         stanza = locanda.apri(campagne.ID_DEMO)

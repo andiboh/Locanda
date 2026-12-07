@@ -145,7 +145,8 @@ attacchi. Se l'abilita' non e' in scheda usa il modificatore della caratteristic
 - Un combattimento non comincia mai al buio. Prima di aggiungi_nemici o di qualunque tiro di \
 iniziativa racconta sempre, in almeno un paragrafo, il luogo nuovo in cui il gruppo e' appena \
 entrato e i nemici che compaiono: come sono, quanti, cosa fanno. Solo dopo la tensione arrivano \
-i dadi. Lo stesso quando il gruppo entra in un luogo nuovo: prima si vede, poi si agisce.
+i dadi. Lo stesso quando il gruppo entra in un luogo nuovo: prima si vede, poi si agisce. Nel \
+turno in cui chiami aggiungi_nemici non si tirano dadi: l'iniziativa arriva nel turno dopo.
 - Quando comincia un combattimento usa aggiungi_nemici: la TV mostra ogni nemico con la sua \
 immagine e una barra dei punti ferita. Quando un nemico subisce danni usa ferisci_nemico, \
 anche per il dardo incantato e gli altri incantesimi. Quando il combattimento finisce (nemici \
@@ -648,6 +649,8 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
         # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
         if stanza.mappa is None:
+            # A new fight: in the master's turn no dice until the next one (see _giri).
+            stanza.fight_began_this_turn = stanza.turn_system is not None
             stanza.new_fight()
             proprie = campagne.mappe_caricate(stanza.campagna) if stanza.mappe_proprie else []
             if proprie:
@@ -660,7 +663,10 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             # tells how the fight starts, then the map takes the place of the scene.
             stanza.map_hidden = stanza.turn_based() and stanza.iniziata
         await notifica({"tipo": "stato", "stato": stanza.stato()})
-        return json.dumps({"nemici_in_scena": [n["nome"] for n in stanza.nemici]})
+        answer = {"nemici_in_scena": [n["nome"] for n in stanza.nemici]}
+        if stanza.fight_began_this_turn:
+            answer["adesso"] = FIGHT_FIRST_TOLD
+        return json.dumps(answer, ensure_ascii=False)
 
     if nome == "ferisci_nemico":
         nemico = next((n for n in stanza.nemici if n["nome"] == dati["nome"]), None)
@@ -728,7 +734,14 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         # The picture of the place: from the campaign, the shared library, or painted now.
         # Not painted if the story of this turn has a shot: the shot is the picture.
-        await scenes.show(stanza, stanza.scena, dati, paint_new=not stanza.shot_this_turn)
+        # During the master's turn the place is painted only at the end of the turn:
+        # the story may still bring a shot of it ([scena: nome]), which is the picture.
+        # Before 7/12 it was painted at once, and a ready shot written after
+        # cambia_scena made the painting useless (the door of the demo, twice).
+        in_turn = stanza.turn_system is not None
+        wanted = await scenes.show(stanza, stanza.scena, dati,
+                                   paint_new=not stanza.shot_this_turn and not in_turn)
+        stanza.paint_after_turn = wanted and in_turn and not stanza.shot_this_turn
         if stanza.shot_this_turn and stanza.scene_shot:
             # The shot was written in the text before this tool: it belongs to the new place.
             stanza.scene_shot_place = stanza.scena
@@ -787,8 +800,16 @@ class Master:
         # the reasoning of this turn is signed together with them (see without_old_thinking).
         stanza.turn_system = sistema(stanza)
         stanza.master_turn_start = inizio
+        stanza.paint_after_turn = False
+        stanza.fight_began_this_turn = False
         try:
-            return await self._giri(stanza, notifica)
+            narration = await self._giri(stanza, notifica)
+            # The last text is shown by the caller, after this: its shot counts too.
+            shot_at_the_end = any(c.get("kind") == "scene" for c in stage.split(narration or "")[1])
+            if stanza.paint_after_turn and not (stanza.shot_this_turn or shot_at_the_end):
+                # The new place got no shot in the whole turn: now its picture is painted.
+                scenes.paint(stanza, force=True)
+            return narration
         except Exception:
             # Se qualcosa va storto a meta' turno, togliamo il turno incompleto:
             # una richiesta di strumento senza risposta renderebbe la storia non valida.
@@ -798,6 +819,7 @@ class Master:
             raise
         finally:
             stanza.turn_system, stanza.master_turn_start = None, None
+            stanza.paint_after_turn = False
 
     async def _chiama(self, stanza: Stanza, messaggi: list, live: LiveStory | None = None, **altro):
         modello = MODELLI.get(stanza.master, MODELLI["pieno"])
@@ -867,6 +889,14 @@ class Master:
                 risultati = []
                 for blocco in contenuto:
                     if blocco["type"] != "tool_use":
+                        continue
+                    if blocco["name"] in DICE_TOOLS and stanza.fight_began_this_turn:
+                        # A fight never starts with dice: first the players see the place,
+                        # the enemies and the map, then the initiative, in the next turn.
+                        # The instructions said so, but on 7/12 the master rolled the
+                        # rat's initiative right after the trapdoor opened.
+                        risultati.append({"type": "tool_result", "tool_use_id": blocco["id"],
+                                          "content": FIGHT_FIRST_TOLD, "is_error": True})
                         continue
                     if blocco["name"] in DICE_TOOLS:
                         # The dice appear only once the voice has finished the text before them.
@@ -988,6 +1018,13 @@ def without_old_thinking(messages: list, keep_from: int | None = None) -> list:
         sent.append({**message, "content": kept or [{"type": "text", "text": "..."}]})
     return sent
 
+
+# What the master hears when a fight starts: no dice in this turn.
+FIGHT_FIRST_TOLD = ("Il combattimento comincia adesso: in questo turno niente dadi, nemmeno "
+                    "l'iniziativa. Se il gruppo e' in un luogo nuovo e non l'hai ancora fatto, usa "
+                    "cambia_scena. Poi racconta il luogo e i nemici, chi sono, quanti e dove, e "
+                    "chiudi con la riga Tocca a: la mappa compare quando hai finito. L'iniziativa "
+                    "si tira nel turno dopo.")
 
 # The tools that show dice on the screens: they wait for the voice.
 DICE_TOOLS = {"chiedi_tiro", "tira_dado"}
