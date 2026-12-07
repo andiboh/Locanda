@@ -657,11 +657,32 @@ di base `gemini-3.8-flash-tts`, stessa `GEMINI_API_KEY` di ritratti e ascolto) r
 accanto al testo, un'indicazione su *come* dirlo (lo stile, nel campo `speechMetadata`
 della richiesta: scritto dentro il testo verrebbe letto ad alta voce).
 
-- **Chi parla lo decide il server.** Con Gemini la TV manda un paragrafo alla volta (o un
-  pezzo di un paragrafo lungo). Un paragrafo nella forma del fumetto, `Nome: «battuta»`, è
-  una battuta di quel personaggio e si legge senza il nome davanti; il resto è del
-  narratore. Per il pezzo successivo di una battuta lunga il server ritrova il paragrafo
-  intero nel racconto del master.
+- **Chi parla lo decide il server.** Un paragrafo nella forma del fumetto,
+  `Nome: «battuta»`, è una battuta di quel personaggio e si legge senza il nome davanti; il
+  resto è del narratore. Se il pezzo comincia a metà di una battuta lunga, il server
+  ritrova il paragrafo intero nel racconto del master.
+- **Poche richieste.** Sul primo livello a pagamento Google concede a ogni modello vocale
+  solo 100 richieste al giorno (si azzerano alle 9 italiane), indipendentemente dal
+  credito: con una richiesta per paragrafo bastavano due partite. Per questo la TV chiede
+  ogni racconto in due pezzi: il primo paragrafo da solo, così la voce parte subito, e,
+  appena il master ha finito di scrivere, tutto il resto in una richiesta, scaricato mentre
+  il primo paragrafo viene letto (oltre 4000 caratteri si apre un pezzo in più). Sul server
+  il resto diventa un dialogo: Gemini legge fino a due voci per richiesta, quindi il
+  narratore e un personaggio stanno insieme; una terza voce apre un'altra richiesta, le
+  richieste partono insieme e l'audio viene unito in un solo WAV. Un racconto tipico costa
+  così due richieste invece di sei o sette. L'intestazione `X-Segni` dice dove finisce ogni
+  parte dell'audio (in caratteri e secondi), e la TV accende le parole seguendo quei punti.
+- **Ripiego tra modelli.** Quando un modello risponde 429, il server lo mette da parte
+  (fino alle 9 del mattino se sono finite le richieste del giorno, per un minuto se è il
+  limite al minuto) e prova il successivo della catena: `LOCANDA_MODELLO_VOCE`, poi
+  `LOCANDA_MODELLI_VOCE_RISERVA` (di base 3.8 Flash, 3.8 Flash-Lite, 2.5 Flash), ognuno con
+  le sue 100 richieste. Anche un modello che rifiuta la richiesta passa la mano. Finiti
+  tutti, legge la voce di Google (una sola voce per tutti); senza nemmeno quella, la TV usa
+  la voce del browser.
+- **Due formati di richiesta.** Solo i modelli dalla 3.8 in poi accettano lo stile nel campo
+  `speechMetadata` e un `part` per ogni battuta con il nome di chi parla. I modelli più
+  vecchi (3.1 preview, 2.5) non conoscono quel campo e rifiutano la richiesta: per loro lo
+  stile va scritto prima del testo e il dialogo come righe `Voce: parole`.
 - **Il narratore** ha sempre la stessa voce (Fenrir, `LOCANDA_VOCE_MASTER`) e uno stile da
   locandiere che racconta davanti al fuoco.
 - **I personaggi** ricevono una voce da un catalogo di dieci (cinque maschili, cinque

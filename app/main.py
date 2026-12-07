@@ -925,25 +925,46 @@ async def voce_stanza(codice: str, richiesta: RichiestaVoce):
 async def voce_gemini(stanza: Stanza, testo: str, racconti: list[str]) -> Response:
     """A piece of story read by Gemini, with the voice of whoever speaks in it.
 
-    The TV sends one paragraph at a time (or a piece of a long one): a line of
-    a character gets that character's voice, the rest is the narrator's.
+    The TV sends the first paragraph of a story alone, then all the rest in
+    one piece: app/gemini_voice.py turns it into as few requests as it can
+    (two voices per request). X-Segni says where each part ends, in
+    characters and seconds, so the lit words follow the voice.
+    When no Gemini model has requests left today, the Google voice reads it
+    (one voice for all); without that either, the TV uses the browser's.
     """
-    if len(testo.encode()) > voce.MASSIMO_BYTE:
+    if len(testo) > gemini_voice.MAX_CHARS:
         raise HTTPException(413, "Pezzo troppo lungo.")
-    chi, parole = gemini_voice.speaker_of(testo)
-    if chi is None:
-        # A later piece of a long line: the name is at the start of its paragraph.
-        paragrafo = gemini_voice.paragraph_of(testo, racconti)
-        chi = gemini_voice.speaker_of(paragrafo)[0] if paragrafo else None
-    voce_di, stile = gemini_voice.voice_for(chi, stanza)
     try:
-        audio, dollari = await gemini_voice.synthesize(parole, voce_di, stile)
+        lettura = await gemini_voice.read_aloud(testo, stanza, racconti)
+    except gemini_voice.QuotaExhausted as errore:
+        log.warning("%s", errore)
+        if voce.disponibile():
+            return await voce_google_di_riserva(stanza, testo)
+        raise HTTPException(503, "Voce Gemini finita per oggi: legge la voce del browser.") from errore
     except gemini_voice.GeminiVoiceError as errore:
         log.warning("Voce Gemini non disponibile: %s", errore)
         raise HTTPException(502, "La voce di Gemini non risponde.") from errore
     stanza.costi["caratteri_voce"] = stanza.costi.get("caratteri_voce", 0) + len(testo)
-    stanza.costi["dollari_voce"] = round(stanza.costi.get("dollari_voce", 0.0) + dollari, 6)
-    return Response(audio, media_type="audio/wav", headers={"X-Pezzi": str(len(testo)), "X-Voce": voce_di})
+    stanza.costi["dollari_voce"] = round(stanza.costi.get("dollari_voce", 0.0) + lettura.dollars, 6)
+    stanza.costi["richieste_voce"] = stanza.costi.get("richieste_voce", 0) + lettura.requests
+    segni = ",".join(f"{fine}:{secondi}" for fine, secondi in lettura.marks)
+    return Response(lettura.audio, media_type="audio/wav",
+                    headers={"X-Pezzi": str(len(testo)), "X-Voce": ",".join(lettura.voices), "X-Segni": segni})
+
+
+async def voce_google_di_riserva(stanza: Stanza, testo: str) -> Response:
+    """The Gemini voice is over for today: the Google voice reads the piece.
+
+    Google takes 4500 bytes at a time: a long piece is read in more parts and
+    the MP3s are put one after the other, which every browser plays as one.
+    """
+    try:
+        audio = b"".join([await voce.sintetizza(p) for p in voce.pezzi(testo)])
+    except voce.VoceNonDisponibile as errore:
+        log.warning("Anche la voce di Google non risponde: %s", errore)
+        raise HTTPException(503, "Nessuna voce a consumo disponibile: legge il browser.") from errore
+    stanza.costi["caratteri_voce"] = stanza.costi.get("caratteri_voce", 0) + len(testo)
+    return Response(audio, media_type="audio/mpeg", headers={"X-Pezzi": str(len(testo)), "X-Voce": "google"})
 
 
 @app.get("/api/stanze/{codice}/qr")
