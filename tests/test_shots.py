@@ -195,3 +195,121 @@ def test_the_shipped_stories_keep_their_pictures_in_the_repository(client, monke
 
 def test_the_demo_is_a_shipped_story():
     assert "demo-valfonda" in shots.shipped_ids()
+
+
+PLACE = {"titolo": "La cappella", "ambiente": "tempio", "momento": "notte", "meteo": "sereno",
+         "luogo": "cappella", "stagione": "inverno", "descrizione": "Una cappella."}
+
+
+def _answer(stop, *blocks):
+    from types import SimpleNamespace
+    usage = SimpleNamespace(input_tokens=10, output_tokens=10,
+                            cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    return SimpleNamespace(stop_reason=stop, content=list(blocks), usage=usage)
+
+
+def _play_turn(room, answers):
+    """One turn of the Claude master, with answers prepared in advance."""
+    from tests.aiuti import FintoClient
+
+    async def nothing(_):
+        return None
+
+    async def go():
+        await master.Master(FintoClient(answers)).turno(room, ["Entriamo"], nothing)
+        await settle()
+        await asyncio.gather(*scenes._running)
+
+    room.master = "economico"
+    asyncio.run(go())
+
+
+def test_a_shot_written_after_cambia_scena_saves_the_painting(client, monkeypatch):
+    """The master moves first and writes the shot after: the place is not painted (bug of 7/12)."""
+    from types import SimpleNamespace
+    sent = fake_google(monkeypatch)
+    code, room = open_room(client)
+    (shots.store(room.campagna)).mkdir(parents=True, exist_ok=True)
+    (shots.store(room.campagna) / "navata-altare.png").write_bytes(PNG)  # the shot is ready
+    _play_turn(room, [
+        _answer("tool_use", SimpleNamespace(type="tool_use", id="t1", name="cambia_scena", input=PLACE)),
+        _answer("end_turn", SimpleNamespace(type="text", text=STORY)),
+    ])
+    assert sent == []  # nothing painted: the shot is the picture of the place
+    assert room.scena == "La cappella"
+
+
+def test_a_new_place_without_a_shot_is_painted_at_the_end_of_the_turn(client, monkeypatch):
+    from types import SimpleNamespace
+    sent = fake_google(monkeypatch)
+    code, room = open_room(client)
+    _play_turn(room, [
+        _answer("tool_use", SimpleNamespace(type="tool_use", id="t1", name="cambia_scena", input=PLACE)),
+        _answer("end_turn", SimpleNamespace(type="text", text="La cappella e' vuota.\n\nTocca a: chiunque")),
+    ])
+    assert len(sent) == 1 and "Una cappella." in sent[0]
+    assert room.scene_image and room.scene_image["source"] == "libreria"
+
+
+def test_the_story_list_can_prepare_key_moments_too(client, monkeypatch):
+    from app import moments
+    sent = fake_google(monkeypatch)
+    plan = {**PLAN, "momenti": [{"nome": "spettro", "quando": "quando compare lo spettro",
+                                 "descrizione": "Lo spettro gentile del campanaro sopra la tomba."}]}
+    code, room = open_room(client, plan=plan)
+    assert "[momento: nome]" in shots.for_master(room.campagna) and "- spettro:" in shots.for_master(room.campagna)
+    room.master = "economico"
+
+    async def prepare():
+        shots.prepare(room)
+        await settle()
+
+    asyncio.run(prepare())
+    assert len(sent) == 3 and "spettro gentile" in sent[2] and "splash page" in sent[2]
+    # Kept in the story's store, shared by every copy, and served like any other moment.
+    assert (shots.store(room.campagna) / "momenti" / "spettro.png").is_file()
+    assert "spettro" in moments.paths(room.campagna)
+    assert client.get(f"/api/stanze/{code}/momenti/spettro").content == PNG
+
+
+def test_a_listed_moment_written_before_it_is_ready_is_painted_from_its_description(client, monkeypatch):
+    from app import moments
+    sent = fake_google(monkeypatch)
+    plan = {**PLAN, "momenti": [{"nome": "spettro", "quando": "quando compare lo spettro",
+                                 "descrizione": "Lo spettro gentile del campanaro sopra la tomba."}]}
+    code, room = open_room(client, plan=plan)
+    text, found = cues.split("[momento: spettro]\nUna luce sale dalla tomba.")
+
+    async def go():
+        started = moments.paint_missing(room, text, found, complete=True)
+        await settle()
+        return started
+
+    assert asyncio.run(go()) == ["spettro"]
+    assert len(sent) == 1 and "spettro gentile" in sent[0]
+    assert asyncio.run(go()) == []  # ready now: never twice
+
+
+def test_the_comic_gives_the_new_place_the_picture_of_its_shot(client):
+    from app import evening_comic
+    code, room = open_room(client)
+    room.iniziata = True
+    text, found = cues.split(STORY)
+    room.annota({"tipo": "master", "autore": "Master", "testo": text, "cues": found})
+    shots.on_story(room, text, found, complete=True)
+    room.shot_this_turn = True
+
+    async def go():
+        async def nothing(_):
+            return None
+        await master.esegui_strumento(room, "cambia_scena", PLACE, nothing)
+
+    asyncio.run(go())
+    last = room.scene_log[-1]
+    assert last["inquadratura"] == "navata-altare" and last["titolo"] == "La cappella"
+    assert not any(e.get("titolo") == "La cappella" and not e.get("inquadratura") for e in room.scene_log)
+
+
+def test_the_demo_has_the_ghost_as_a_prepared_moment():
+    plan = json.loads((campagne.CARTELLA_DEMO / shots.FILE).read_text(encoding="utf-8"))
+    assert [m["nome"] for m in plan["momenti"]] == ["spettro-erminio"]

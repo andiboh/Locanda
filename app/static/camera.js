@@ -76,8 +76,12 @@ const Shot = (() => {
       code = room;
       ready = stato.shots || {};
       place = stato.scena;
-      // A new place: its own picture again.
-      if (current && current.place !== place) current = null;
+      // A new place: its own picture again. Unless the server says the shot on
+      // screen belongs to the new place: the master wrote [scena: ...] and then
+      // moved there in the same turn (before 7/12 the crypt went back to the stairs).
+      if (current && current.place !== place) {
+        current = stato.scene_shot === current.name ? { name: current.name, place } : null;
+      }
       // A TV that (re)connects in the middle of the evening takes the server's shot.
       if (first && !current && stato.scene_shot) current = { name: stato.scene_shot, place };
       first = false;

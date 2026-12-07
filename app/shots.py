@@ -93,18 +93,28 @@ def plan(id_campagna: str) -> dict:
     except ValueError:
         log.warning("%s di %s non si legge: niente inquadrature pronte.", FILE, id_campagna)
         return {}
-    shots = []
-    for item in data.get("inquadrature", []) if isinstance(data, dict) else []:
-        if not isinstance(item, dict):
-            continue
-        name = slug(str(item.get("nome", "")))
-        if name and str(item.get("descrizione", "")).strip():
-            shots.append({**item, "nome": name})
-    return {"id": slug(str(data.get("id", ""))), "inquadrature": shots} if shots else {}
+    def items(key: str) -> list[dict]:
+        found = []
+        for item in data.get(key, []) if isinstance(data, dict) else []:
+            if not isinstance(item, dict):
+                continue
+            name = slug(str(item.get("nome", "")))
+            if name and str(item.get("descrizione", "")).strip():
+                found.append({**item, "nome": name})
+        return found
+
+    shots, key_moments = items("inquadrature"), items("momenti")
+    if not (shots or key_moments):
+        return {}
+    return {"id": slug(str(data.get("id", ""))), "inquadrature": shots, "momenti": key_moments}
 
 
 def listed(id_campagna: str, name: str) -> dict | None:
     return next((s for s in plan(id_campagna).get("inquadrature", []) if s["nome"] == name), None)
+
+
+def listed_moment(id_campagna: str, name: str) -> dict | None:
+    return next((m for m in plan(id_campagna).get("momenti", []) if m["nome"] == name), None)
 
 
 def story_id(id_campagna: str) -> str:
@@ -167,6 +177,14 @@ def _images(folder: Path) -> dict[str, Path]:
             if f.is_file() and f.suffix.lower() in IMAGE_TYPES and slug(f.stem) == f.stem}
 
 
+def moment_paths(id_campagna: str) -> dict[str, Path]:
+    """Name -> picture, for the prepared key moments of the story (its momenti/ in the store)."""
+    try:
+        return {**_images(local_store(id_campagna) / "momenti"), **_images(store(id_campagna) / "momenti")}
+    except ValueError:
+        return {}
+
+
 def paths(id_campagna: str) -> dict[str, Path]:
     """Name -> picture, for every shot ready for this campaign. The campaign's own win."""
     try:
@@ -183,13 +201,23 @@ def versions(id_campagna: str) -> dict[str, int]:
 
 def for_master(id_campagna: str) -> str:
     """The story's list for the master's instructions: names and when they come."""
-    shots = plan(id_campagna).get("inquadrature", [])
-    if not shots:
-        return ""
-    lines = [f"- {s['nome']}: {str(s.get('quando') or '').strip() or 'quando serve'}" for s in shots]
-    return ("Questa storia ha delle inquadrature preparate apposta, con l'immagine gia' dipinta o in "
-            "preparazione. Quando il racconto arriva in uno di questi punti, scrivi su una riga a se' "
-            "[scena: nome] subito prima della frase che ne parla, con il nome esatto.\n" + "\n".join(lines))
+    story = plan(id_campagna)
+    shots, key_moments = story.get("inquadrature", []), story.get("momenti", [])
+    parts = []
+    if shots:
+        lines = [f"- {s['nome']}: {str(s.get('quando') or '').strip() or 'quando serve'}" for s in shots]
+        parts.append("Questa storia ha delle inquadrature preparate apposta, con l'immagine gia' dipinta o in "
+                     "preparazione. Quando il racconto arriva in uno di questi punti, scrivi su una riga a se' "
+                     "[scena: nome] subito prima della frase che ne parla, con il nome esatto. Se nello "
+                     "stesso turno cambi anche luogo con cambia_scena, l'inquadratura vale per il luogo "
+                     "nuovo.\n" + "\n".join(lines))
+    if key_moments:
+        lines = [f"- {m['nome']}: {str(m.get('quando') or '').strip() or 'quando serve'}" for m in key_moments]
+        parts.append("Questa storia ha anche dei momenti chiave preparati, con la loro pagina a tutto "
+                     "schermo. Quando il racconto arriva li', non dimenticarli: scrivi su una riga a se' "
+                     "[momento: nome] subito prima del paragrafo che lo racconta, con il nome esatto.\n"
+                     + "\n".join(lines))
+    return "\n\n".join(parts)
 
 
 # Painting -------------------------------------------------------------------
@@ -222,15 +250,39 @@ def _start(stanza, name: str, text: str) -> None:
     task.add_done_callback(_running.discard)
 
 
-async def _paint(stanza, name: str, text: str) -> bool:
-    key = (story_id(stanza.campagna), name)
+def prompt_moment(item: dict) -> str:
+    """A key moment of the list: a full page, with the description written for the story."""
+    from app import moments  # here, not at the top: moments imports this module
+    return f"{moments.STYLE}\nThe moment: {str(item['descrizione'])[:DESCRIPTION_LIMIT]}\n{moments.RULES}"
+
+
+def start_moment(stanza, name: str) -> bool | None:
+    """A key moment of the story's list not ready yet: it jumps the queue.
+
+    None if the moment is not in the list; else whether its painting started now.
+    """
+    item = listed_moment(stanza.campagna, name)
+    if item is None:
+        return None
+    key = (story_id(stanza.campagna), f"momenti/{name}")
+    if key in _asked or not _can_run():
+        return False
+    _asked.add(key)
+    task = asyncio.create_task(_paint(stanza, name, prompt_moment(item), sub="momenti"))
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+    return True
+
+
+async def _paint(stanza, name: str, text: str, sub: str = "") -> bool:
+    key = (story_id(stanza.campagna), f"{sub}/{name}" if sub else name)
     try:
         image, mime = await scenes.paint_picture(text)
     except scenes.SceneError as error:
         log.warning("Inquadratura %s non dipinta: %s", name, error)
         _asked.discard(key)  # a failure costs nothing: next time it tries again
         return False
-    folder = store(stanza.campagna)
+    folder = store(stanza.campagna) / sub if sub else store(stanza.campagna)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}{portraits.EXTENSIONS.get(mime, '.png')}").write_bytes(image)
     scenes.count_cost(stanza)
@@ -262,20 +314,26 @@ def prepare(stanza) -> bool:
     if story in _preparing:
         return False
     bring_into_repository(stanza.campagna)
-    ready = paths(stanza.campagna)
-    missing = [s for s in plan(stanza.campagna).get("inquadrature", [])
-               if s["nome"] not in ready and (story, s["nome"]) not in _asked]
+    story_plan = plan(stanza.campagna)
+    # The shots first, in the order of the story; then the key moments, which come later.
+    wanted = [("", s, prompt_listed(s), paths) for s in story_plan.get("inquadrature", [])]
+    wanted += [("momenti", m, prompt_moment(m), moment_paths) for m in story_plan.get("momenti", [])]
+
+    def key(sub: str, name: str) -> tuple[str, str]:
+        return (story, f"{sub}/{name}" if sub else name)
+
+    missing = [w for w in wanted if w[1]["nome"] not in w[3](stanza.campagna) and key(w[0], w[1]["nome"]) not in _asked]
     if not missing:
         return False
     _preparing.add(story)
 
     async def one_by_one():
         try:
-            for shot in missing:
-                if (story, shot["nome"]) in _asked or shot["nome"] in paths(stanza.campagna):
+            for sub, item, text, ready in missing:
+                if key(sub, item["nome"]) in _asked or item["nome"] in ready(stanza.campagna):
                     continue  # the story got there first and asked for it already
-                _asked.add((story, shot["nome"]))
-                if not await _paint(stanza, shot["nome"], prompt_listed(shot)):
+                _asked.add(key(sub, item["nome"]))
+                if not await _paint(stanza, item["nome"], text, sub=sub):
                     break  # Google is not answering: no point in asking for the others now
         finally:
             _preparing.discard(story)

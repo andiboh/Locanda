@@ -728,7 +728,14 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         # The picture of the place: from the campaign, the shared library, or painted now.
         # Not painted if the story of this turn has a shot: the shot is the picture.
-        await scenes.show(stanza, stanza.scena, dati, paint_new=not stanza.shot_this_turn)
+        # During the master's turn the place is painted only at the end of the turn:
+        # the story may still bring a shot of it ([scena: nome]), which is the picture.
+        # Before 7/12 it was painted at once, and a ready shot written after
+        # cambia_scena made the painting useless (the door of the demo, twice).
+        in_turn = stanza.turn_system is not None
+        wanted = await scenes.show(stanza, stanza.scena, dati,
+                                   paint_new=not stanza.shot_this_turn and not in_turn)
+        stanza.paint_after_turn = wanted and in_turn and not stanza.shot_this_turn
         if stanza.shot_this_turn and stanza.scene_shot:
             # The shot was written in the text before this tool: it belongs to the new place.
             stanza.scene_shot_place = stanza.scena
@@ -787,8 +794,15 @@ class Master:
         # the reasoning of this turn is signed together with them (see without_old_thinking).
         stanza.turn_system = sistema(stanza)
         stanza.master_turn_start = inizio
+        stanza.paint_after_turn = False
         try:
-            return await self._giri(stanza, notifica)
+            narration = await self._giri(stanza, notifica)
+            # The last text is shown by the caller, after this: its shot counts too.
+            shot_at_the_end = any(c.get("kind") == "scene" for c in stage.split(narration or "")[1])
+            if stanza.paint_after_turn and not (stanza.shot_this_turn or shot_at_the_end):
+                # The new place got no shot in the whole turn: now its picture is painted.
+                scenes.paint(stanza, force=True)
+            return narration
         except Exception:
             # Se qualcosa va storto a meta' turno, togliamo il turno incompleto:
             # una richiesta di strumento senza risposta renderebbe la storia non valida.
@@ -798,6 +812,7 @@ class Master:
             raise
         finally:
             stanza.turn_system, stanza.master_turn_start = None, None
+            stanza.paint_after_turn = False
 
     async def _chiama(self, stanza: Stanza, messaggi: list, live: LiveStory | None = None, **altro):
         modello = MODELLI.get(stanza.master, MODELLI["pieno"])

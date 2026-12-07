@@ -72,6 +72,25 @@ def shorten(text: str, limit: int) -> str:
 
 def new_place(stanza) -> None:
     """A new place: a new entry in the log (called by cambia_scena)."""
+    shot = (stanza.scene_shot if getattr(stanza, "shot_this_turn", False) and stanza.scene_shot
+            and stanza.scene_shot_place == stanza.scena else None)
+    if shot:
+        # The shot written in this turn belongs to the new place (master.py): its
+        # panel is the place's panel, with the shot's picture. Before 7/12 the
+        # place got a panel of its own with the picture of the place before
+        # (the stairs behind the ghost of the demo).
+        last = stanza.scene_log[-1] if stanza.scene_log else None
+        if last is not None and last.get("inquadratura") == shot:
+            last.update(titolo=stanza.scena, ambiente=stanza.ambiente, momento=stanza.momento)
+            return
+        stanza.scene_log.append({
+            "kind": "scena", "inquadratura": shot, "titolo": stanza.scena,
+            "immagine": {"source": "inquadratura", "file": shot},
+            "ambiente": stanza.ambiente, "momento": stanza.momento,
+            "didascalia": "", "battute": [], "azioni": [],
+        })
+        del stanza.scene_log[:-MAX_LOG]
+        return
     stanza.scene_log.append({
         "kind": "scena", "titolo": stanza.scena, "immagine": stanza.scene_image,
         "ambiente": stanza.ambiente, "momento": stanza.momento,

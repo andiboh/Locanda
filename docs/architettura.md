@@ -313,6 +313,9 @@ Alcuni principi guidano il disegno:
   l'epilogo, e la risposta dello strumento gli chiede un epilogo completo. Se il modello
   spezza comunque una frase attorno allo strumento, il server ricuce i due pezzi in un
   solo racconto. Alla fine della demo nessuno è più atteso.
+- **La demo sopravvive a un riavvio.** Le stanze vivono in memoria, ma la partita è su
+  disco: se il server si riavvia a metà serata, "Riprendi la demo" riparte dal
+  salvataggio; solo "Ricomincia" la ricopia da zero.
 - **La storia si aggiunge solo in fondo.** I messaggi già inviati non si modificano mai,
   lo stato che cambia viaggia in fondo a ogni messaggio e il prompt di sistema resta
   identico per tutta la serata. Così la cache dei prompt funziona e i costi restano bassi.
@@ -562,14 +565,20 @@ pagamento.
   vede nomi e momenti nelle istruzioni. Le immagini si dipingono in sottofondo, una alla
   volta e senza mostrarle, mentre il locandiere racconta e si scelgono i personaggi, e si
   salvano in `campagne/_locanda/inquadrature/<id della storia>/`: ogni copia della storia
-  (una partita nuova, la demo che riparte pulita, le prove con i bot) le ritrova senza
+  (una partita nuova, la demo ricominciata, le prove con i bot) le ritrova senza
   ripagarle. Un'inquadratura che il master inventa porta con sé cosa dipingere
   (`[scena: pozzo | Un pozzo coperto d'edera]`), e Gemini riceve anche il luogo e il
   paragrafo in cui cade; la pittura parte appena la riga arriva nel racconto in streaming,
   prima che la voce la raggiunga. Le inquadrature inventate hanno un tetto per serata
   (`LOCANDA_TETTO_INQUADRATURE`, dieci); se un'immagine non è pronta il racconto non
-  aspetta mai: resta quella del luogo. In un turno con un'inquadratura `cambia_scena` non
-  fa dipingere il luogo, perché l'immagine c'è già. A parità vince
+  aspetta mai: resta quella del luogo. Durante il turno del master un luogo nuovo si
+  dipinge solo alla fine del turno, e solo se il turno non ha portato un'inquadratura:
+  il master può chiamare `cambia_scena` prima e scrivere `[scena: ...]` dopo, e allora
+  l'inquadratura è l'immagine del luogo nuovo, sulla TV e nel fumetto della serata. Lo
+  stesso `inquadrature.json` può elencare anche i **momenti chiave** della storia
+  (`"momenti"`, con nome, quando e descrizione): si preparano in sottofondo dopo le
+  inquadrature, nella sottocartella `momenti/` della stessa raccolta, e il master li
+  trova nelle istruzioni con l'invito a non dimenticarli. A parità vince
   l'immagine vista meno di recente, così le varianti dello stesso luogo si alternano.
   L'abbinamento è codice, quindi gratis. Un **titolo nuovo è un luogo nuovo**: anche con le
   stesse etichette (due corridoi di notte) la scena non tiene l'immagine di prima, ne prende

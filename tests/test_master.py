@@ -1052,3 +1052,24 @@ def test_the_session_closes_even_if_the_master_cannot_summarise(con_master, clie
     riassunti = campagne.leggi_testo("prova", "riassunti.md")
     assert "Riassunto automatico" in riassunti
     assert "Il mulino cigola nel buio" in riassunti
+
+
+def test_a_demo_left_half_way_is_resumed_after_a_restart(client):
+    """After a restart no room is open: opening the demo must not wipe tonight's game (7/12)."""
+    codice = client.post("/api/demo", json={}).json()["codice"]
+    stanza = server.locanda.trova(codice)
+    stanza.iniziata = True
+    stanza.storia = [{"role": "user", "content": "Entriamo"},
+                     {"role": "assistant", "content": [{"type": "text", "text": "La porta cigola."}]}]
+    stanza.salva()
+    server.locanda.stanze.clear()  # the server restarts
+
+    demo = client.get("/api/campagne").json()["demo"]
+    assert demo["in_corso"] is True and demo["conclusa"] is False
+    nuovo = client.post("/api/demo", json={}).json()["codice"]
+    assert server.locanda.trova(nuovo).storia[1]["content"][0]["text"] == "La porta cigola."
+
+    # "Ricomincia" still starts again from scratch.
+    server.locanda.stanze.clear()
+    da_capo = client.post("/api/demo", json={"da_capo": True}).json()["codice"]
+    assert server.locanda.trova(da_capo).storia == []
