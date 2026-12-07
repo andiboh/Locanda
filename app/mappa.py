@@ -323,25 +323,67 @@ def muovi_verso(mappa: dict, chi: str, bersaglio: str, massimo: int) -> int:
     return distanza(migliore, meta)
 
 
-def descrivi(mappa: dict, nomi: dict) -> list[str]:
-    """Le distanze in parole per il master Claude: chi e' vicino a chi."""
+TERRENI = {",": "nel terreno difficile", "~": "nell'acqua bassa"}
+
+
+def ostacoli_in_mezzo(griglia: list[str], a: tuple[int, int], b: tuple[int, int]) -> bool:
+    """Whether a wall, a tree or a column stands on the straight line between two squares.
+
+    The line goes from centre to centre; we look at it in small steps and note
+    every square it crosses, the two ends excluded. Simple, and close enough to
+    "can I see you from here" for a game at the table.
+    """
+    passi = max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 4
+    for i in range(1, passi):
+        t = i / passi
+        x = round(a[0] + (b[0] - a[0]) * t)
+        y = round(a[1] + (b[1] - a[1]) * t)
+        if (x, y) not in (a, b) and griglia[y][x] in BLOCCANO:
+            return True
+    return False
+
+
+def vicino_a_riparo(griglia: list[str], p: tuple[int, int]) -> bool:
+    for dx, dy in DIREZIONI:
+        x, y = p[0] + dx, p[1] + dy
+        if 0 <= x < LARGHEZZA and 0 <= y < ALTEZZA and griglia[y][x] in BLOCCANO:
+            return True
+    return False
+
+
+def _quanto(d: int) -> str:
+    return "in mischia con" if d <= 1 else f"a {d * METRI_PER_QUADRETTO:g} metri da"
+
+
+def surroundings(mappa: dict, chi: str, nomi: dict) -> list[str]:
+    """What is around a pawn, in words for the master: ground, cover, the nearest opponent."""
     pos = posizioni(mappa)
-    gruppo = [c for c in pos if c.startswith("pg:")]
+    if chi not in pos:
+        return []
+    griglia, qui = mappa["griglia"], pos[chi]
+    nome = nomi.get(chi, chi)
     righe = []
-    for chi in pos:
-        if not chi.startswith("nemico:") or not gruppo:
-            continue
-        vicino = min(gruppo, key=lambda g: distanza(pos[chi], pos[g]))
-        d = distanza(pos[chi], pos[vicino])
-        quanto = "in mischia con" if d <= 1 else f"a {d * METRI_PER_QUADRETTO:g} metri da"
-        righe.append(f"Sulla mappa, {nomi.get(chi, chi)} e' {quanto} {nomi.get(vicino, vicino)}.")
-    # And from the other side: how far every character is from the nearest enemy.
-    nemici = [c for c in pos if c.startswith("nemico:")]
-    for chi in gruppo:
-        if not nemici:
-            break
-        vicino = min(nemici, key=lambda n: distanza(pos[chi], pos[n]))
-        d = distanza(pos[chi], pos[vicino])
-        quanto = "in mischia con" if d <= 1 else f"a {d * METRI_PER_QUADRETTO:g} metri da"
-        righe.append(f"Sulla mappa, {nomi.get(chi, chi)} e' {quanto} {nomi.get(vicino, vicino)}.")
+    dove = TERRENI.get(griglia[qui[1]][qui[0]])
+    riparo = vicino_a_riparo(griglia, qui)
+    if dove or riparo:
+        parti = [x for x in (dove, "accanto a un riparo (muro, albero, colonna o mobile)" if riparo else None) if x]
+        righe.append(f"{nome} ora e' {' e '.join(parti)}.")
+    avversari = [c for c in pos if c.split(":", 1)[0] != chi.split(":", 1)[0]]
+    if avversari:
+        vicino = min(avversari, key=lambda c: distanza(qui, pos[c]))
+        d = distanza(qui, pos[vicino])
+        frase = f"{nome} e' {_quanto(d)} {nomi.get(vicino, vicino)}"
+        if d > 1 and ostacoli_in_mezzo(griglia, qui, pos[vicino]):
+            frase += ", con un ostacolo in mezzo (copertura)"
+        righe.append(frase + ".")
+    return righe
+
+
+def descrivi(mappa: dict, nomi: dict) -> list[str]:
+    """Le distanze in parole per il master Claude: chi e' vicino a chi, il terreno, i ripari."""
+    pos = posizioni(mappa)
+    righe = []
+    # Every pawn, first the enemies then the group: nearest opponent, ground and cover.
+    for chi in sorted(pos, key=lambda c: not c.startswith("nemico:")):
+        righe.extend(f"Sulla mappa, {r}" for r in surroundings(mappa, chi, nomi))
     return righe

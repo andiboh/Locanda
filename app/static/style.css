@@ -1263,3 +1263,10 @@ body.guarda-scena main.tv > header, body.guarda-scena main.tv > .riquadro, body.
 body.guarda-scena main.tv > .mappa-tv, body.guarda-scena .pulsanti-angolo, body.guarda-scena .chiudi-sessione,
 body.guarda-scena .titolo-scena { opacity: 0 !important; pointer-events: none; }
 body.guarda-scena { cursor: zoom-out; }
+
+/* The fight (7/12): the map takes the place of the scene. The painted scene stays
+   behind it, dark and blurred, so the room keeps its colours; the map comes in slowly. */
+body:has(main.tv.con-mappa) .sfondo-scena { filter: blur(6px) brightness(0.45); transition: filter 1.2s ease; }
+.tv.con-mappa > .mappa-tv:not([hidden]) { animation: mappa-arriva 1.2s ease both; }
+@keyframes mappa-arriva { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.fermo-qui { display: block; width: 100%; margin-top: 0.5em; font-size: 1.15em; padding: 0.6em; }

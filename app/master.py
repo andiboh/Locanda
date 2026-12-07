@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from app import cues as stage, evening_comic, moments, scenes, shots
-from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
+from app import battle_maps, bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
 
@@ -154,15 +154,23 @@ sconfitti, in fuga o convinti) usa togli_nemici. I punti ferita dei nemici sono 
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
 - Quando qualcuno subisce danni o viene curato usa modifica_pf.
-- Con aggiungi_nemici compare sulla TV la mappa a quadretti (un quadretto, un metro e mezzo): i \
-giocatori muovono le loro pedine dal telefono, tu muovi i nemici con muovi_nemico. Nello stato \
-trovi a che distanza e' ogni nemico: usala per dire chi e' in mischia e chi a distanza. Con \
-togli_nemici la mappa sparisce.
+- Con aggiungi_nemici arriva la mappa a quadretti (un quadretto, un metro e mezzo). Sulla TV \
+compare quando hai finito di raccontare: chiama aggiungi_nemici all'inizio dello scontro e \
+racconta in quel testo come comincia (chi sono, dove sono, che aria tira), poi la mappa prende il \
+posto della scena fino alla fine della battaglia. I giocatori muovono le loro pedine dal \
+telefono, tu muovi i nemici con muovi_nemico. Nello stato trovi, per ogni pedina, il nemico o il \
+personaggio piu' vicino, la distanza, il terreno (acqua, terreno difficile) e i ripari (muri, \
+alberi, colonne accanto, o un ostacolo in mezzo che da' copertura): usali nel racconto e nelle \
+regole (mischia o distanza, copertura, vantaggio). Con togli_nemici la mappa sparisce.
 - Il combattimento va a turni, in ordine di iniziativa. Con la riga Tocca a chiama un personaggio \
-alla volta, o una squadra alla volta: solo chi e' di turno puo' muovere la sua pedina dal \
-telefono, al massimo della sua velocita', poi scrive la sua azione e resta fermo fino al turno \
-dopo. Ogni nemico si muove una volta sola per turno, al massimo della sua velocita'. Le posizioni \
-nello stato sono sempre quelle vere: fidati di quelle.
+alla volta, o una squadra alla volta: anche in battaglia chiama sempre qualcuno, perche' senza la \
+riga Tocca a le pedine restano ferme. Il turno di un personaggio ha due tempi: prima muove la \
+pedina dal telefono, al massimo della sua velocita', e si ferma; poi scrive l'azione. Le righe \
+che cominciano con [Mappa] ti dicono di quanto si e' spostato e dove si trova adesso, prima della \
+sua azione: tienine conto (per esempio un attacco in mischia da troppo lontano non arriva). Dopo \
+l'azione la pedina resta ferma finche' non la richiami. Ogni nemico si muove una volta sola per \
+turno, al massimo della sua velocita'. Le posizioni nello stato sono sempre quelle vere: fidati \
+di quelle.
 - Quando il gruppo si sposta in un luogo nuovo usa cambia_scena con un titolo breve, l'ambiente \
 piu' vicino tra quelli disegnati, il momento del giorno e il meteo, il tipo di luogo (sempre con \
 le stesse parole per luoghi simili), la stagione e una breve descrizione del luogo senza persone: la \
@@ -640,11 +648,17 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
         # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
         if stanza.mappa is None:
+            stanza.new_fight()
             proprie = campagne.mappe_caricate(stanza.campagna) if stanza.mappe_proprie else []
-            immagine = proprie[stanza.prossima_mappa % len(proprie)] if proprie else None
             if proprie:
+                stanza.apri_mappa(proprie[stanza.prossima_mappa % len(proprie)])
                 stanza.prossima_mappa += 1
-            stanza.apri_mappa(immagine)
+            else:
+                # A painted map from the library, or a new one painted now (app/battle_maps.py).
+                battle_maps.open_for_fight(stanza)
+            # With Claude the map waits for the end of this story: first the innkeeper
+            # tells how the fight starts, then the map takes the place of the scene.
+            stanza.map_hidden = stanza.turn_based() and stanza.iniziata
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"nemici_in_scena": [n["nome"] for n in stanza.nemici]})
 
@@ -661,6 +675,7 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
     if nome == "togli_nemici":
         stanza.nemici = []
         stanza.mappa = None
+        stanza.new_fight()
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"nemici_in_scena": []})
 
@@ -751,9 +766,7 @@ def stato_per_il_master(stanza: Stanza) -> str:
         righe.append("Momenti chiave pronti, con la loro immagine: " + ", ".join(ready) + ".")
     if stanza.mappa is not None:
         stanza.allinea_mappa()
-        nomi = {f"pg:{k}": p["nome"] for k, p in stanza.personaggi.items()}
-        nomi |= {f"nemico:{n['nome']}": n["nome"] for n in stanza.nemici}
-        righe.extend(mappe.descrivi(stanza.mappa, nomi))
+        righe.extend(mappe.descrivi(stanza.mappa, stanza.pawn_names()))
     return "\n".join(righe)
 
 

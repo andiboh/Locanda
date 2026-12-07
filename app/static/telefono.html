@@ -124,6 +124,8 @@
       <div id="sezione-mappa" class="pannello sezione-mappa" hidden>
         <div id="mappa-telefono" class="mappa-telefono"></div>
         <p id="legenda-mappa" class="tenue piccolo"></p>
+        <!-- Your turn has two moments: move and stop here, then write the action. -->
+        <button type="button" id="fermo-qui" class="fermo-qui" hidden>Fermo qui</button>
       </div>
 
       <div class="pannello" data-schede="scheda">
@@ -811,6 +813,22 @@
         sposta: (chi, x, y) => canale.invia({ tipo: "muovi", chi: chi.slice(3), x, y }),
       });
 
+      // "Fermo qui": only in your turn, while the pawn may still move. The server
+      // tells the master how far it went and where it stands now.
+      function drawHaltButton(stato) {
+        const pulsante = document.getElementById("fermo-qui");
+        const v = stato.mappa;
+        const who = teamId ? attivo : chiave;
+        const pawn = `pg:${who}`;
+        pulsante.hidden = !v || v.nascosta || !v.a_turni || !(v.di_turno || []).includes(pawn)
+          || (v.fermi || []).includes(pawn);
+        pulsante.textContent = (v?.rimasti?.[who] ?? 0) < (v?.velocita?.[who] ?? 0)
+          ? "Fermo qui" : "Resto dove sono";
+      }
+      document.getElementById("fermo-qui").addEventListener("click", () => {
+        canale.invia({ tipo: "fermo", chi: teamId ? attivo : chiave });
+      });
+
       const canale = apriCanale(codice, teamId ? { squadra: teamId } : { personaggio: chiave }, (messaggio) => {
         if (messaggio.tipo === "tema") {
           applicaTema(messaggio.tema);
@@ -828,8 +846,10 @@
           disegnaRacconto(stato);
           disegnaTurno(stato);
           PhoneScreen.update(stato);
-          document.getElementById("sezione-mappa").hidden = !stato.mappa;
+          // A new fight: the map waits until the innkeeper has told how it starts.
+          document.getElementById("sezione-mappa").hidden = !stato.mappa || stato.mappa.nascosta;
           mappaTelefono.aggiorna(stato);
+          drawHaltButton(stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           fineSerata(messaggio.fumetto);
         } else if (messaggio.tipo === "errore") {
