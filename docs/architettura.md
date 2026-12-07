@@ -313,6 +313,11 @@ Alcuni principi guidano il disegno:
   l'epilogo, e la risposta dello strumento gli chiede un epilogo completo. Se il modello
   spezza comunque una frase attorno allo strumento, il server ricuce i due pezzi in un
   solo racconto. Alla fine della demo nessuno è più atteso.
+- **Un combattimento non comincia con i dadi.** Nel turno in cui il master chiama
+  `aggiungi_nemici` il codice rifiuta ogni tiro, con un errore che il master legge:
+  prima racconta il luogo e i nemici (e cambia scena se serve), la mappa compare alla
+  fine del racconto, e l'iniziativa si tira nel turno dopo. Le istruzioni da sole non
+  bastavano.
 - **La demo sopravvive a un riavvio.** Le stanze vivono in memoria, ma la partita è su
   disco: se il server si riavvia a metà serata, "Riprendi la demo" riparte dal
   salvataggio; solo "Ricomincia" la ricopia da zero.

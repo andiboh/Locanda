@@ -221,6 +221,8 @@ class Stanza:
     master_turn_start: int | None = None
     # A new place of this turn waits for the end of the turn to be painted (see cambia_scena).
     paint_after_turn: bool = False
+    # A fight began in this turn of the master: no dice until the next turn.
+    fight_began_this_turn: bool = False
     novita: list = field(default_factory=list)
     master_al_lavoro: bool = False
     # Il turno dei giocatori: a chi ha chiesto il master (chiavi dei personaggi)

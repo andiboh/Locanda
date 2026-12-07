@@ -1073,3 +1073,33 @@ def test_a_demo_left_half_way_is_resumed_after_a_restart(client):
     server.locanda.stanze.clear()
     da_capo = client.post("/api/demo", json={"da_capo": True}).json()["codice"]
     assert server.locanda.trova(da_capo).storia == []
+
+
+def test_a_fight_never_starts_with_dice(con_master, client):
+    """The turn that brings the enemies has no dice: initiative comes in the next one (7/12)."""
+    finto = con_master([
+        risposta("tool_use", blocco_testo("La botola cede."),
+                 strumento("t1", "aggiungi_nemici", {"nemici": [{"nome": "Topo gigante", "tipo": "bestia", "pf": 7}]}),
+                 strumento("t2", "tira_dado", {"facce": 20, "modificatore": 2, "numero": 1,
+                                                "motivo": "iniziativa del topo"})),
+        risposta("end_turn", blocco_testo("Un topo enorme vi sbarra la scala. Tocca a: Brina")),
+        risposta("tool_use", strumento("t3", "tira_dado", {"facce": 20, "modificatore": 2, "numero": 1,
+                                                          "motivo": "iniziativa del topo"})),
+        risposta("end_turn", blocco_testo("Il topo e' piu' lento di te.")),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Apro la botola"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"].get("testo", "").startswith("Un topo enorme"))
+        aggiunti, tiro = finto.richieste[1]["messages"][-1]["content"]
+        assert "niente dadi" in json.loads(aggiunti["content"])["adesso"]
+        assert tiro["is_error"] and "turno dopo" in tiro["content"]
+        assert not any(v["tipo"] == "dado" for v in server.locanda.trova(codice).diario)
+        # The next turn the initiative is rolled as usual.
+        telefono.send_json({"tipo": "azione", "testo": "Tiro l'iniziativa"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"].get("testo", "").startswith("Il topo"))
+        assert any(v["tipo"] == "dado" for v in server.locanda.trova(codice).diario)
