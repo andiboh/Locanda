@@ -63,10 +63,12 @@ PRICES = {
     # The preview of the 3.1 costs about twice the 3.8 (AI Studio, 7/12).
     "gemini-3.1-flash-tts": ((1.00, 18.00), (1.00, 18.00)),
 }
-# When the first model has no requests left, these follow, in order (each
-# has its own 100 a day). The 3.1 preview and the 2.5 pro cost more: they
-# are used only if written in LOCANDA_MODELLI_VOCE_RISERVA.
-DEFAULT_RESERVES = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts")
+# When the first model has no requests left, these follow, in order: all the
+# five speech models open to Andrea's key (7/12), each with its own 100
+# requests a day, so about 500 a day in all. The cheaper first; the 3.1
+# preview and the 2.5 pro cost about twice as much, so they come last.
+DEFAULT_RESERVES = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts",
+                    "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts")
 # Gemini reads a dialogue of two voices at most in one request.
 MAX_VOICES_PER_REQUEST = 2
 # The longest text the TV may send in one request (the rest of a story).

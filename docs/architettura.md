@@ -675,8 +675,9 @@ della richiesta: scritto dentro il testo verrebbe letto ad alta voce).
 - **Ripiego tra modelli.** Quando un modello risponde 429, il server lo mette da parte
   (fino alle 9 del mattino se sono finite le richieste del giorno, per un minuto se è il
   limite al minuto) e prova il successivo della catena: `LOCANDA_MODELLO_VOCE`, poi
-  `LOCANDA_MODELLI_VOCE_RISERVA` (di base 3.8 Flash, 3.8 Flash-Lite, 2.5 Flash), ognuno con
-  le sue 100 richieste. Anche un modello che rifiuta la richiesta passa la mano. Finiti
+  `LOCANDA_MODELLI_VOCE_RISERVA` (di base tutti e cinque i modelli vocali: 3.8 Flash, 3.8
+  Flash-Lite, 2.5 Flash, poi i più cari 3.1 Flash preview e 2.5 Pro), ognuno con le sue 100
+  richieste, circa 500 al giorno in tutto. Anche un modello che rifiuta la richiesta passa la mano. Finiti
   tutti, legge la voce di Google (una sola voce per tutti); senza nemmeno quella, la TV usa
   la voce del browser.
 - **Due formati di richiesta.** Solo i modelli dalla 3.8 in poi accettano lo stile nel campo

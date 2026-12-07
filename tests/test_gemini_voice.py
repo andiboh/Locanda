@@ -262,7 +262,8 @@ def test_a_minute_limit_waits_a_minute_and_the_day_waits_for_nine():
 
 
 def test_the_reserves_come_from_the_env(monkeypatch):
-    assert gemini_voice.models() == ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
+    assert gemini_voice.models() == ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts",
+                                     "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"]
     monkeypatch.setenv("LOCANDA_MODELLO_VOCE", "gemini-3.8-flash-lite-tts")
     monkeypatch.setenv("LOCANDA_MODELLI_VOCE_RISERVA", "gemini-3.1-flash-tts-preview, gemini-3.8-flash-lite-tts")
     assert gemini_voice.models() == ["gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview"]
