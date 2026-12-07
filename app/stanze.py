@@ -46,6 +46,14 @@ PAID_VOICES = ("a_consumo", "gemini")
 
 # How the TV shows the story, chosen in the game settings or with the "Vista"
 # button in the corner, also during the game. The names are what the TV shows.
+# How much the master tells (see STYLE_FOR_MASTER in app/master.py): the base is
+# "variabile", rich only in new places and key moments, short for the rest.
+STORY_STYLES = {
+    "essenziale": "essenziale",
+    "variabile": "variabile",
+    "ricco": "ricco",
+}
+
 STORY_VIEWS = {
     "box": "riquadro",
     "cinema": "cinema",
@@ -142,6 +150,9 @@ class Stanza:
     # dialogue box at the bottom, like a role playing video game), "cinema"
     # (black bands and subtitles) or "diary" (the comic diary, as before).
     story_view: str = "box"
+    # How much the master tells: "essenziale", "variabile" (the base) or "ricco".
+    # Saved with the campaign, changeable during the game like the view.
+    story_style: str = "variabile"
     # The picture of the place, painted by Google (see app/scenes.py): what is
     # shown ({"source", "file"}, or None for the drawn background), the tags of
     # the scene, its description, whether pictures may be painted, and whether
@@ -320,6 +331,7 @@ class Stanza:
             if isinstance(s.get("npc_voices"), dict) else {},
             dadi=s.get("dadi", "virtuali"),
             story_view=s.get("story_view", "box") if s.get("story_view") in STORY_VIEWS else "box",
+            story_style=s.get("story_style") if s.get("story_style") in STORY_STYLES else "variabile",
             scene_image=s.get("scene_image") if isinstance(s.get("scene_image"), dict) else None,
             scene_tags=s.get("scene_tags") if isinstance(s.get("scene_tags"), dict) else None,
             scene_description=str(s.get("scene_description", "")),
@@ -363,7 +375,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "npc_voices", "dadi",
-                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_shot", "scene_shot_place", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "story_style", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_shot", "scene_shot_place", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -482,6 +494,7 @@ class Stanza:
             "npc_voices": self.npc_voices,
             "dadi": self.dadi,
             "story_view": self.story_view,
+            "story_style": self.story_style,
             "scene_image": self.scene_image,
             "scene_tags": self.scene_tags,
             "scene_description": self.scene_description,
@@ -598,6 +611,8 @@ class Stanza:
             "dadi": self.dadi,
             "story_view": self.story_view,
             "story_views": STORY_VIEWS,
+            "story_style": self.story_style,
+            "story_styles": STORY_STYLES,
             # The picture of the place: an address that changes with the file.
             "scene_picture": self.scene_picture(),
             "scene_ai": self.scene_ai,

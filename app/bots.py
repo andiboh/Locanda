@@ -217,10 +217,11 @@ def actions(answer: dict, answers: list[tuple[str, str]]) -> dict[str, str]:
 
 
 def new_run(source_name: str, mode: str, people: int, children: int, turns: int, master: str, model: str,
-            voice: str, empty_costs: dict) -> dict:
+            voice: str, empty_costs: dict, style: str = "variabile") -> dict:
     """The state of a test, kept in the room while it runs (not saved)."""
     return {"attivi": True, "sorgente": source_name, "modo": mode, "persone": people, "bambini": children,
             "max_turni": turns, "turni": 0, "errori": 0, "master": master, "modello": model, "voce": voice,
+            "stile": style,
             "costi": empty_costs, "inizio": datetime.now().isoformat(timespec="seconds"), "fine": None}
 
 
@@ -243,6 +244,7 @@ def report(run: dict, master_costs: dict, room_code: str) -> dict:
         "data": run["inizio"], "avventura": run["sorgente"], "codice": room_code,
         "modo": run["modo"], "persone": run["persone"], "bambini": run["bambini"],
         "master": run["master"], "modello": run["modello"], "voce": run["voce"],
+        "stile": run.get("stile", "variabile"),
         "turni": turns, "chiamate_master": master_costs.get("chiamate", 0),
         "dollari_master": master_cost, "dollari_bot": round(run["costi"].get("dollari", 0.0), 4),
         "dollari_per_turno": per_turn, "dollari_ogni_dieci_turni": round(per_turn * 10, 2),

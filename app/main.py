@@ -44,7 +44,7 @@ from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, d
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
-from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
+from app.stanze import STORY_STYLES, STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
 CARTELLA_STATIC = Path(__file__).resolve().parent / "static"
 LUNGHEZZA_MAX_AZIONE = 500
@@ -1151,6 +1151,7 @@ class BotTest(BaseModel):
     master: str = "pieno"       # "pieno" or "economico": the master being tried
     turni: int = bots.DEFAULT_TURNS
     voce: bool = False          # False: fast, silent; True: at the pace of the voice on the TV
+    stile: str = "variabile"    # how much the master tells: see STORY_STYLES
 
 
 @app.get("/api/prove")
@@ -1172,6 +1173,8 @@ async def start_bot_test(richiesta: BotTest):
         raise HTTPException(503, "Per provare con i bot serve il master Claude, cioè la chiave API.")
     if richiesta.master not in ("pieno", "economico"):
         raise HTTPException(400, "Con i bot il master è Claude: pieno o economico.")
+    if richiesta.stile not in STORY_STYLES:
+        raise HTTPException(400, "Il racconto può essere essenziale, variabile o ricco.")
     try:
         bots.check(richiesta.modo, richiesta.persone, richiesta.bambini, richiesta.turni)
     except ValueError as error:
@@ -1206,13 +1209,15 @@ async def start_bot_test(richiesta: BotTest):
         stanza.ricarica()
         stanza.new_turn()
     stanza.master = richiesta.master
+    stanza.story_style = richiesta.stile
     stanza.voce = ("a_consumo" if "a_consumo" in voci_disponibili() else "gratis") if richiesta.voce else "nessuna"
     stanza.prologue_done = True  # the bots do not need the story told before the characters
     if richiesta.modo == "teams" and not stanza.answer_seconds:
         stanza.answer_seconds = squadre.DEFAULT_ANSWER_SECONDS
     bots.seat(stanza, richiesta.modo, richiesta.persone, richiesta.bambini)
     stanza.bots = bots.new_run(nome, richiesta.modo, richiesta.persone, richiesta.bambini, richiesta.turni,
-                               richiesta.master, MODELLI[richiesta.master], stanza.voce, costi_vuoti())
+                               richiesta.master, MODELLI[richiesta.master], stanza.voce, costi_vuoti(),
+                               style=richiesta.stile)
     stanza.salva()
     await avvia_sessione(stanza)
     return {"codice": stanza.codice}
@@ -1418,6 +1423,11 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
     elif tipo == "story_view" and messaggio.get("view") in STORY_VIEWS:
         # Like the voice, the view can change during the game: only the TV uses it.
         stanza.story_view = messaggio["view"]
+        stanza.salva()
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    elif tipo == "story_style" and messaggio.get("style") in STORY_STYLES:
+        # How much the master tells: it works from the next turn (see app/master.py).
+        stanza.story_style = messaggio["style"]
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     elif tipo == "scene_ai" and isinstance(messaggio.get("on"), bool):

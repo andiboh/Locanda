@@ -125,8 +125,10 @@ def test_a_whole_test_with_the_bots(monkeypatch):
     with TestClient(server.app) as client:
         assert client.get("/api/prove").json()["master_disponibile"] is True
         codice = client.post("/api/prove", json={"sorgente": "demo:demo", "modo": "single", "persone": 2,
-                                                 "turni": 2}).json()["codice"]
+                                                 "turni": 2, "stile": "essenziale"}).json()["codice"]
         stanza = server.locanda.trova(codice)
+        # The style chosen for the test is the one the master reads in every turn.
+        assert stanza.story_style == "essenziale"
         assert wait_for(lambda: stanza.bots and not stanza.bots["attivi"])
         # The bots wrote as the phones would: their actions are in the diary.
         actions = [v["testo"] for v in stanza.diario if v["tipo"] == "azione"]
@@ -134,6 +136,7 @@ def test_a_whole_test_with_the_bots(monkeypatch):
         # The bill: two master turns, the bots apart, in the history.
         row = client.get("/api/prove").json()["storico"][0]
         assert row["turni"] == 2 and row["fine"] == "turni finiti" and row["persone"] == 2
+        assert row["stile"] == "essenziale"
         assert row["dollari_master"] > 0 and row["dollari_bot"] > 0
         assert row["dollari_master"] == round(stanza.costi["dollari"], 4)
         assert "Prova finita" in stanza.diario[-1]["testo"]
