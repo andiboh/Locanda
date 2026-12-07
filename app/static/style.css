@@ -1296,3 +1296,9 @@ body:has(main.tv.con-mappa) .sfondo-scena { filter: blur(6px) brightness(0.45); 
 .carta-azione.si .esito { color: var(--verde); }
 .carta-azione.no { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 14%, transparent); opacity: 1; cursor: not-allowed; }
 .carta-azione.no .esito { color: var(--rosso); }
+/* Fix (7/12): with justify-self: center the map box shrank to the SVG's default
+   300 pixels. The box takes the whole middle row, the SVG fills it keeping its
+   proportions (the viewBox), so the map is as big as the screen allows. */
+.tv.con-mappa.vista-riquadro > .mappa-tv, .tv.con-mappa.vista-cinema > .mappa-tv {
+  justify-self: stretch; width: 100%; display: flex; align-items: center; justify-content: center; }
+.tv.con-mappa.vista-riquadro > .mappa-tv .svg-mappa, .tv.con-mappa.vista-cinema > .mappa-tv .svg-mappa { width: 100%; height: 100%; max-width: 100%; max-height: 100%; box-shadow: none; }
