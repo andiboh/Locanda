@@ -608,9 +608,10 @@ pagamento.
 
 ## La voce
 
-Il racconto può essere letto ad alta voce in tre modi, scelti per campagna: senza voce,
-con la sintesi vocale del browser (gratis) o con Google Text-to-Speech (a consumo, con
-una soglia gratuita mensile ampia).
+Il racconto può essere letto ad alta voce in quattro modi, scelti per campagna: senza
+voce, con la sintesi vocale del browser (gratis), con Google Text-to-Speech (Chirp 3 HD,
+a consumo, con una soglia gratuita mensile ampia) o con la voce di Gemini (a consumo,
+recitata).
 
 - Il narratore (`static/narratore.js`) legge una coda di pezzi fatti di frasi intere.
   Un racconto completo e un racconto ancora in arrivo passano dalla stessa coda: quando
@@ -637,6 +638,42 @@ una soglia gratuita mensile ampia).
   che regola su questo il momento dei dadi.
 
 Se il servizio esterno non risponde, la TV passa da sola alla voce del browser.
+
+### La voce di Gemini: un narratore e un cast
+
+Chirp 3 HD legge bene ma senza recitare. I modelli vocali di Gemini (`app/gemini_voice.py`,
+di base `gemini-3.8-flash-tts`, stessa `GEMINI_API_KEY` di ritratti e ascolto) ricevono,
+accanto al testo, un'indicazione su *come* dirlo (lo stile, nel campo `speechMetadata`
+della richiesta: scritto dentro il testo verrebbe letto ad alta voce).
+
+- **Chi parla lo decide il server.** Con Gemini la TV manda un paragrafo alla volta (o un
+  pezzo di un paragrafo lungo). Un paragrafo nella forma del fumetto, `Nome: «battuta»`, è
+  una battuta di quel personaggio e si legge senza il nome davanti; il resto è del
+  narratore. Per il pezzo successivo di una battuta lunga il server ritrova il paragrafo
+  intero nel racconto del master.
+- **Il narratore** ha sempre la stessa voce (Fenrir, `LOCANDA_VOCE_MASTER`) e uno stile da
+  locandiere che racconta davanti al fuoco.
+- **I personaggi** ricevono una voce da un catalogo di dieci (cinque maschili, cinque
+  femminili) la prima volta che parlano, e la tengono per tutta la campagna
+  (`npc_voices` nel salvataggio). La scelta guarda prima le parole del nome (una strega,
+  una guardia, uno spettro), poi il genere stimato dal nome, poi la voce meno usata, così
+  i primi personaggi di una serata suonano tutti diversi. Dalle impostazioni si cambia a
+  mano.
+- **Formato.** Gemini restituisce WAV (24 kHz, 16 bit, mono); i modelli più vecchi PCM
+  grezzo, a cui il server aggiunge l'intestazione WAV.
+- **Costo.** Google conta 25 token audio al secondo: con il prezzo di dicembre 2026 circa
+  1,3 centesimi di dollaro al minuto di voce, il doppio dal 2027. Il costo va nella sua
+  colonna di `costi.md` e nel conto di fine serata.
+
+## Le impostazioni della partita
+
+Le impostazioni stanno in un pop-up diviso in tre schede, così nessuna lista è lunga:
+**Partita** (master, difficoltà, dadi, tempo per rispondere), **Racconto e voce** (vista,
+voce, cast delle voci Gemini) e **Immagini** (scene dipinte, ritratti). Ogni scheda ha la
+stessa altezza e scorre al suo interno, quindi il pop-up non salta cambiando scheda; si
+riapre sull'ultima scheda usata. Il pop-up sta fuori dalla sala d'attesa: prima di
+cominciare si apre dal pulsante sotto il QR, durante la partita dall'ingranaggio
+nell'angolo. A partita iniziata master e difficoltà restano visibili ma bloccati.
 
 ## Il microfono sul telefono
 
@@ -742,6 +779,7 @@ app/
   bots.py          i giocatori bot per provare un'avventura, e il conto della prova
   seasons.py       i temi stagionali (Natale a dicembre)
   events.py        gli eventi speciali: pagina propria e impostazioni pronte
+  gemini_voice.py  la voce di Gemini: narratore, cast dei personaggi, costo
   dadi.py          tiro dei dadi
   voce.py          voce Google Text-to-Speech
   accesso.py       parola d'ordine
