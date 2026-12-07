@@ -215,6 +215,10 @@ class Stanza:
     # Per il master: la conversazione con Claude, le novita' non ancora
     # raccontate, il turno in corso e i costi accumulati.
     storia: list = field(default_factory=list)
+    # The master's instructions for the turn in progress, and where that turn starts
+    # in storia. Not saved: they only live while the master is writing.
+    turn_system: str | None = None
+    master_turn_start: int | None = None
     novita: list = field(default_factory=list)
     master_al_lavoro: bool = False
     # Il turno dei giocatori: a chi ha chiesto il master (chiavi dei personaggi)

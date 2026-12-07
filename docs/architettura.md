@@ -316,6 +316,16 @@ Alcuni principi guidano il disegno:
 - **La storia si aggiunge solo in fondo.** I messaggi già inviati non si modificano mai,
   lo stato che cambia viaggia in fondo a ogni messaggio e il prompt di sistema resta
   identico per tutta la serata. Così la cache dei prompt funziona e i costi restano bassi.
+- **Il ragionamento vecchio non viaggia.** Ogni blocco di ragionamento del modello è
+  firmato insieme al prompt di sistema con cui è nato. Il prompt può comunque cambiare
+  tra un turno e l'altro (un giocatore che si siede, un luogo appena dipinto, un riavvio
+  del server), e allora l'API rifiuterebbe tutta la storia. Per questo il prompt si
+  scrive una volta per turno e resta fermo fino alla fine del turno, e i turni già finiti
+  partono senza ragionamento: solo il turno in corso lo rimanda identico, come chiede
+  l'API nel mezzo di una chiamata a uno strumento. La storia salvata resta intera.
+- **La serata si chiude sempre.** Se il master non riesce a scrivere il riassunto, il
+  codice ne scrive uno di ripiego (gli ultimi racconti e i punti ferita) e la sessione
+  si chiude lo stesso.
 - **Un turno interrotto non corrompe la partita.** Se un turno si rompe a metà, viene
   tolto per intero; al riavvio, la storia salvata viene tagliata all'ultima risposta
   completa del master.

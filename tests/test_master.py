@@ -974,3 +974,81 @@ def test_il_master_aspetta_le_azioni_di_tutti(con_master, client):
     secondo = finto.richieste[1]["messages"][-1]["content"]
     assert "Mi aggrappo alla corda" in secondo and "Corro dall'altra parte" in secondo
     assert "Intervengo io" not in finto.richieste[2]["messages"][-1]["content"]
+
+
+def test_old_reasoning_does_not_travel():
+    """Finished turns lose their thinking blocks; the turn in progress keeps them."""
+    pensiero = {"type": "thinking", "thinking": "", "signature": "firma"}
+    storia = [
+        {"role": "user", "content": "Entro"},
+        {"role": "assistant", "content": [pensiero, {"type": "text", "text": "La porta cigola."}]},
+        {"role": "user", "content": "Apro"},
+        {"role": "assistant", "content": [pensiero, {"type": "tool_use", "id": "t1", "name": "tira_dado", "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "12"}]},
+    ]
+    inviata = master_mod.without_old_thinking(storia, keep_from=2)
+    assert inviata[1]["content"] == [{"type": "text", "text": "La porta cigola."}]
+    assert inviata[3]["content"][0] == pensiero  # the turn in progress keeps its reasoning
+    assert storia[1]["content"][0] == pensiero  # the saved story is not touched
+    # Without a turn in progress (the summary), no reasoning at all.
+    assert all(b["type"] != "thinking" for m in master_mod.without_old_thinking(storia)
+               if m["role"] == "assistant" for b in m["content"])
+    # An answer made only of reasoning does not become empty.
+    solo = master_mod.without_old_thinking([{"role": "assistant", "content": [pensiero]}])
+    assert solo[0]["content"] == [{"type": "text", "text": "..."}]
+
+
+def test_instructions_stay_the_same_for_the_whole_turn(con_master, client, monkeypatch):
+    """Even if the instructions change in the middle of a turn (a place painted
+    by a tool, for example), every call of that turn sends the same ones."""
+    pensiero = SimpleNamespace(type="thinking", thinking="", signature="firma")
+    finto = con_master([
+        risposta("tool_use", pensiero, strumento("t1", "cambia_scena", {"titolo": "La cripta"})),
+        risposta("end_turn", blocco_testo("Scendete nella cripta. Cosa fate?")),
+        risposta("end_turn", blocco_testo("Il buio vi avvolge. Cosa fate?")),
+    ])
+    versione = iter(range(100))
+    monkeypatch.setattr(master_mod, "sistema", lambda stanza: f"istruzioni {next(versione)}")
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Scendo"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")
+        telefono.send_json({"tipo": "azione", "testo": "Accendo la torcia"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master"
+                      and "buio" in m["voce"]["testo"])
+    primo, secondo, terzo = finto.richieste
+    assert primo["system"] == secondo["system"]  # same turn, same instructions
+    assert terzo["system"] != primo["system"]  # a new turn may have new ones
+    # In the middle of the first turn the reasoning goes back as it was...
+    assert secondo["messages"][1]["content"][0]["type"] == "thinking"
+    # ...in the next turn it does not travel any more.
+    assert all(b["type"] != "thinking" for m in terzo["messages"]
+               if m["role"] == "assistant" for b in m["content"])
+
+
+def test_the_session_closes_even_if_the_master_cannot_summarise(con_master, client):
+    con_master([
+        risposta("end_turn", blocco_testo("Il mulino cigola nel buio. Cosa fai?")),
+        RuntimeError("400: invalid signature in thinking block"),
+        RuntimeError("the comic cannot be made either"),
+    ])
+    codice = client.post("/api/campagne", json={"nome": "Prova"}).json()["codice"]
+    partita_iniziata(codice, "brina")
+    with client.websocket_connect(f"/ws/{codice}") as tv, \
+         client.websocket_connect(f"/ws/{codice}?personaggio=brina") as telefono:
+        tv.receive_json()
+        telefono.receive_json()
+        telefono.send_json({"tipo": "azione", "testo": "Entro nel mulino"})
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "voce" and m["voce"]["tipo"] == "master")
+        ricevi_fino_a(tv, lambda m: m["tipo"] == "stato")
+        tv.send_json({"tipo": "chiudi_sessione"})
+        fine = ricevi_fino_a(tv, lambda m: m["tipo"] == "sessione_chiusa")
+        assert fine["sessione"] == 2
+    riassunti = campagne.leggi_testo("prova", "riassunti.md")
+    assert "Riassunto automatico" in riassunti
+    assert "Il mulino cigola nel buio" in riassunti
