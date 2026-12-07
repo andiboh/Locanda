@@ -1205,7 +1205,13 @@ body:has(main.tv.vista-cinema) .sfondo-scena:has(.visibile .scena-dipinta)::afte
 /* A tab only hides what belongs to the other two: the page is the same. */
 #gioco[data-tab="racconto"] [data-schede]:not([data-schede~="racconto"]),
 #gioco[data-tab="scheda"] [data-schede]:not([data-schede~="scheda"]),
-#gioco[data-tab="inventario"] [data-schede]:not([data-schede~="inventario"]) { display: none !important; }
+#gioco[data-tab="inventario"] [data-schede]:not([data-schede~="inventario"]),
+#gioco[data-tab="battaglia"] [data-schede]:not([data-schede~="battaglia"]) { display: none !important; }
+/* Outside the Battaglia tab the map and the battle cards are not shown. */
+#gioco:not([data-tab="battaglia"]) .sezione-mappa { display: none !important; }
+.schede-telefono.con-battaglia { grid-template-columns: repeat(4, 1fr); }
+.schede-telefono .tab-battaglia { border-color: var(--rosso); }
+.schede-telefono .tab-battaglia[aria-pressed="true"] { background: var(--rosso); border-color: var(--rosso); color: #fff; }
 /* Its own line above the story, to the right. It used to float: the story box
    (overflow: auto, so a block formatting context) then kept out of its way
    for its whole height, and on a phone the story became a column of two words. */
@@ -1270,3 +1276,23 @@ body:has(main.tv.con-mappa) .sfondo-scena { filter: blur(6px) brightness(0.45); 
 .tv.con-mappa > .mappa-tv:not([hidden]) { animation: mappa-arriva 1.2s ease both; }
 @keyframes mappa-arriva { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 .fermo-qui { display: block; width: 100%; margin-top: 0.5em; font-size: 1.15em; padding: 0.6em; }
+
+/* The battle page of the phone (7/12): enemies to choose, then a card for every
+   attack and spell, green when it reaches, red when it does not. */
+.titolo-battaglia { font-size: 1.05em; margin: 0.6em 0 0.3em; }
+.bersagli { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.bersaglio { display: flex; flex-direction: column; align-items: flex-start; padding: 0.45em 0.8em;
+  background: transparent; color: var(--testo); border: 2px solid var(--bordo); }
+.bersaglio span { font-size: 0.8em; opacity: 0.8; }
+.bersaglio[aria-pressed="true"] { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 25%, transparent); }
+.azioni-battaglia { display: grid; gap: 0.5em; margin-top: 0.4em; }
+.carta-azione { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2em; text-align: left;
+  padding: 0.6em 0.8em; background: transparent; color: var(--testo); border: 2px solid var(--bordo);
+  border-left-width: 0.5em; font-size: 0.95em; }
+.carta-azione strong { font-size: 1.1em; }
+.carta-azione .esito { font-weight: bold; }
+.carta-azione .spiega { font-size: 0.85em; opacity: 0.85; }
+.carta-azione.si { border-color: var(--verde); background: color-mix(in srgb, var(--verde) 18%, transparent); }
+.carta-azione.si .esito { color: var(--verde); }
+.carta-azione.no { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 14%, transparent); opacity: 1; cursor: not-allowed; }
+.carta-azione.no .esito { color: var(--rosso); }

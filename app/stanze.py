@@ -12,6 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
+from app import ranges
 from app import bots as bot_players, campagne, evening_comic, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
@@ -770,6 +771,9 @@ class Stanza:
             "rimasti": {k: self.movement_left(k) for k in self.chi_al_tavolo() if k in self.personaggi},
             "di_turno": [f"pg:{k}" for k in self.chi_al_tavolo() if self.turn_based() and self.attesi
                          and self.my_turn(k)],
+            # The battle cards of every character, with the ranges of the 2024 rules (app/ranges.py).
+            "azioni": {k: ranges.actions_for(self.personaggi[k]) for k in self.chi_al_tavolo()
+                       if k in self.personaggi},
             # Who pressed "Fermo qui" or already acted: the phone shows the pawn as stopped.
             "fermi": sorted(self.halted | self.acted),
             # The innkeeper is still telling how the fight starts: the screens wait.

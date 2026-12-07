@@ -402,6 +402,24 @@ Una mappa nuova non compare subito: aspetta che la TV abbia finito di leggere il
 con cui il master apre lo scontro, poi prende il posto della scena, che resta dietro,
 scura e sfocata, fino alla fine della battaglia.
 
+### La pagina di battaglia sul telefono
+
+Durante uno scontro il telefono apre da solo una quarta scheda, **Battaglia**: in alto la
+mappa con "Fermo qui", sotto i nemici in piedi con la loro distanza (il più vicino è già
+scelto) e una carta per ogni attacco e magia del personaggio. La carta è verde quando
+arriva al nemico scelto, rossa con "avvicinati di tot metri" quando non arriva (e dice se
+il movimento rimasto basta), neutra per le magie su un compagno o su di sé. Il testo è in
+parole semplici ("Corpo a corpo: devi essere accanto al nemico. Mira buona. Danni: da 4 a
+11") al posto di "+5, 1d8+3". Toccando una carta l'azione si scrive da sola nel riquadro.
+
+Le gittate stanno in `app/ranges.py`: tutte le armi del manuale del 2024 e le magie più
+usate fino al quinto livello, in metri (un quadretto, un metro e mezzo), con i nomi
+italiani, le varianti più comuni e i nomi inglesi. Vince il nome più lungo contenuto nel
+nome sulla scheda ("Arco lungo +1" è un arco lungo, "Dardo di fuoco" non è un dardo). Una
+gittata scritta sulla scheda ("fino a 45 metri") ha la precedenza. Quello che la tabella
+non conosce compare comunque, senza colore. Le carte arrivano nello stato della mappa
+(`azioni`), le distanze le calcola il telefono con la stessa regola delle diagonali.
+
 ### Mappe dipinte e riusate
 
 `app/battle_maps.py`. La griglia del combattimento resta quella generata dal programma,
@@ -714,6 +732,7 @@ app/
   campagne.py      cartelle delle campagne, salvataggi e riassunti
   mappa.py         generazione delle mappe e movimento sulla griglia
   battle_maps.py   mappe dipinte da Gemini e loro libreria
+  ranges.py        gittate del manuale 2024 e carte della pagina di battaglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi

@@ -12,12 +12,13 @@
 // It needs sfondi.js (mostraSfondo) and dialogue_box.js loaded before it.
 
 const PhoneScreen = (() => {
-  const TABS = ["racconto", "scheda", "inventario"];
+  const TABS = ["battaglia", "racconto", "scheda", "inventario"];
   const STORE = "locanda-scheda-telefono";
   let game, strip, stripBackground, stripTitle, turnCard, tabsBar;
   let tv, tvBackground, tvTitle, tvBox;
   let box = null;
-  let forced = false;  // the small TV opened with the button, not by turning the phone
+  let forced = false;
+  let wasFight = false;  // the small TV opened with the button, not by turning the phone
   const sideways = window.matchMedia("(orientation: landscape) and (max-height: 600px)");
 
   function attach(voice) {
@@ -49,7 +50,7 @@ const PhoneScreen = (() => {
   function choose(tab) {
     if (!TABS.includes(tab)) tab = "scheda";
     game.dataset.tab = tab;
-    localStorage.setItem(STORE, tab);
+    if (tab !== "battaglia") localStorage.setItem(STORE, tab);
     for (const button of tabsBar.querySelectorAll("button[data-tab]")) {
       button.setAttribute("aria-pressed", button.dataset.tab === tab);
     }
@@ -98,6 +99,14 @@ const PhoneScreen = (() => {
       refreshTv();
       return;
     }
+    // The fight (7/12): a fourth tab, Battaglia, that opens by itself when the map
+    // appears and goes away with it. It is not remembered for the next evening.
+    const fight = Boolean(stato.mappa && !stato.mappa.nascosta);
+    document.getElementById("tab-battaglia").hidden = !fight;
+    tabsBar.classList.toggle("con-battaglia", fight);
+    if (fight && !wasFight) choose("battaglia");
+    if (!fight && game.dataset.tab === "battaglia") choose("scheda");
+    wasFight = fight;
     if (!game.dataset.tab) choose(localStorage.getItem(STORE) || "scheda");
     box.update(stato);
     // The shot on screen (app/shots.py), else the picture of the place.
