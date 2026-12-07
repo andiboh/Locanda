@@ -496,7 +496,24 @@ pagamento.
   immagine notturna, se c'è, vince di notte. Momento, meteo e ambiente danno punti. Il
   master riceve nelle istruzioni il **catalogo dei luoghi già dipinti** (tipo di luogo e
   una riga di descrizione, i più usati prima) e sceglie lui di riusarne uno: il codice
-  confronta parole esatte, quindi è il master a dover dire "cripta" e non "sotterraneo". A parità vince
+  confronta parole esatte, quindi è il master a dover dire "cripta" e non "sotterraneo".
+- **Inquadrature** (`app/shots.py`): l'immagine cambia anche dentro un luogo, alla frase
+  giusta. Il master scrive su una riga a sé `[scena: navata-altare]`, come per la
+  telecamera, e la TV passa a quell'immagine quando la voce ci arriva; con un luogo nuovo
+  torna l'immagine del luogo. Una storia scritta può avere un `inquadrature.json`: un id e
+  l'elenco delle inquadrature, ognuna con nome, quando arriva e una descrizione completa
+  scritta conoscendo tutta l'avventura (dentro o fuori, cosa si vede, la luce). Il master
+  vede nomi e momenti nelle istruzioni. Le immagini si dipingono in sottofondo, una alla
+  volta e senza mostrarle, mentre il locandiere racconta e si scelgono i personaggi, e si
+  salvano in `campagne/_locanda/inquadrature/<id della storia>/`: ogni copia della storia
+  (una partita nuova, la demo che riparte pulita, le prove con i bot) le ritrova senza
+  ripagarle. Un'inquadratura che il master inventa porta con sé cosa dipingere
+  (`[scena: pozzo | Un pozzo coperto d'edera]`), e Gemini riceve anche il luogo e il
+  paragrafo in cui cade; la pittura parte appena la riga arriva nel racconto in streaming,
+  prima che la voce la raggiunga. Le inquadrature inventate hanno un tetto per serata
+  (`LOCANDA_TETTO_INQUADRATURE`, dieci); se un'immagine non è pronta il racconto non
+  aspetta mai: resta quella del luogo. In un turno con un'inquadratura `cambia_scena` non
+  fa dipingere il luogo, perché l'immagine c'è già. A parità vince
   l'immagine vista meno di recente, così le varianti dello stesso luogo si alternano.
   L'abbinamento è codice, quindi gratis. Un **titolo nuovo è un luogo nuovo**: anche con le
   stesse etichette (due corridoi di notte) la scena non tiene l'immagine di prima, ne prende

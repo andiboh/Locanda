@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from app import cues as stage, evening_comic, moments, scenes
+from app import cues as stage, evening_comic, moments, scenes, shots
 from app import bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
@@ -170,6 +170,15 @@ sopra mentre la voce legge. I punti sono: sinistra, destra, centro, alto, basso,
 [inquadra: tutto] si torna alla scena intera. Al massimo due o tre volte per racconto, e solo \
 quando aiuta a vedere: un bivio, una porta, qualcosa che si muove nell'ombra. Queste righe non \
 vengono lette: la TV le toglie.
+- Le inquadrature: l'immagine sulla TV cambia con il luogo (cambia_scena), ma dentro un luogo \
+il racconto si sposta, per esempio dall'esterno della cappella all'altare. Quando lo sguardo del \
+gruppo passa a una parte nuova e importante del luogo, scrivi su una riga a se' [scena: nome] \
+subito prima della frase che la racconta: l'immagine cambia quando la voce arriva li'. Se la \
+storia ha inquadrature preparate (sono in fondo a queste istruzioni) usa quei nomi. Altrimenti \
+inventa un nome breve e aggiungi cosa dipingere, senza persone e dicendo se e' dentro o fuori: \
+[scena: pozzo-del-cortile | Un pozzo di pietra coperto d'edera in un cortile, di notte]. Al \
+massimo una per racconto e solo per cose da guardare davvero: per un dettaglio piccolo basta la \
+telecamera. Anche quando entri in un luogo nuovo usa cambia_scena come sempre.
 - I momenti chiave: per un momento davvero grande (la Stella che si spezza, un drago che appare, \
 un segreto svelato), al massimo due o tre per avventura, scrivi su una riga a se' [momento: nome] \
 subito prima del paragrafo che lo racconta, breve e potente. La TV lo mostra a tutto schermo come \
@@ -221,6 +230,10 @@ def sistema(stanza: Stanza) -> str:
     small = squadre.children(stanza.personaggi, stanza.chi_al_tavolo())
     if small:
         testo += f"\n\n# Bambini al tavolo\n\n{small}"
+    # The shots prepared for this story (app/shots.py): fixed, so the cache still works.
+    prepared = shots.for_master(stanza.campagna)
+    if prepared:
+        testo += f"\n\n# Inquadrature preparate\n\n{prepared}"
     # The places already painted: the master reuses them, the picture is free.
     # Read once per session, so the prompt cache still works.
     painted = scenes.catalogue_for_master()
@@ -695,7 +708,11 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         # A new place starts clear, unless the weather is said.
         stanza.weather = dati["meteo"] if dati.get("meteo") in WEATHERS else "sereno"
         # The picture of the place: from the campaign, the shared library, or painted now.
-        await scenes.show(stanza, stanza.scena, dati)
+        # Not painted if the story of this turn has a shot: the shot is the picture.
+        await scenes.show(stanza, stanza.scena, dati, paint_new=not stanza.shot_this_turn)
+        if stanza.shot_this_turn and stanza.scene_shot:
+            # The shot was written in the text before this tool: it belongs to the new place.
+            stanza.scene_shot_place = stanza.scena
         evening_comic.new_place(stanza)
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         return json.dumps({"scena": stanza.scena})
@@ -796,6 +813,7 @@ class Master:
     async def _giri(self, stanza: Stanza, notifica: Notifica) -> str:
         # Text held back until the end of the turn (see the ending below).
         held = ""
+        stanza.shot_this_turn = False  # a new turn: no shot written yet (app/shots.py)
         for _ in range(MAX_GIRI_STRUMENTI):
             stop_reason, contenuto = await self._chiama(stanza, stanza.storia, live=stanza.live)
             stanza.storia.append({"role": "assistant", "content": contenuto})

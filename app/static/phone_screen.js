@@ -100,9 +100,14 @@ const PhoneScreen = (() => {
     }
     if (!game.dataset.tab) choose(localStorage.getItem(STORE) || "scheda");
     box.update(stato);
-    const picture = stato.scene_picture || null;
-    mostraSfondo(stripBackground, stato.ambiente, stato.momento, stato.scena, picture, stato.scene_tint);
-    mostraSfondo(tvBackground, stato.ambiente, stato.momento, stato.scena, picture, stato.scene_tint);
+    // The shot on screen (app/shots.py), else the picture of the place.
+    const shots = stato.shots || {};
+    const shot = stato.scene_shot && shots[stato.scene_shot] !== undefined
+      ? `/api/stanze/${stato.codice}/inquadrature/${stato.scene_shot}?v=${shots[stato.scene_shot]}` : null;
+    const picture = shot || stato.scene_picture || null;
+    const tint = shot ? null : stato.scene_tint;
+    mostraSfondo(stripBackground, stato.ambiente, stato.momento, stato.scena, picture, tint);
+    mostraSfondo(tvBackground, stato.ambiente, stato.momento, stato.scena, picture, tint);
     stripTitle.textContent = stato.scena || "";
     tvTitle.textContent = stato.scena || "";
     const last = [...(stato.diario || [])].reverse().find((v) => v.tipo === "master" || v.tipo === "azione");
