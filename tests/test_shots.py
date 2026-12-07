@@ -176,3 +176,22 @@ def test_the_demo_has_its_shots():
     names = [s["nome"] for s in plan["inquadrature"]]
     assert plan["id"] == "demo-valfonda" and "navata-altare" in names and "botola-chiavistello" in names
     assert all(cues.slug(n) == n for n in names)
+
+
+def test_the_shipped_stories_keep_their_pictures_in_the_repository(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(shots, "REPOSITORY_STORE", tmp_path / "esempi-inquadrature")
+    monkeypatch.setattr(shots, "shipped_ids", lambda: {"valfonda"})
+    code, room = open_room(client)
+    assert shots.store(room.campagna) == tmp_path / "esempi-inquadrature" / "valfonda"
+    # A picture painted before, in campagne/, is still used, and copied over once to be committed.
+    old = shots.local_store(room.campagna)
+    old.mkdir(parents=True)
+    (old / "botola.png").write_bytes(b"old")
+    assert shots.paths(room.campagna)["botola"].read_bytes() == b"old"
+    assert shots.bring_into_repository(room.campagna) == ["botola"]
+    assert shots.paths(room.campagna)["botola"].parent == shots.store(room.campagna)
+    assert shots.bring_into_repository(room.campagna) == []
+
+
+def test_the_demo_is_a_shipped_story():
+    assert "demo-valfonda" in shots.shipped_ids()

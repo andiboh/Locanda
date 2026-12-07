@@ -91,3 +91,38 @@ def test_closing_the_session_saves_the_comic(client):
     assert client.get(f"/api/campagne/{room.campagna}/fumetti/2").status_code == 404
     assert client.get("/api/campagne/..%2F/fumetti/1").status_code == 404
     assert client.get(f"/api/campagne/{room.campagna}/immagini/scena?source=libreria&file=..%2Fx").status_code == 404
+
+
+def test_every_shot_is_a_panel_with_its_own_picture(client):
+    # Before 7/12 the comic had a panel per place only: three for the whole demo.
+    code, room = open_room(client)
+    change_place(room, "La cappella")
+    room.annota(cues.master_voice("La porta cigola.\n[scena: navata-altare]\nNella polvere ci sono impronte piccole.\n\n"
+                                  "Nina: «Le porto io i fiori.»\n[scena: botola]\nDietro l'altare c'e' una botola."))
+    place, nave, trapdoor = room.scene_log
+    assert place["didascalia"] == "La porta cigola." and not place.get("inquadratura")
+    assert nave["immagine"] == {"source": "inquadratura", "file": "navata-altare"}
+    assert nave["didascalia"] == "Nella polvere ci sono impronte piccole." and nave["battute"][0]["chi"] == "Nina"
+    assert trapdoor["titolo"] == "La cappella" and trapdoor["didascalia"].startswith("Dietro l'altare")
+    # The picture of the place arriving late does not overwrite a shot.
+    room.scene_image = {"source": "libreria", "file": "cappella.png"}
+    evening_comic.picture_arrived(room)
+    assert trapdoor["immagine"]["source"] == "inquadratura" and place["immagine"] == room.scene_image
+
+
+def test_a_shot_picture_is_served_to_the_comic_by_name(client):
+    from app import shots
+    code, room = open_room(client)
+    store = shots.store(room.campagna)
+    store.mkdir(parents=True)
+    (store / "botola.png").write_bytes(b"shot")
+    base = f"/api/campagne/{room.campagna}/immagini/scena?source=inquadratura"
+    assert client.get(f"{base}&file=botola").content == b"shot"
+    assert client.get(f"{base}&file=../botola").status_code == 404
+
+
+def test_long_lines_are_cut_at_the_end_of_a_sentence():
+    line = "Io mi ricordo. La nonna mi raccontava che lei suonava per le feste, per le nascite e per i matrimoni. " * 3
+    short = evening_comic.shorten(line, evening_comic.LINE_LIMIT)
+    assert short.endswith("Io mi ricordo.") and len(short) <= evening_comic.LINE_LIMIT and "…" not in short
+    assert evening_comic.shorten("parola " * 60, 50).endswith("…")

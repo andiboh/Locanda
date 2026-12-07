@@ -144,6 +144,22 @@
       </div>
     </section>
 
+    <!-- The end of the demo: the innkeeper says goodbye, always with the same
+         words (Andrea, 7/12: a fixed sentence, free), over the last scene. -->
+    <section id="saluto-demo" class="storia-tv apertura saluto-demo" hidden>
+      <div id="saluto-ritratto" class="apertura-ritratto" aria-hidden="true"></div>
+      <div class="apertura-colonna">
+        <p class="apertura-occhiello">Fine della demo</p>
+        <h2 id="saluto-titolo" class="apertura-titolo"></h2>
+        <p class="apertura-testo saluto-testo">«Questa era una piccola storia della Locanda, viandanti. Quando volete, il bancone è qui, il fuoco è acceso e le avventure non mancano: ce n'è una nuova per ogni sera.»</p>
+        <div class="pulsanti-storia">
+          <button id="saluto-chiudi" type="button">Chiudi e guarda il fumetto</button>
+          <button id="saluto-rigioca" type="button" class="secondario">Rigioca la demo</button>
+          <a href="/" class="pulsante-link secondario">Torna alla Locanda</a>
+        </div>
+      </div>
+    </section>
+
     <!-- La mappa del combattimento, a sinistra del racconto -->
     <section id="mappa-tv" class="mappa-tv" hidden></section>
 
@@ -242,6 +258,10 @@
         else if (cue.kind === "scene") Shot.show(cue.name);
       },
       onCueEnd: (cue) => KeyMoment.hide(cue),
+      // Every new story starts from the whole picture, and so does a player's
+      // answer. Before 7/12 a close-up stayed on while the master asked for an
+      // action, and the next close-up zoomed in again from there.
+      onStoryStart: () => { Camera.reset(); wakeBox(false); },
     });
     Camera.attach(document.getElementById("sfondo-scena"));
     // The background: the shot on screen ([scena: ...]), else the picture of the
@@ -259,6 +279,34 @@
         shot ? null : stato.scene_tint);
     }
     Shot.onChange(() => drawBackground(lastState));
+
+    // The box at rest: when the voice has finished and the master waits for
+    // you, after a few seconds the box shrinks to a thin strip and the picture
+    // is whole, right when you look at it to decide (Andrea, 7/12: the words
+    // covered the picture). A new story wakes it; a tap on the strip too.
+    const REST_AFTER_MS = 3500;
+    let restSince = null;
+    let restWoken = false;
+    function wakeBox(byHand) {
+      restWoken = byHand;
+      restSince = null;
+      riquadro.classList.remove("a-riposo");
+    }
+    function checkRest() {
+      const s = lastState;
+      const waiting = s && s.iniziata && (s.attesi || []).length > 0 && !s.master_al_lavoro
+        && !narratore.occupato && DialogueBox.atEnd && !riquadro.hidden;
+      if (!waiting || restWoken) { restSince = null; riquadro.classList.remove("a-riposo"); return; }
+      if (restSince === null) restSince = performance.now();
+      if (performance.now() - restSince > REST_AFTER_MS) riquadro.classList.add("a-riposo");
+    }
+    setInterval(checkRest, 500);
+    // A tap on the strip opens the box again, without turning the page.
+    riquadro.addEventListener("click", (event) => {
+      if (!riquadro.classList.contains("a-riposo")) return;
+      event.stopImmediatePropagation();
+      wakeBox(true);
+    }, true);
     // The opening: the innkeeper tells the story before the characters, a bigger page at a time.
     const OpeningBox = makeDialogueBox({ pageChars: 300 });
     OpeningBox.attach(document.getElementById("storia-testo"), {
@@ -391,6 +439,50 @@
         if (letto >= 1 || diario.scrollTop >= fine - 1) { clearInterval(scorrimento); scorrimento = null; }
       }, 50);
     }
+
+    // "Avventura conclusa" comes when the voice has finished the epilogue, not
+    // when the server knows the adventure is over (bug of 7/12: it appeared
+    // under the last action while the epilogue was still being read).
+    let endedTimer = null;
+    let endedNow = false;
+    function showEnded(conclusa) {
+      endedNow = conclusa;
+      clearTimeout(endedTimer);
+      if (conclusa && narratore.occupato) {
+        endedTimer = setTimeout(() => showEnded(endedNow), 500);
+        return;
+      }
+      document.getElementById("conclusa").hidden = !conclusa;
+      pulsanteChiudi.classList.toggle("evidente", conclusa);
+      showFarewell(conclusa && lastState && lastState.is_demo);
+    }
+
+    // The innkeeper's goodbye at the end of the demo: his innkeeper portrait, big.
+    let farewellDone = false;   // a button was pressed: it does not come back with the next state
+    function showFarewell(on) {
+      const section = document.getElementById("saluto-demo");
+      if (!on) farewellDone = false;
+      if (on && farewellDone) on = false;
+      if (section.hidden === !on) return;
+      section.hidden = !on;
+      if (!on) return;
+      const host = lastState.master_name || "Il locandiere";
+      document.getElementById("saluto-titolo").textContent = `${host} vi saluta`;
+      document.getElementById("saluto-ritratto").replaceChildren(Comic.portrait(host, true, true));
+    }
+    document.getElementById("saluto-chiudi").addEventListener("click", () => {
+      farewellDone = true;
+      document.getElementById("saluto-demo").hidden = true;
+      // The button is a choice already: no "are you sure?" as on the small one.
+      canale.invia({ tipo: "chiudi_sessione" });
+    });
+    document.getElementById("saluto-rigioca").addEventListener("click", async () => {
+      farewellDone = true;
+      document.getElementById("saluto-demo").hidden = true;
+      // The same room starts again from the beginning: the screens get the new state.
+      await fetch("/api/demo", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ da_capo: true, ai: lastState ? lastState.ai !== false : true }) });
+    });
 
     // The dialogue box ----------------------------------------------------------
     // When the diary is drawn again (a page reload, a new line) the box gets
@@ -1364,8 +1456,7 @@
         riassumiImpostazioni(stato);
         drawPortraits(stato);
         drawBotTest(stato.bots);
-        document.getElementById("conclusa").hidden = !stato.conclusa;
-        pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
+        showEnded(stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
         // (giocatori pronti, tiri) e ridisegnarlo ogni volta farebbe saltare la pagina.
         const ultime = stato.diario.slice(-VOCI_VISIBILI);

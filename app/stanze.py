@@ -572,6 +572,8 @@ class Stanza:
             # The shots ready for this story, and the one on screen (app/shots.py).
             "shots": shots.versions(self.campagna),
             "scene_shot": self.scene_shot if self.scene_shot_place == self.scena else None,
+            # The demo ends with the innkeeper's goodbye on the TV.
+            "is_demo": self.campagna == campagne.ID_DEMO,
             # Sunset or night laid over a daylight picture (app/scenes.py, tint).
             "scene_tint": scenes.tint(self.scene_image, self.scene_tags),
             "voci": self.voices(),

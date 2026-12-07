@@ -17,8 +17,10 @@ Where the picture comes from, in this order:
 
 1. a picture of the campaign itself, campagne/<id>/scene/<name>.png (the
    Christmas event keeps its own there);
-2. the SHOT STORE of the story, campagne/_locanda/inquadrature/<story>/:
-   pictures made once for a written story and kept for ever. A story is
+2. the SHOT STORE of the story: pictures made once for a written story and
+   kept for ever. For the stories that ship with the Locanda (esempi/) it is
+   in the repository, esempi/inquadrature/<story>/, so they go on Git; for
+   the others it is campagne/_locanda/inquadrature/<story>/. A story is
    copied for every new game (the demo starts clean at every restart, the
    bots play on copies), so the pictures cannot live in the copy: they live
    under the id written in the story's inquadrature.json, shared by all its
@@ -46,6 +48,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 from pathlib import Path
 
 from app import campagne, portraits, scenes
@@ -109,8 +112,52 @@ def story_id(id_campagna: str) -> str:
     return plan(id_campagna).get("id") or id_campagna
 
 
-def store(id_campagna: str) -> Path:
+# The pictures of the stories that ship with the Locanda (the demo, the ready
+# settings) live in the repository, so whoever downloads the Locanda has them
+# already and never pays for them (Andrea, 7/12). The others (a private event,
+# a campaign of yours) stay in campagne/, outside Git.
+REPOSITORY_STORE = campagne.RADICE / "esempi" / "inquadrature"
+
+
+def shipped_ids() -> set[str]:
+    """The ids of the stories in esempi/ that have a list of shots."""
+    found = set()
+    for folder in [campagne.CARTELLA_DEMO, *sorted(campagne.CARTELLA_AMBIENTAZIONI.glob("*"))]:
+        try:
+            data = json.loads((folder / FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and slug(str(data.get("id", ""))):
+            found.add(slug(str(data["id"])))
+    return found
+
+
+def local_store(id_campagna: str) -> Path:
     return scenes.library_folder().parent / "inquadrature" / story_id(id_campagna)
+
+
+def store(id_campagna: str) -> Path:
+    """Where a new picture of this story is saved."""
+    story = story_id(id_campagna)
+    return REPOSITORY_STORE / story if story in shipped_ids() else local_store(id_campagna)
+
+
+def bring_into_repository(id_campagna: str) -> list[str]:
+    """Pictures of a shipped story painted before 7/12 sit in campagne/: copy them
+    into the repository once, so they can be committed. Returns the names copied."""
+    target = store(id_campagna)
+    source = local_store(id_campagna)
+    if target == source:
+        return []
+    copied = []
+    for name, path in _images(source).items():
+        if name not in _images(target):
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target / path.name)
+            copied.append(name)
+    if copied:
+        log.info("Inquadrature copiate nel repository, da salvare con Git: %s", ", ".join(copied))
+    return copied
 
 
 def _images(folder: Path) -> dict[str, Path]:
@@ -124,7 +171,7 @@ def paths(id_campagna: str) -> dict[str, Path]:
     """Name -> picture, for every shot ready for this campaign. The campaign's own win."""
     try:
         own = _images(scenes.campaign_folder(id_campagna))
-        return {**_images(store(id_campagna)), **own}
+        return {**_images(local_store(id_campagna)), **_images(store(id_campagna)), **own}
     except ValueError:
         return {}
 
@@ -214,6 +261,7 @@ def prepare(stanza) -> bool:
     story = story_id(stanza.campagna)
     if story in _preparing:
         return False
+    bring_into_repository(stanza.campagna)
     ready = paths(stanza.campagna)
     missing = [s for s in plan(stanza.campagna).get("inquadrature", [])
                if s["nome"] not in ready and (story, s["nome"]) not in _asked]
