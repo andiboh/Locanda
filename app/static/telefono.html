@@ -115,15 +115,29 @@
         <p id="tocca-a-voi" class="tocca-a-voi" hidden>Tocca a voi!</p>
       </div>
       <nav id="schede-telefono" class="schede-telefono" aria-label="Sezioni" hidden>
+        <!-- Only during a fight: the map on top, then the enemy to hit and what you can do -->
+        <button type="button" data-tab="battaglia" id="tab-battaglia" class="tab-battaglia" hidden>Battaglia</button>
         <button type="button" data-tab="racconto">Racconto</button>
         <button type="button" data-tab="scheda">Scheda</button>
         <button type="button" data-tab="inventario">Inventario</button>
       </nav>
 
       <!-- La mappa del combattimento: compare quando ci sono nemici in scena -->
-      <div id="sezione-mappa" class="pannello sezione-mappa" hidden>
+      <div id="sezione-mappa" class="pannello sezione-mappa" data-schede="battaglia" hidden>
         <div id="mappa-telefono" class="mappa-telefono"></div>
         <p id="legenda-mappa" class="tenue piccolo"></p>
+        <!-- Your turn has two moments: move and stop here, then write the action. -->
+        <button type="button" id="fermo-qui" class="fermo-qui" hidden>Fermo qui</button>
+      </div>
+
+      <!-- The second page of the fight: choose the enemy, and every attack or spell
+           turns green (you reach it) or red (too far, and how much closer to go). -->
+      <div id="sezione-battaglia" class="pannello battaglia" data-schede="battaglia" hidden>
+        <h2 class="titolo-battaglia">Chi vuoi colpire?</h2>
+        <div id="bersagli" class="bersagli" role="group" aria-label="Il nemico"></div>
+        <h2 class="titolo-battaglia">Cosa puoi fare</h2>
+        <p class="tenue piccolo">Verde: ci arrivi. Rosso: sei troppo lontano. Tocca una carta e la trovi scritta nell'azione, poi premi Invia.</p>
+        <div id="azioni-battaglia" class="azioni-battaglia"></div>
       </div>
 
       <div class="pannello" data-schede="scheda">
@@ -165,7 +179,7 @@
         <label class="leggi-voce"><input type="checkbox" id="leggi-voce"> Leggi ad alta voce su questo telefono</label>
       </details>
 
-      <form id="azione" class="pannello modulo-azione" data-schede="racconto scheda" hidden>
+      <form id="azione" class="pannello modulo-azione" data-schede="racconto scheda battaglia" hidden>
         <label for="testo" id="etichetta-azione">Cosa fai?</label>
         <p id="di-turno" class="tenue piccolo" hidden></p>
         <p id="tempo-azione" class="conto-alla-rovescia piccolo" hidden></p>
@@ -811,6 +825,111 @@
         sposta: (chi, x, y) => canale.invia({ tipo: "muovi", chi: chi.slice(3), x, y }),
       });
 
+      // "Fermo qui": only in your turn, while the pawn may still move. The server
+      // tells the master how far it went and where it stands now.
+      function drawHaltButton(stato) {
+        const pulsante = document.getElementById("fermo-qui");
+        const v = stato.mappa;
+        const who = teamId ? attivo : chiave;
+        const pawn = `pg:${who}`;
+        pulsante.hidden = !v || v.nascosta || !v.a_turni || !(v.di_turno || []).includes(pawn)
+          || (v.fermi || []).includes(pawn);
+        pulsante.textContent = (v?.rimasti?.[who] ?? 0) < (v?.velocita?.[who] ?? 0)
+          ? "Fermo qui" : "Resto dove sono";
+      }
+      // The battle page. The distances are counted like on the map: diagonals
+      // count one square, one square is a metre and a half (2024 rules).
+      let chosenEnemy = null;
+      const SQUARE_M = 1.5;
+      const fmtM = (m) => `${m.toLocaleString("it-IT")} m`;
+
+      function reachOf(a, d) {
+        // d: metres to the target. Returns {ok, text, far}: ok null means no colour.
+        const reach = a.portata || 0, range = a.gittata || 0, long = a.lunga || 0;
+        if (reach && d <= reach) {
+          return { ok: true, text: "Ci arrivi: sei abbastanza vicino." };
+        }
+        if (range && d <= range) {
+          const near = a.tipo === "distanza" && d <= SQUARE_M
+            ? " Però da così vicino è più difficile (svantaggio)." : "";
+          return { ok: true, text: `Ci arrivi: è a ${fmtM(d)}.${near}` };
+        }
+        if (long && d <= long) {
+          return { ok: true, text: `Ci arrivi, ma è lontano (${fmtM(d)}): è più difficile (svantaggio).` };
+        }
+        const most = Math.max(reach, range);
+        return { ok: false, far: d - most, text: `Troppo lontano: avvicinati di ${fmtM(d - most)}.` };
+      }
+
+      function drawBattle(stato) {
+        const panel = document.getElementById("sezione-battaglia");
+        const v = stato.mappa;
+        const who = teamId ? attivo : chiave;
+        const me = v && v.pedine[`pg:${who}`];
+        panel.hidden = !v || v.nascosta || !me;
+        if (panel.hidden) return;
+        const dist = (p) => Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) * SQUARE_M;
+        const enemies = (stato.nemici || []).filter((n) => n.pf > 0 && v.pedine[`nemico:${n.nome}`])
+          .map((n) => ({ nome: n.nome, d: dist(v.pedine[`nemico:${n.nome}`]) }))
+          .sort((a, b) => a.d - b.d);
+        let target = enemies.find((n) => n.nome === chosenEnemy) || enemies[0] || null;
+        chosenEnemy = target ? target.nome : null;
+
+        const list = document.getElementById("bersagli");
+        list.replaceChildren();
+        for (const n of enemies) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "bersaglio";
+          b.setAttribute("aria-pressed", n === target);
+          b.innerHTML = `<strong></strong><span></span>`;
+          b.querySelector("strong").textContent = n.nome;
+          b.querySelector("span").textContent = n.d <= SQUARE_M ? "accanto a te" : `a ${fmtM(n.d)}`;
+          b.addEventListener("click", () => { chosenEnemy = n.nome; drawBattle(ultimoStato); });
+          list.append(b);
+        }
+        if (!enemies.length) list.textContent = "Nessun nemico in piedi.";
+
+        const left = (v.rimasti?.[who] ?? 0) * SQUARE_M;
+        const cards = document.getElementById("azioni-battaglia");
+        cards.replaceChildren();
+        const actions = (v.azioni || {})[who] || [];
+        if (!actions.length) cards.textContent = "La scheda non ha attacchi né magie: scrivi cosa vuoi fare.";
+        for (const a of actions) {
+          let state = { ok: null, text: "" };
+          if ((a.bersaglio === "nemico" || a.bersaglio === "area") && target) {
+            state = a.noto ? reachOf(a, target.d)
+              : { ok: null, text: "La gittata non è scritta: chiedi al master se ci arrivi." };
+            if (state.ok === false && state.far <= left) state.text += " Puoi farlo in questo turno, poi Fermo qui.";
+          }
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "carta-azione" + (state.ok === true ? " si" : state.ok === false ? " no" : "");
+          card.disabled = state.ok === false;
+          card.innerHTML = "<strong></strong><span class=\"esito\"></span><span class=\"spiega\"></span>";
+          card.querySelector("strong").textContent = a.nome;
+          card.querySelector(".esito").textContent = state.text;
+          card.querySelector(".esito").hidden = !state.text;
+          card.querySelector(".spiega").textContent = a.spiega || a.descrizione || "";
+          card.addEventListener("click", () => {
+            const verb = a.tipo === "magia" ? "Lancio" : "Uso";
+            const text = a.bersaglio === "nemico" || a.bersaglio === "area"
+              ? `${verb} ${a.nome} contro ${target ? target.nome : "il nemico"}.`
+              : a.bersaglio === "compagno" ? `${verb} ${a.nome} su ` : `${verb} ${a.nome}.`;
+            const box = document.getElementById("testo");
+            box.value = text;
+            box.focus();
+            box.setSelectionRange(text.length, text.length);
+            box.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+          cards.append(card);
+        }
+      }
+
+      document.getElementById("fermo-qui").addEventListener("click", () => {
+        canale.invia({ tipo: "fermo", chi: teamId ? attivo : chiave });
+      });
+
       const canale = apriCanale(codice, teamId ? { squadra: teamId } : { personaggio: chiave }, (messaggio) => {
         if (messaggio.tipo === "tema") {
           applicaTema(messaggio.tema);
@@ -828,8 +947,11 @@
           disegnaRacconto(stato);
           disegnaTurno(stato);
           PhoneScreen.update(stato);
-          document.getElementById("sezione-mappa").hidden = !stato.mappa;
+          // A new fight: the map waits until the innkeeper has told how it starts.
+          document.getElementById("sezione-mappa").hidden = !stato.mappa || stato.mappa.nascosta;
           mappaTelefono.aggiorna(stato);
+          drawHaltButton(stato);
+          drawBattle(stato);
         } else if (messaggio.tipo === "sessione_chiusa") {
           fineSerata(messaggio.fumetto);
         } else if (messaggio.tipo === "errore") {
@@ -893,6 +1015,8 @@
         disegnaScheda(ultimoStato.personaggi[attivo]);
         disegnaMomento(ultimoStato);
         disegnaTurno(ultimoStato);
+        drawHaltButton(ultimoStato);
+        drawBattle(ultimoStato);
       }
 
       // Setup: the members so far, "Aggiungi una persona" with the gallery of

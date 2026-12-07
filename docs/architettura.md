@@ -382,15 +382,60 @@ schermo li riceve dalla stanza, e c'è una sola fonte di verità.
 
 ### La mappa a turni
 
-Con il master Claude il combattimento va a turni. Una pedina si muove dal telefono solo
-quando il master chiama il suo personaggio, o la sua squadra; nel turno può spendere al
-massimo la sua velocità, anche in più spostamenti, e dopo aver scritto l'azione resta
-ferma fino al turno successivo. Ogni nemico si muove una volta per turno, al massimo della
-sua velocità. Il server tiene il conto del movimento usato e lo ricontrolla sempre; il
-telefono colora solo i quadretti ancora raggiungibili. Così le posizioni sulla mappa sono
-sempre quelle vere, e il master le legge nello stato in entrambe le direzioni: quanto
-dista ogni nemico dal personaggio più vicino, e viceversa. Con il master umano le pedine
-restano libere, perché i turni li tiene lui.
+Con il master Claude il combattimento va a turni, e il turno di un personaggio ha due
+tempi: prima la pedina si muove dal telefono, al massimo della sua velocità, e si ferma
+("Fermo qui"); poi il giocatore scrive l'azione. Al master arriva, prima dell'azione, una
+riga `[Mappa]` con lo spostamento e la nuova posizione: quanti metri, il terreno, i ripari,
+il nemico più vicino. Il movimento torna intero solo quando il master richiama quella
+pedina dopo la sua azione, non a ogni suo messaggio; mentre il master pensa, o se non
+chiama nessuno, tutte le pedine restano ferme. Ogni nemico si muove una volta per
+risposta del master, al massimo della sua velocità. Il server tiene il conto e ricontrolla
+sempre; il telefono colora solo i quadretti ancora raggiungibili. Con il master umano le
+pedine restano libere, perché i turni li tiene lui.
+
+Lo stato che il master legge descrive ogni pedina: l'avversario più vicino e la distanza,
+il terreno su cui sta (acqua bassa, terreno difficile), un riparo accanto, e se tra lei e
+l'avversario c'è un ostacolo che dà copertura (una linea dritta da centro a centro che
+attraversa un muro, un albero o una colonna).
+
+Una mappa nuova non compare subito: aspetta che la TV abbia finito di leggere il racconto
+con cui il master apre lo scontro, poi prende il posto della scena, che resta dietro,
+scura e sfocata, fino alla fine della battaglia.
+
+### La pagina di battaglia sul telefono
+
+Durante uno scontro il telefono apre da solo una quarta scheda, **Battaglia**: in alto la
+mappa con "Fermo qui", sotto i nemici in piedi con la loro distanza (il più vicino è già
+scelto) e una carta per ogni attacco e magia del personaggio. La carta è verde quando
+arriva al nemico scelto, rossa con "avvicinati di tot metri" quando non arriva (e dice se
+il movimento rimasto basta), neutra per le magie su un compagno o su di sé. Il testo è in
+parole semplici ("Corpo a corpo: devi essere accanto al nemico. Mira buona. Danni: da 4 a
+11") al posto di "+5, 1d8+3". Toccando una carta l'azione si scrive da sola nel riquadro.
+
+Le gittate stanno in `app/ranges.py`: tutte le armi del manuale del 2024 e le magie più
+usate fino al quinto livello, in metri (un quadretto, un metro e mezzo), con i nomi
+italiani, le varianti più comuni e i nomi inglesi. Vince il nome più lungo contenuto nel
+nome sulla scheda ("Arco lungo +1" è un arco lungo, "Dardo di fuoco" non è un dardo). Una
+gittata scritta sulla scheda ("fino a 45 metri") ha la precedenza. Quello che la tabella
+non conosce compare comunque, senza colore. Le carte arrivano nello stato della mappa
+(`azioni`), le distanze le calcola il telefono con la stessa regola delle diagonali.
+
+### Mappe dipinte e riusate
+
+`app/battle_maps.py`. La griglia del combattimento resta quella generata dal programma,
+perché lì stanno le regole del movimento. Per l'aspetto, il programma disegna la griglia
+come uno schizzo a blocchi di colore (un PNG scritto a mano, senza librerie) e lo manda a
+Gemini con il luogo della storia, chiedendo la stessa pianta dipinta dall'alto, ogni
+elemento nel suo quadretto. Lo schizzo è 16:9 con la griglia al centro a tutta altezza:
+la TV mostra l'immagine con `slice`, che taglia le due strisce laterali, così quadretti e
+pittura coincidono.
+
+Ogni mappa dipinta finisce in una libreria condivisa, `campagne/_locanda/mappe/`, con la
+sua griglia. Uno scontro cerca prima una mappa dello stesso luogo, poi dipinge una mappa
+nuova se Gemini è disponibile e il tetto della serata non è raggiunto
+(`LOCANDA_TETTO_MAPPE`, tre di base), altrimenti riusa una mappa dello stesso tipo di
+ambiente non ancora usata nella stanza, altrimenti mostra la griglia disegnata. Il costo
+di una mappa si spende una volta e si recupera nelle avventure successive.
 
 ## Grafica, suono e mappe
 
@@ -558,8 +603,8 @@ pagamento.
   all'aperto, e un sentiero garantito tra gruppo e nemici. Il movimento possibile si
   calcola con una visita della griglia che tiene conto del terreno difficile. Il telefono
   lo calcola per rispondere subito, il server lo ricalcola sempre prima di accettare la
-  mossa. Claude non vede la mappa: riceve le distanze a parole e muove i nemici
-  indicando verso chi e di quanto.
+  mossa. Claude non vede la mappa: riceve distanze, terreno e ripari a parole e muove i
+  nemici indicando verso chi e di quanto. Le mappe dipinte da Gemini sono descritte sopra.
 
 ## La voce
 
@@ -686,6 +731,8 @@ app/
   su_misura.py     avventure su misura, importate e campagne già in corso
   campagne.py      cartelle delle campagne, salvataggi e riassunti
   mappa.py         generazione delle mappe e movimento sulla griglia
+  battle_maps.py   mappe dipinte da Gemini e loro libreria
+  ranges.py        gittate del manuale 2024 e carte della pagina di battaglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi

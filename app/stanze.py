@@ -12,6 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
+from app import ranges
 from app import bots as bot_players, campagne, evening_comic, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
@@ -239,6 +240,22 @@ class Stanza:
     # Turn-based map: how many squares every pawn has already used in this
     # turn ("pg:ilda": 3, "nemico:Lupo": 6). A new turn starts from zero. Not saved.
     moved: dict = field(default_factory=dict)
+    # A character's turn on the map has two moments (Andrea, 7/12): first the
+    # pawn moves and stops ("Fermo qui"), then the action. halted: pawns that
+    # stopped; acted: pawns whose turn is over (they wrote the action). The
+    # movement comes back only when the master calls that pawn again after its
+    # action, not at every message of the master. turn_start: where each pawn
+    # was when its turn began, to tell the master how far it went; reported:
+    # pawns whose move the master already knows. Not saved.
+    halted: set = field(default_factory=set)
+    acted: set = field(default_factory=set)
+    turn_start: dict = field(default_factory=dict)
+    reported: set = field(default_factory=set)
+    # The map of a new fight waits for the innkeeper to finish telling how the
+    # fight starts (and Gemini paints it meanwhile, app/battle_maps.py). Not saved.
+    map_hidden: bool = False
+    # The painted maps this room has used already (app/battle_maps.py). Not saved.
+    used_maps: list = field(default_factory=list)
     # The master text the TV is reading aloud: its number, an event set when
     # the reading is over, and the moment we stop waiting anyway. Not saved.
     reading_id: int = 0
@@ -597,7 +614,18 @@ class Stanza:
         self.attesi, self.hanno_scritto, self.turn_mode = list(attesi or []), [], mode
         self.deadline = None
         self.turn_serial += 1
-        self.moved = {}  # everybody gets their whole movement again
+        # The enemies move once for every answer of the master, as before.
+        self.moved = {k: v for k, v in self.moved.items() if not k.startswith("nemico:")}
+        # A character gets its movement back when its own turn starts again:
+        # called by the master after its last action (or for the first time).
+        for key in self.pawns_of(self.attesi):
+            pawn = f"pg:{key}"
+            if pawn in self.acted or pawn not in self.turn_start:
+                self.moved.pop(pawn, None)
+                self.acted.discard(pawn)
+                self.halted.discard(pawn)
+                self.reported.discard(pawn)
+                self.turn_start[pawn] = self._position(pawn)
 
     # The turn-based map -----------------------------------------------------
     # With Claude as master, a pawn moves only in its turn, at most its speed
@@ -615,23 +643,85 @@ class Stanza:
             return False
         return not self.attesi or bool(mine & set(self.attesi))
 
+    def pawns_of(self, keys: list) -> list[str]:
+        """The characters behind some turn keys: a team stands for all its members."""
+        found = []
+        for key in keys:
+            if str(key).startswith("squadra:"):
+                team = squadre.find(self.teams, str(key).split(":", 1)[1])
+                found += list(team["membri"]) if team else []
+            elif key in self.personaggi:
+                found.append(key)
+        return found
+
+    def _position(self, pawn: str) -> tuple[int, int] | None:
+        if self.mappa is None or pawn not in self.mappa["pedine"]:
+            return None
+        p = self.mappa["pedine"][pawn]
+        return p["x"], p["y"]
+
     def movement_left(self, key: str) -> int:
         """How many squares a character may still walk now. Without turns: a whole move."""
         speed = mappe.velocita(self.personaggi[key])
         if not self.turn_based():
             return speed
-        if not self.my_turn(key):
+        # Nobody called (the master is thinking, or nobody's turn): every pawn stays still.
+        if not self.attesi or not self.my_turn(key):
             return 0
-        return max(0, speed - self.moved.get(f"pg:{key}", 0))
+        pawn = f"pg:{key}"
+        if pawn in self.halted or pawn in self.acted:
+            return 0
+        return max(0, speed - self.moved.get(pawn, 0))
 
     def move_character(self, key: str, x: int, y: int) -> None:
         """A player moves their pawn: checked against the turn and the movement left."""
         left = self.movement_left(key)
         if left <= 0:
             raise ValueError("Non e' il tuo turno per muoverti.")
-        cost = mappe.muovi(self.mappa, f"pg:{key}", x, y, left)
+        pawn = f"pg:{key}"
+        self.turn_start.setdefault(pawn, self._position(pawn))
+        cost = mappe.muovi(self.mappa, pawn, x, y, left)
         if self.turn_based():
-            self.moved[f"pg:{key}"] = self.moved.get(f"pg:{key}", 0) + cost
+            self.moved[pawn] = self.moved.get(pawn, 0) + cost
+
+    def movement_report(self, key: str) -> str | None:
+        """For the master, once per turn: how far a pawn went and what is around it now."""
+        pawn = f"pg:{key}"
+        if self.mappa is None or not self.turn_based() or pawn in self.reported:
+            return None
+        if not self.moved.get(pawn):
+            return None
+        self.reported.add(pawn)
+        nome = self.personaggi[key]["nome"]
+        metri = self.moved[pawn] * mappe.METRI_PER_QUADRETTO
+        return f"[Mappa] {nome} si e' spostato di {metri:g} metri. " + " ".join(
+            mappe.surroundings(self.mappa, pawn, self.pawn_names()))
+
+    def halt(self, key: str) -> str | None:
+        """ "Fermo qui": the pawn stays where it is for this turn. Returns the line for the master."""
+        if self.mappa is None or not self.turn_based():
+            return None
+        pawns = [key] if key in self.personaggi else self.pawns_of([key])
+        for k in pawns:
+            self.halted.add(f"pg:{k}")
+        lines = [line for k in pawns if (line := self.movement_report(k))]
+        return "\n".join(lines) or None
+
+    def close_turn(self, key: str) -> list[str]:
+        """An action was written: the pawns of that turn stop until they are called again.
+
+        Returns what the master must know about their moves, before the action."""
+        if self.mappa is None or not self.turn_based():
+            return []
+        pawns = [key] if key in self.personaggi else self.pawns_of([key])
+        lines = [line for k in pawns if (line := self.movement_report(k))]
+        for k in pawns:
+            self.acted.add(f"pg:{k}")
+        return lines
+
+    def pawn_names(self) -> dict:
+        nomi = {f"pg:{k}": p["nome"] for k, p in self.personaggi.items()}
+        return nomi | {f"nemico:{n['nome']}": n["nome"] for n in self.nemici}
 
     def in_words(self, key: str) -> str:
         """Who the master is waiting for, in words: a character or a team."""
@@ -645,6 +735,12 @@ class Stanza:
 
     def chi_al_tavolo(self) -> list[str]:
         return [k for k in self.partecipanti if k in self.personaggi] or list(self.personaggi)
+
+    def new_fight(self) -> None:
+        """A fight starts or ends: nobody has moved, stopped or acted on the map yet."""
+        self.moved, self.turn_start = {}, {}
+        self.halted, self.acted, self.reported = set(), set(), set()
+        self.map_hidden = False
 
     def apri_mappa(self, immagine: str | None = None) -> None:
         """Una mappa nuova per il combattimento: generata dall'ambiente, o un'immagine del gruppo."""
@@ -661,10 +757,12 @@ class Stanza:
             return None
         self.allinea_mappa()
         immagine = self.mappa.get("immagine")
+        dipinta = self.mappa.get("dipinta")
         return {
             "griglia": self.mappa["griglia"],
             "ambiente": self.mappa.get("ambiente", self.ambiente),
-            "immagine": f"/api/stanze/{self.codice}/mappe/{immagine}" if immagine else None,
+            "immagine": (f"/api/mappe-dipinte/{dipinta}" if dipinta else
+                         f"/api/stanze/{self.codice}/mappe/{immagine}" if immagine else None),
             "pedine": self.mappa["pedine"],
             "velocita": {k: mappe.velocita(p) for k, p in self.personaggi.items()},
             # Turn-based: the squares each character may still walk now (zero:
@@ -673,6 +771,13 @@ class Stanza:
             "rimasti": {k: self.movement_left(k) for k in self.chi_al_tavolo() if k in self.personaggi},
             "di_turno": [f"pg:{k}" for k in self.chi_al_tavolo() if self.turn_based() and self.attesi
                          and self.my_turn(k)],
+            # The battle cards of every character, with the ranges of the 2024 rules (app/ranges.py).
+            "azioni": {k: ranges.actions_for(self.personaggi[k]) for k in self.chi_al_tavolo()
+                       if k in self.personaggi},
+            # Who pressed "Fermo qui" or already acted: the phone shows the pawn as stopped.
+            "fermi": sorted(self.halted | self.acted),
+            # The innkeeper is still telling how the fight starts: the screens wait.
+            "nascosta": self.map_hidden,
         }
 
     def annota(self, voce: dict) -> None:

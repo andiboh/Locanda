@@ -40,7 +40,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -363,6 +363,15 @@ def immagine_mappa(codice: str, nome: str):
     if stanza is None or nome not in campagne.mappe_caricate(stanza.campagna):
         raise HTTPException(status_code=404, detail="Mappa non trovata")
     return FileResponse(campagne.cartella(stanza.campagna) / "mappe" / nome)
+
+
+@app.get("/api/mappe-dipinte/{nome}")
+def painted_map(nome: str):
+    """A battle map painted by Gemini (app/battle_maps.py). Only names of the library index."""
+    path = battle_maps.file_path(nome)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Mappa non trovata")
+    return FileResponse(path)
 
 
 class PortraitRequest(BaseModel):
@@ -1454,6 +1463,10 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         return
+    if tipo == "fermo":
+        # "Fermo qui": the move of this turn is over, and the master learns where the pawn is.
+        await halt_pawn(stanza, personaggio)
+        return
     # Con il master umano i dadi sono liberi: li tirate quando ve lo dice lui.
     voce = crea_voce(stanza.personaggi[personaggio]["nome"], messaggio)
     if voce is None:
@@ -1463,7 +1476,28 @@ async def messaggio_dal_telefono(stanza: Stanza, personaggio: str, messaggio: di
         if personaggio not in stanza.attesi or personaggio in stanza.hanno_scritto:
             return
         stanza.hanno_scritto.append(personaggio)
+    if voce["tipo"] == "azione":
+        # First where the pawn went in this turn, then what it does.
+        stanza.novita.extend(stanza.close_turn(personaggio))
     await record_action(stanza, voce)
+
+
+async def halt_pawn(stanza: Stanza, key: str) -> None:
+    """The pawn stops for this turn; its move reaches the master's notes before the action."""
+    if stanza.mappa is None or not (stanza.attesi and stanza.my_turn(key)):
+        return  # not this pawn's turn: nothing to stop
+    line = stanza.halt(key)
+    if line:
+        stanza.novita.append(line)
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+
+
+async def reveal_map(stanza: Stanza) -> None:
+    """The map of a new fight appears once the TV has finished telling how it starts."""
+    await stanza.wait_reading()
+    if stanza.map_hidden:
+        stanza.map_hidden = False
+        await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
 
 
 async def record_action(stanza: Stanza, voce: dict) -> None:
@@ -1538,7 +1572,7 @@ async def message_from_team(stanza: Stanza, ws: WebSocket, team_id: str, messagg
         elif master_di(stanza) is None:
             await messaggio_dal_telefono(stanza, chi, messaggio)  # free dice with the human master
         return
-    if tipo == "muovi":
+    if tipo in ("muovi", "fermo"):
         await messaggio_dal_telefono(stanza, chi, messaggio)
         return
     if tipo != "azione":
@@ -1553,6 +1587,7 @@ async def message_from_team(stanza: Stanza, ws: WebSocket, team_id: str, messagg
     voce["squadra"] = team["nome"]
     if stanza.attesi:
         stanza.hanno_scritto.append(turn_key)
+    stanza.novita.extend(stanza.close_turn(turn_key))
     await record_action(stanza, voce)
 
 
@@ -1822,6 +1857,8 @@ async def turno_master(stanza: Stanza) -> None:
             await stanza.trasmetti({"tipo": "voce", "voce": capitolo})
         # Lo stato dice anche a chi tocca adesso: telefoni e TV si aggiornano.
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+        if stanza.map_hidden:
+            avvia_in_sottofondo(reveal_map(stanza))
         if stanza.attesi and stanza.answer_seconds:
             # The safety net: if nobody answers in time, the master goes on.
             avvia_in_sottofondo(turn_timer(stanza, stanza.turn_serial))

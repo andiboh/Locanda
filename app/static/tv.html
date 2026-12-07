@@ -1430,7 +1430,8 @@
         }
         lastScene = sceneKey || "";
         // Con la mappa, lo schermo si divide: mappa a sinistra, racconto a destra.
-        const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata;
+        // A new fight: the map waits until the innkeeper has told how it starts.
+        const conMappa = Boolean(messaggio.stato.mappa) && messaggio.stato.iniziata && !messaggio.stato.mappa.nascosta;
         document.querySelector("main.tv").classList.toggle("con-mappa", conMappa);
         document.getElementById("mappa-tv").hidden = !conMappa;
         mappaTv.aggiorna(messaggio.stato);
