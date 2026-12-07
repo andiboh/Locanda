@@ -242,6 +242,10 @@
         else if (cue.kind === "scene") Shot.show(cue.name);
       },
       onCueEnd: (cue) => KeyMoment.hide(cue),
+      // Every new story starts from the whole picture, and so does a player's
+      // answer. Before 7/12 a close-up stayed on while the master asked for an
+      // action, and the next close-up zoomed in again from there.
+      onStoryStart: () => Camera.reset(),
     });
     Camera.attach(document.getElementById("sfondo-scena"));
     // The background: the shot on screen ([scena: ...]), else the picture of the
@@ -390,6 +394,22 @@
         diario.style.scrollBehavior = "";
         if (letto >= 1 || diario.scrollTop >= fine - 1) { clearInterval(scorrimento); scorrimento = null; }
       }, 50);
+    }
+
+    // "Avventura conclusa" comes when the voice has finished the epilogue, not
+    // when the server knows the adventure is over (bug of 7/12: it appeared
+    // under the last action while the epilogue was still being read).
+    let endedTimer = null;
+    let endedNow = false;
+    function showEnded(conclusa) {
+      endedNow = conclusa;
+      clearTimeout(endedTimer);
+      if (conclusa && narratore.occupato) {
+        endedTimer = setTimeout(() => showEnded(endedNow), 500);
+        return;
+      }
+      document.getElementById("conclusa").hidden = !conclusa;
+      pulsanteChiudi.classList.toggle("evidente", conclusa);
     }
 
     // The dialogue box ----------------------------------------------------------
@@ -1364,8 +1384,7 @@
         riassumiImpostazioni(stato);
         drawPortraits(stato);
         drawBotTest(stato.bots);
-        document.getElementById("conclusa").hidden = !stato.conclusa;
-        pulsanteChiudi.classList.toggle("evidente", stato.conclusa);
+        showEnded(stato.conclusa);
         // Ridisegniamo il diario solo se e' cambiato: lo stato arriva spesso
         // (giocatori pronti, tiri) e ridisegnarlo ogni volta farebbe saltare la pagina.
         const ultime = stato.diario.slice(-VOCI_VISIBILI);

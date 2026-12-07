@@ -353,6 +353,8 @@ const narratore = (() => {
     get modo() { return modo; },
     // La voce sta leggendo questo racconto? Allora lo scorrimento la segue.
     staLeggendo(testo) { return modo !== "nessuna" && story !== null && !story.muto && testo === story.text; },
+    // Is the voice still busy with a story? (The end of the adventure waits for it.)
+    get occupato() { return modo !== "nessuna" && story !== null && !story.muto && !story.done; },
     // How much of the story has been heard, from zero to one.
     get avanzamento() {
       if (!story) return 0;

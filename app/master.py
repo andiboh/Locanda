@@ -142,6 +142,10 @@ ostinato. Se un'azione e' banale non chiedere il tiro: riesce e basta.
 - Il modificatore del tiro lo prendi dalla scheda del personaggio: abilita', tiri salvezza, \
 attacchi. Se l'abilita' non e' in scheda usa il modificatore della caratteristica.
 - Per nemici e PNG tira tu con tira_dado.
+- Un combattimento non comincia mai al buio. Prima di aggiungi_nemici o di qualunque tiro di \
+iniziativa racconta sempre, in almeno un paragrafo, il luogo nuovo in cui il gruppo e' appena \
+entrato e i nemici che compaiono: come sono, quanti, cosa fanno. Solo dopo la tensione arrivano \
+i dadi. Lo stesso quando il gruppo entra in un luogo nuovo: prima si vede, poi si agisce.
 - Quando comincia un combattimento usa aggiungi_nemici: la TV mostra ogni nemico con la sua \
 immagine e una barra dei punti ferita. Quando un nemico subisce danni usa ferisci_nemico, \
 anche per il dardo incantato e gli altri incantesimi. Quando il combattimento finisce (nemici \

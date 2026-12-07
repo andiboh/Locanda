@@ -38,7 +38,7 @@ function makeDialogueBox(options = {}) {
   let reader = null;          // { isReading(text), progress(), read(text) }
   let story = null;           // what the box is showing, see show()
   let frame = null, timer = null;
-  let onCue = () => {}, onCueEnd = () => {};
+  let onCue = () => {}, onCueEnd = () => {}, onStoryStart = () => {};
 
   // Pages ------------------------------------------------------------------
 
@@ -248,6 +248,14 @@ function makeDialogueBox(options = {}) {
   function showStory(text, options = {}) {
     if (!box || !text) return;
     const growing = story && !story.author && story.text && text.startsWith(story.text);
+    if (growing && text === story.text) {
+      // The same story again (the diary drawn again because a state arrived,
+      // for example a painted picture): nothing to redraw. Redrawing rebuilt
+      // the words without their "not read yet" dimming, and the whole page
+      // flashed bright for a moment (bug of 7/12).
+      story.cues = mergeCues(story.cues, options.cues);
+      return;
+    }
     if (growing) {
       story.text = text;
       story.cues = mergeCues(story.cues, options.cues);
@@ -255,6 +263,8 @@ function makeDialogueBox(options = {}) {
       if (story.index >= story.pages.length) story.index = story.pages.length - 1;
       story.words = null;
       draw();
+      // The words just rebuilt get their dimming back at once, not a frame later.
+      if (story.started && reader.isReading(text)) followVoice();
       if (!frame) {
         // Already following the voice: frame is running. Otherwise go back to
         // the voice if it reads the longer text, or on with the clock.
@@ -265,6 +275,7 @@ function makeDialogueBox(options = {}) {
     }
     stop();
     endAll();
+    onStoryStart();
     story = { text, pages: paginate(text, Boolean(options.host)), index: 0, author: null,
       started: false, manual: false, shownAt: performance.now(), words: null,
       cues: mergeCues(null, options.cues) };
@@ -280,6 +291,7 @@ function makeDialogueBox(options = {}) {
     if (story && story.author === author && story.text === text) return;
     stop();
     endAll();
+    onStoryStart();
     story = { cues: [], text, pages: sentences(text, 0).flatMap(cutLong).reduce((pages, s) => {
       const last = pages[pages.length - 1];
       if (last && last.text.length + 1 + s.text.length <= PAGE_CHARS) last.text += " " + s.text;
@@ -324,6 +336,8 @@ function makeDialogueBox(options = {}) {
       reader = voice;
       if (hooks.onCue) onCue = hooks.onCue;
       if (hooks.onCueEnd) onCueEnd = hooks.onCueEnd;
+      // A new story or a player's action: the TV puts the camera back (tv.html).
+      if (hooks.onStoryStart) onStoryStart = hooks.onStoryStart;
       portraitSlot = box.querySelector(".riquadro-ritratto");
       nameTab = box.querySelector(".riquadro-nome");
       textEl = box.querySelector(".riquadro-testo");

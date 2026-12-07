@@ -38,7 +38,9 @@ con la forza (Atletica, classe difficolta' undici), con gli arnesi da scasso
 (classe difficolta' otto) o con un po' di ingegno, anche senza tiro.
 
 Scena due, il corridoio dei topi. Una scala scende in un corridoio umido. Uno
-sciame di topi giganti, disturbato dalla luce, attacca. Topo gigante: classe
+sciame di topi giganti, disturbato dalla luce, attacca. Prima del combattimento
+racconta la discesa: la scala, il corridoio, lo squittio, gli occhi rossi nel
+buio e i topi che escono dai buchi nei muri. Solo dopo l'iniziativa. Topo gigante: classe
 armatura dodici, sette punti ferita, morso con piu' quattro a colpire e danni
 uno d4 piu' due. I topi fuggono quando ne resta solo uno.
 
