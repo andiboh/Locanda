@@ -96,6 +96,10 @@ La stessa chiave serve al pulsante **Parla** del telefono quando il browser non 
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
 microfono funziona solo da un indirizzo https (il tunnel), non da `http://192.168...`.
+Con la stessa chiave compare anche la **voce Gemini**, che recita: il narratore ha la sua
+voce (Fenrir, cambiabile con `LOCANDA_VOCE_MASTER`) e ogni personaggio riceve la sua la
+prima volta che parla. Il modello si cambia con `LOCANDA_MODELLO_VOCE` (di base
+`gemini-3.8-flash-tts`).
 
 Poi:
 

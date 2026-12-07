@@ -7,6 +7,9 @@
 //   le voci italiane piu' naturali, Chrome ha "Google italiano".
 // - "a_consumo": la voce di Google, chiesta pezzo per pezzo al nostro server,
 //   che ha la chiave. Se Google non risponde, si ripiega sulla voce gratis.
+// - "gemini": the Gemini voice (app/gemini_voice.py), asked the same way, but
+//   one paragraph at a time: the server gives the narrator's voice to the
+//   story and each character's own voice to their lines ("Nome: «...»").
 //
 // Tre accorgimenti:
 // 1. Il testo si divide in frasi. Chrome interrompe le letture lunghe dopo
@@ -118,6 +121,14 @@ const narratore = (() => {
       taglio = resto.length;
     }
     for (const c of confini) if (c > taglio && c <= massimo) taglio = c;
+    // Gemini: never past the end of a paragraph, so a piece is all narrator or
+    // all one character, and the server can give it the right voice.
+    if (s.gemini) {
+      const fineParagrafo = /\n+/g;
+      fineParagrafo.lastIndex = Math.max(resto.search(/\S/), 0);
+      const a = fineParagrafo.exec(resto);
+      if (a && a.index + a[0].length < taglio) taglio = a.index + a[0].length;
+    }
     const pezzo = { inizio: s.queued, lunghezza: taglio, testo: resto.slice(0, taglio).trim() };
     s.queued += taglio;
     return pezzo;
@@ -274,7 +285,7 @@ const narratore = (() => {
     whenDone = fatto;
     story = {
       text: testo, final: completo, queued: 0, read: 0, busy: false, prossimo: null,
-      google: modo === "a_consumo", done: false, muto: false,
+      google: modo === "a_consumo" || modo === "gemini", gemini: modo === "gemini", done: false, muto: false,
     };
     leggiCoda(story);
   }

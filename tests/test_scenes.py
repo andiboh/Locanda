@@ -192,8 +192,8 @@ def test_the_bill_of_the_fifth_of_december_gets_the_scene_columns():
                                      encoding="utf-8")
     campagne.registra_costo_serata("quinta", 2, "pieno", {"chiamate": 1, "dollari": 0.01})
     table = [line for line in campagne.leggi_testo("quinta", "costi.md").splitlines() if line.startswith("|")]
-    assert len(table) == 4 and all(line.count("|") == 14 for line in table)
-    assert "| 0.0000 |  |  | 900 | 0.2670 |" in table[2]
+    assert len(table) == 4 and all(line.count("|") == 15 for line in table)
+    assert "| 0.0000 |  |  | 900 |  | 0.2670 |" in table[2]
 
 
 def test_the_master_knows_the_pictures_of_the_story(client):

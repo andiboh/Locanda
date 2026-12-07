@@ -13,7 +13,7 @@ import secrets
 from dataclasses import dataclass, field
 
 from app import ranges
-from app import bots as bot_players, campagne, evening_comic, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, evening_comic, gemini_voice, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -33,11 +33,16 @@ TEMI = {
 # Chi legge ad alta voce il racconto del master sulla TV: nessuno (si legge e
 # basta), la voce del browser (gratis) o quella di Google (a consumo, solo se
 # nel file .env c'e' la sua chiave). Ogni campagna ricorda la sua scelta.
+# The Gemini voice (app/gemini_voice.py) acts the story: a voice for the
+# narrator and one for each character. It needs GEMINI_API_KEY.
 VOCI = {
     "nessuna": "senza voce",
     "gratis": "voce gratis",
     "a_consumo": "voce Google",
+    "gemini": "voce Gemini",
 }
+# The voices that cost: never in a game without AI.
+PAID_VOICES = ("a_consumo", "gemini")
 
 # How the TV shows the story, chosen in the game settings or with the "Vista"
 # button in the corner, also during the game. The names are what the TV shows.
@@ -49,9 +54,8 @@ STORY_VIEWS = {
 
 
 def voci_disponibili() -> dict:
-    if voce_google.disponibile():
-        return VOCI
-    return {k: v for k, v in VOCI.items() if k != "a_consumo"}
+    ready = {"a_consumo": voce_google.disponibile(), "gemini": gemini_voice.available()}
+    return {k: v for k, v in VOCI.items() if ready.get(k, True)}
 
 
 log = logging.getLogger("locanda.stanze")
@@ -103,7 +107,7 @@ def costi_vuoti() -> dict:
     # Gemini, the characters read by the Google voice.
     return {"input": 0, "scrittura_cache": 0, "lettura_cache": 0, "output": 0, "chiamate": 0, "dollari": 0.0,
             "caratteri_voce": 0, "ritratti": 0, "dollari_ritratti": 0.0, "ascolti": 0, "dollari_ascolto": 0.0,
-            "scene": 0, "dollari_scene": 0.0}
+            "scene": 0, "dollari_scene": 0.0, "dollari_voce": 0.0}
 
 
 @dataclass
@@ -128,6 +132,9 @@ class Stanza:
     # default, Pieraldo the innkeeper when Claude is the master (app/innkeeper.py).
     master_name: str = ""
     voce: str = "gratis"
+    # The Gemini voice of every character who has spoken: {"Mastro Oreste": "Algenib"}.
+    # Chosen the first time they speak, kept for the whole campaign.
+    npc_voices: dict = field(default_factory=dict)
     # I dadi: "virtuali" (li tira la Locanda) o "fisici" (dadi veri sul tavolo:
     # il giocatore scrive il numero uscito e la Locanda aggiunge i bonus).
     dadi: str = "virtuali"
@@ -301,6 +308,8 @@ class Stanza:
             theme_chosen=s.get("theme_chosen", s.get("tema", "locanda") != "locanda"),
             master_name=s.get("master_name", ""),
             voce=s.get("voce", "gratis"),
+            npc_voices={str(k): str(v) for k, v in s["npc_voices"].items() if v in gemini_voice.CATALOGUE}
+            if isinstance(s.get("npc_voices"), dict) else {},
             dadi=s.get("dadi", "virtuali"),
             story_view=s.get("story_view", "box") if s.get("story_view") in STORY_VIEWS else "box",
             scene_image=s.get("scene_image") if isinstance(s.get("scene_image"), dict) else None,
@@ -345,7 +354,7 @@ class Stanza:
         """
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
-                      "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
+                      "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "npc_voices", "dadi",
                       "story_view", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_shot", "scene_shot_place", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
@@ -462,6 +471,7 @@ class Stanza:
             "theme_chosen": self.theme_chosen,
             "master_name": self.master_name,
             "voce": self.ai_stash.get("voce", self.voce) if not self.ai and self.voce == "gratis" else self.voce,
+            "npc_voices": self.npc_voices,
             "dadi": self.dadi,
             "story_view": self.story_view,
             "scene_image": self.scene_image,
@@ -518,13 +528,13 @@ class Stanza:
         else:
             self.ai_stash = {"master": self.master, "voce": self.voce}
             self.master = "umano"
-            if self.voce == "a_consumo":
+            if self.voce in PAID_VOICES:
                 self.voce = "gratis"
         self.ai = on
 
     def voices(self) -> dict:
         """The voices this room may use: without AI never the paid one."""
-        return {k: v for k, v in voci_disponibili().items() if self.ai or k != "a_consumo"}
+        return {k: v for k, v in voci_disponibili().items() if self.ai or k not in PAID_VOICES}
 
     def scene_picture(self) -> str | None:
         path = scenes.file_of(self.campagna, self.scene_image)
@@ -594,6 +604,10 @@ class Stanza:
             # Sunset or night laid over a daylight picture (app/scenes.py, tint).
             "scene_tint": scenes.tint(self.scene_image, self.scene_tags),
             "voci": self.voices(),
+            # The cast of the Gemini voice: the narrator, the catalogue, who has which voice.
+            "npc_voices": self.npc_voices,
+            "voice_cast": {"narrator": gemini_voice.narrator_voice(), "catalogue": gemini_voice.CATALOGUE,
+                           "male": list(gemini_voice.MALE_VOICES), "female": list(gemini_voice.FEMALE_VOICES)},
             "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.
             "portraits": portraits.versions(self.campagna),

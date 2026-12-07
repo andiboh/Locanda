@@ -16,6 +16,8 @@ def ambiente_di_prova(monkeypatch, tmp_path):
     # whatever the real date. The tests about seasons choose their own day.
     monkeypatch.setenv("LOCANDA_OGGI", "2026-06-15")
     monkeypatch.setattr(server, "master", None)
+    # No real Google key in the tests: the tests that need one set a fake one.
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(server, "locanda", server.Locanda())
     # Pieraldo's default faces (esempi/pieraldo/) stay out of the tests: a room
     # without portraits must really have none.

@@ -53,60 +53,6 @@
           <strong>Impostazioni della partita</strong>
           <span id="riassunto-impostazioni"></span>
         </button>
-        <!-- Un pop-up sopra la pagina: cosi' si vede subito, anche su un portatile -->
-        <dialog id="impostazioni-tv" class="impostazioni-tv">
-          <h2>Impostazioni della partita</h2>
-          <div id="master-tv" class="master-tv"></div>
-          <div id="difficolta-tv" class="master-tv"></div>
-          <div id="voce-tv" class="master-tv"></div>
-          <div id="dadi-tv" class="master-tv"></div>
-          <div id="tempo-tv" class="master-tv"></div>
-          <!-- How the TV shows the story: dialogue box, cinema or diary -->
-          <div id="vista-tv" class="master-tv"></div>
-          <!-- Pictures of the places, painted by Google and kept in a shared library -->
-          <div id="scene-tv" class="master-tv"></div>
-          <!-- Comic portraits: made once with Google, saved in the campaign -->
-          <details id="ritratti-tv" class="ritratti-tv">
-            <summary>Ritratti a fumetto</summary>
-            <p id="ritratti-avviso" class="tenue piccolo"></p>
-            <div id="ritratti-elenco" class="ritratti-elenco"></div>
-            <form id="ritratto-modulo" class="ritratto-modulo" hidden>
-              <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
-              <label>Com'è fatto <textarea id="ritratto-descrizione" rows="4" maxlength="2000"
-                placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
-              <p id="ritratto-conta" class="tenue piccolo conta-caratteri" aria-live="polite"></p>
-              <label>Un'immagine, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
-              <label id="ritratto-uso-riga" hidden>Che cosa farne
-                <select id="ritratto-uso">
-                  <option value="volto">Una foto: il ritratto le somiglia</option>
-                  <option value="disegno">Un disegno: ridisegnalo nello stile della Locanda</option>
-                  <option value="carica">Usala così com'è, gratis</option>
-                </select>
-              </label>
-              <div class="pulsanti-ritratto">
-                <button type="submit" id="ritratto-crea">Crea il ritratto</button>
-                <button type="button" class="secondario" id="ritratto-annulla">Annulla</button>
-              </div>
-              <p id="ritratto-stato" class="tenue piccolo" aria-live="polite"></p>
-            </form>
-          </details>
-          <button id="chiudi-impostazioni" type="button">Fatto</button>
-        </dialog>
-        <!-- The new portrait, big, before it becomes the one everybody sees -->
-        <dialog id="anteprima-ritratto" class="anteprima-ritratto">
-          <p id="anteprima-titolo" class="anteprima-titolo"></p>
-          <figure class="ritratto ritratto-grande" id="anteprima-cornice"><img id="anteprima-immagine" alt="Il ritratto scelto"></figure>
-          <!-- Every version made for this name, newest first: nothing is lost -->
-          <div id="anteprima-versioni" class="anteprima-versioni" role="group" aria-label="Tutte le versioni"></div>
-          <p class="tenue piccolo" id="anteprima-stato" aria-live="polite"></p>
-          <div class="pulsanti-ritratto">
-            <button type="button" id="anteprima-tieni">Tieni questo</button>
-            <button type="button" class="secondario" id="anteprima-rifai">Rifallo</button>
-            <button type="button" class="secondario" id="anteprima-modifica">Cambia la descrizione</button>
-            <button type="button" class="secondario" id="anteprima-butta">Butta questa</button>
-            <button type="button" class="secondario" id="anteprima-scarta">Chiudi</button>
-          </div>
-        </dialog>
         <button id="inizia-ora" class="secondario" hidden>Iniziate senza aspettare gli altri</button>
       </div>
       <div class="attesa-colonna">
@@ -216,12 +162,88 @@
     <p id="fine-ritorno" class="tenue piccolo">Torniamo alla pagina iniziale...</p>
   </div>
 
+  <!-- The settings of the game: a pop-up over the page, in three tabs, so
+       that no list is long. Outside the waiting room, so the gear button in
+       the corner opens it during the game too. -->
+  <dialog id="impostazioni-tv" class="impostazioni-tv" aria-labelledby="titolo-impostazioni">
+    <h2 id="titolo-impostazioni">Impostazioni della partita</h2>
+    <div class="schede-impostazioni" role="tablist" aria-label="Gruppi di impostazioni">
+      <button type="button" role="tab" id="scheda-partita" aria-controls="pannello-partita" data-scheda="partita">Partita</button>
+      <button type="button" role="tab" id="scheda-racconto" aria-controls="pannello-racconto" data-scheda="racconto">Racconto e voce</button>
+      <button type="button" role="tab" id="scheda-immagini" aria-controls="pannello-immagini" data-scheda="immagini">Immagini</button>
+    </div>
+    <!-- Who plays the master and how: chosen before starting -->
+    <section id="pannello-partita" class="pannello-impostazioni" role="tabpanel" aria-labelledby="scheda-partita" data-scheda="partita">
+      <div id="master-tv" class="master-tv"></div>
+      <div id="difficolta-tv" class="master-tv"></div>
+      <p id="nota-bloccate" class="tenue piccolo nota-impostazioni" hidden>Master e difficoltà si scelgono prima di cominciare.</p>
+      <div id="dadi-tv" class="master-tv"></div>
+      <div id="tempo-tv" class="master-tv"></div>
+    </section>
+    <!-- How the story is told: on the screen and aloud -->
+    <section id="pannello-racconto" class="pannello-impostazioni" role="tabpanel" aria-labelledby="scheda-racconto" data-scheda="racconto" hidden>
+      <!-- How the TV shows the story: dialogue box, cinema or diary -->
+      <div id="vista-tv" class="master-tv"></div>
+      <div id="voce-tv" class="master-tv"></div>
+      <p id="nota-voce" class="tenue piccolo nota-impostazioni"></p>
+      <!-- The cast of the Gemini voice: the narrator and every character who has spoken -->
+      <div id="voci-tv" class="voci-tv" hidden></div>
+    </section>
+    <!-- Pictures: the places painted by Google, the comic portraits -->
+    <section id="pannello-immagini" class="pannello-impostazioni" role="tabpanel" aria-labelledby="scheda-immagini" data-scheda="immagini" hidden>
+      <!-- Pictures of the places, painted by Google and kept in a shared library -->
+      <div id="scene-tv" class="master-tv"></div>
+      <!-- Comic portraits: made once with Google, saved in the campaign -->
+      <div id="ritratti-tv" class="ritratti-tv">
+        <h3>Ritratti a fumetto</h3>
+        <p id="ritratti-avviso" class="tenue piccolo"></p>
+        <div id="ritratti-elenco" class="ritratti-elenco"></div>
+        <form id="ritratto-modulo" class="ritratto-modulo" hidden>
+          <label>Nome <input id="ritratto-nome" maxlength="60" required></label>
+          <label>Com'è fatto <textarea id="ritratto-descrizione" rows="4" maxlength="2000"
+            placeholder="Per esempio: anziana sorridente con gli occhiali e un grembiule a fiori"></textarea></label>
+          <p id="ritratto-conta" class="tenue piccolo conta-caratteri" aria-live="polite"></p>
+          <label>Un'immagine, se volete <input id="ritratto-foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label id="ritratto-uso-riga" hidden>Che cosa farne
+            <select id="ritratto-uso">
+              <option value="volto">Una foto: il ritratto le somiglia</option>
+              <option value="disegno">Un disegno: ridisegnalo nello stile della Locanda</option>
+              <option value="carica">Usala così com'è, gratis</option>
+            </select>
+          </label>
+          <div class="pulsanti-ritratto">
+            <button type="submit" id="ritratto-crea">Crea il ritratto</button>
+            <button type="button" class="secondario" id="ritratto-annulla">Annulla</button>
+          </div>
+          <p id="ritratto-stato" class="tenue piccolo" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+    <button id="chiudi-impostazioni" type="button">Fatto</button>
+  </dialog>
+  <!-- The new portrait, big, before it becomes the one everybody sees -->
+  <dialog id="anteprima-ritratto" class="anteprima-ritratto">
+    <p id="anteprima-titolo" class="anteprima-titolo"></p>
+    <figure class="ritratto ritratto-grande" id="anteprima-cornice"><img id="anteprima-immagine" alt="Il ritratto scelto"></figure>
+    <!-- Every version made for this name, newest first: nothing is lost -->
+    <div id="anteprima-versioni" class="anteprima-versioni" role="group" aria-label="Tutte le versioni"></div>
+    <p class="tenue piccolo" id="anteprima-stato" aria-live="polite"></p>
+    <div class="pulsanti-ritratto">
+      <button type="button" id="anteprima-tieni">Tieni questo</button>
+      <button type="button" class="secondario" id="anteprima-rifai">Rifallo</button>
+      <button type="button" class="secondario" id="anteprima-modifica">Cambia la descrizione</button>
+      <button type="button" class="secondario" id="anteprima-butta">Butta questa</button>
+      <button type="button" class="secondario" id="anteprima-scarta">Chiudi</button>
+    </div>
+  </dialog>
+
   <button id="chiudi" class="secondario chiudi-sessione">Chiudi la sessione</button>
 
   <div class="scelta-tema">
     <div id="elenco-temi" class="elenco-temi" hidden></div>
     <div class="pulsanti-angolo">
       <button class="secondario" data-musica>Musica</button>
+      <button id="impostazioni-angolo" class="secondario" aria-haspopup="dialog" aria-label="Impostazioni della partita" title="Impostazioni della partita" hidden>⚙</button>
       <button id="voce-angolo" class="secondario">Voce</button>
       <button id="vista-angolo" class="secondario" hidden>Vista</button>
       <button id="apri-temi" class="secondario" aria-expanded="false">Tema</button>
@@ -864,9 +886,12 @@
         b.className = "secondario";
         b.textContent = NOMI_MASTER[chiave];
         b.setAttribute("aria-pressed", stato.master === chiave);
+        b.disabled = stato.iniziata;
         b.addEventListener("click", () => canale.invia({ tipo: "scegli_master", master: chiave }));
         return b;
       }));
+      // During the game the gear opens the settings too: master and difficulty stay visible, locked.
+      document.getElementById("nota-bloccate").hidden = !stato.iniziata;
 
       const bloccoMaster = document.getElementById("blocco-qr-master");
       bloccoMaster.hidden = stato.master !== "umano";
@@ -883,6 +908,7 @@
           b.className = "secondario";
           b.textContent = nome;
           b.setAttribute("aria-pressed", stato.difficolta === chiave);
+          b.disabled = stato.iniziata;
           b.addEventListener("click", () => canale.invia({ tipo: "scegli_difficolta", difficolta: chiave }));
           return b;
         }));
@@ -909,12 +935,98 @@
       // Prima di cominciare la voce si sceglie nelle impostazioni: il pulsante in
       // basso serve solo durante la partita.
       angolo.hidden = !stato.iniziata;
+      document.getElementById("impostazioni-angolo").hidden = !stato.iniziata;
       // Un tocco passa al modo successivo: senza voce, gratis, a consumo.
       const modi = Object.keys(stato.voci);
       angolo.dataset.prossima = modi[(modi.indexOf(stato.voce) + 1) % modi.length];
+      document.getElementById("nota-voce").textContent = NOTE_VOCE[stato.voce] || "";
+      drawVoiceCast(stato);
     }
+
+    // Under the voices, one line on what the chosen one is and what it costs.
+    const NOTE_VOCE = {
+      gratis: "La voce del browser: gratis, e cambia da un computer all'altro.",
+      a_consumo: "Google Chirp 3 HD: un milione di caratteri gratis al mese, una serata ne usa circa centomila.",
+      gemini: "Gemini recita: Pieraldo ha la sua voce e ogni personaggio la sua. Circa 1,3 centesimi al minuto di voce (2,7 dal 2027).",
+    };
+
+    // The cast of the Gemini voice: the narrator, and the voice each character
+    // got the first time they spoke. A voice can be changed here by hand.
+    let castSignature = null;
+    function drawVoiceCast(stato) {
+      const box = document.getElementById("voci-tv");
+      box.hidden = stato.voce !== "gemini" || !stato.voice_cast;
+      if (box.hidden) { castSignature = null; return; }
+      const cast = stato.voice_cast;
+      const voices = stato.npc_voices || {};
+      // Drawn again only when something changed: a menu being used stays open.
+      const signature = JSON.stringify([stato.master_name, cast.narrator, voices]);
+      if (signature === castSignature) return;
+      castSignature = signature;
+      const describe = (v) => `${v} (${cast.catalogue[v] || "voce"})`;
+      const narrator = document.createElement("p");
+      narrator.className = "voce-narratore";
+      narrator.textContent = `${stato.master_name || "Il narratore"}: ${describe(cast.narrator)}`;
+      const title = document.createElement("h3");
+      title.textContent = "Voci dei personaggi";
+      const names = Object.keys(voices).sort((a, b) => a.localeCompare(b, "it"));
+      const rows = names.map((name) => {
+        const label = document.createElement("label");
+        label.className = "voce-personaggio";
+        const who = document.createElement("span");
+        who.textContent = name;
+        const menu = document.createElement("select");
+        for (const [group, list] of [["Maschili", cast.male], ["Femminili", cast.female]]) {
+          const optgroup = document.createElement("optgroup");
+          optgroup.label = group;
+          for (const v of list) optgroup.append(new Option(describe(v), v, false, voices[name] === v));
+          menu.append(optgroup);
+        }
+        menu.addEventListener("change", () => canale.invia({ tipo: "voce_personaggio", nome: name, voce: menu.value }));
+        label.append(who, menu);
+        return label;
+      });
+      if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "tenue piccolo";
+        empty.textContent = "Ogni personaggio riceve una voce la prima volta che parla, e la tiene per tutta la campagna.";
+        rows.push(empty);
+      }
+      box.replaceChildren(narrator, title, ...rows);
+    }
+
+    // The settings in three tabs. The pop-up opens again on the last tab used.
     const finestraImpostazioni = document.getElementById("impostazioni-tv");
-    document.getElementById("apri-impostazioni").addEventListener("click", () => finestraImpostazioni.showModal());
+    const schedeImpostazioni = [...finestraImpostazioni.querySelectorAll('[role="tab"]')];
+    let schedaAperta = "partita";
+    function mostraScheda(nome) {
+      schedaAperta = nome;
+      for (const tab of schedeImpostazioni) {
+        const scelta = tab.dataset.scheda === nome;
+        tab.setAttribute("aria-selected", scelta);
+        tab.tabIndex = scelta ? 0 : -1;
+      }
+      for (const pannello of finestraImpostazioni.querySelectorAll('[role="tabpanel"]')) {
+        pannello.hidden = pannello.dataset.scheda !== nome;
+      }
+    }
+    schedeImpostazioni.forEach((tab, i) => {
+      tab.addEventListener("click", () => mostraScheda(tab.dataset.scheda));
+      // Left and right arrows move between the tabs, as on every tab bar.
+      tab.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const next = schedeImpostazioni[(i + (e.key === "ArrowRight" ? 1 : schedeImpostazioni.length - 1)) % schedeImpostazioni.length];
+        mostraScheda(next.dataset.scheda);
+        next.focus();
+      });
+    });
+    function apriImpostazioni() {
+      mostraScheda(schedaAperta);
+      finestraImpostazioni.showModal();
+    }
+    mostraScheda("partita");
+    document.getElementById("apri-impostazioni").addEventListener("click", apriImpostazioni);
+    document.getElementById("impostazioni-angolo").addEventListener("click", apriImpostazioni);
     document.getElementById("chiudi-impostazioni").addEventListener("click", () => finestraImpostazioni.close());
     // Un clic fuori dalla finestra la chiude, come il pulsante Fatto.
     finestraImpostazioni.addEventListener("click", (e) => {
@@ -1534,8 +1646,11 @@
         if (messaggio.ascolti > 0) {
           conto.push(`Le azioni ascoltate da Google (${messaggio.ascolti}): ${soldi(messaggio.costo_ascolto || 0)}.`);
         }
+        if (messaggio.costo_voce > 0) {
+          conto.push(`La voce di Gemini: ${soldi(messaggio.costo_voce)}.`);
+        }
         document.getElementById("fine-costo").textContent = conto.join(" ");
-        if (messaggio.caratteri_voce > 0) {
+        if (messaggio.caratteri_voce > 0 && !(messaggio.costo_voce > 0)) {
           // La voce di Google e' gratis fino a un milione di caratteri al mese.
           document.getElementById("fine-costo").textContent +=
             ` La voce di Google ha letto ${messaggio.caratteri_voce.toLocaleString("it-IT")} caratteri.`;

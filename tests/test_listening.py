@@ -103,7 +103,7 @@ def test_the_bill_has_a_column_for_each_service():
     campagne.registra_costo_serata("conti", 1, "economico", costi)
     text = campagne.leggi_testo("conti", "costi.md")
     assert "| Dollari master | Ritratti | Dollari ritratti |" in text
-    assert "| 1 | economico | 46 | 0.2100 | 2 | 0.1340 | 5 | 0.0012 | 0 | 0.0000 | 30000 | 0.3452 |" in text
+    assert "| 1 | economico | 46 | 0.2100 | 2 | 0.1340 | 5 | 0.0012 | 0 | 0.0000 | 30000 | 0.0000 | 0.3452 |" in text
 
 
 def test_an_old_bill_gets_the_new_columns():
@@ -118,4 +118,4 @@ def test_an_old_bill_gets_the_new_columns():
     assert table[0].startswith("| Data | Sessione | Master | Chiamate | Dollari master |")
     assert len(table) == 4                                   # header, separator, old row, new row
     assert all(line.count("|") == table[0].count("|") for line in table)
-    assert "| 04/12/2026 | 1 | economico | 46 | 0.3600 |  |  |  |  |  |  |  | 0.3600 |" in table[2]
+    assert "| 04/12/2026 | 1 | economico | 46 | 0.3600 |  |  |  |  |  |  |  |  | 0.3600 |" in table[2]

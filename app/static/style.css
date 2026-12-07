@@ -306,11 +306,36 @@ button.piccolo[aria-pressed="false"] { opacity: 0.45; border-color: var(--bordo)
 }
 .impostazioni-partita { display: grid; gap: 0.1em; margin: 0.6em auto 0; font-size: 0.75em; padding: 0.5em 1.2em; }
 .impostazioni-partita span { font-size: 0.8em; opacity: 0.85; }
-.impostazioni-tv { gap: 0.6em; max-width: min(92vw, 40em); max-height: 88vh; overflow: auto;
+.impostazioni-tv { gap: 0.6em; width: min(92vw, 40em); max-width: min(92vw, 40em); max-height: 88vh; overflow: auto;
   background: var(--pannello); color: var(--testo); border: 1px solid var(--bordo); border-radius: 12px; padding: 1.2em 1.4em; }
 .impostazioni-tv[open] { display: grid; }
+/* Outside the page of the TV since 7/12 (so it opens during the game too):
+   the same size of letters it had inside the waiting room. */
+.impostazioni-tv, .anteprima-ritratto { font-size: clamp(17px, 1.8vw, 37px); }
 .impostazioni-tv::backdrop { background: rgba(0, 0, 0, 0.6); }
 .impostazioni-tv h2 { margin: 0; font-size: 1.1em; }
+/* The three tabs of the settings: big, easy to touch, the open one lit. */
+.schede-impostazioni { display: flex; gap: 0.3em; border-bottom: 1px solid var(--bordo); }
+.schede-impostazioni [role="tab"] { flex: 1; font-size: 0.75em; padding: 0.6em 0.8em; border-radius: 8px 8px 0 0;
+  background: transparent; color: var(--testo); border: 1px solid transparent; border-bottom: none; opacity: 0.75; }
+.schede-impostazioni [role="tab"][aria-selected="true"] { background: var(--accento); color: var(--su-accento);
+  opacity: 1; font-weight: 600; }
+/* The same height for every tab, so the pop-up does not jump: a long tab scrolls inside. */
+.impostazioni-tv[open] { height: min(88vh, 34em); grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
+.pannello-impostazioni { display: grid; gap: 0.7em; align-content: start; overflow-y: auto; padding-right: 0.3em; }
+#chiudi-impostazioni { font-size: 0.8em; padding: 0.4em 1.6em; }
+.ritratti-tv button { font-size: 0.85em; padding: 0.35em 0.9em; }
+.pannello-impostazioni[hidden] { display: none; }
+.pannello-impostazioni h3 { margin: 0.3em 0 0; font-size: 0.8em; color: var(--accento); }
+.nota-impostazioni { margin: -0.3em 0 0; text-align: center; font-size: 0.6em; }
+.master-tv button:disabled { opacity: 0.45; cursor: not-allowed; }
+.master-tv button[aria-pressed="true"]:disabled { opacity: 0.8; }
+/* The cast of the Gemini voice: one row per character, with its voice. */
+.voci-tv { display: grid; gap: 0.4em; font-size: 0.7em; }
+.voci-tv[hidden] { display: none; }
+.voce-narratore { margin: 0; text-align: center; }
+.voce-personaggio { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; }
+.voce-personaggio select { font: inherit; padding: 0.2em 0.4em; max-width: 60%; }
 #chiudi-impostazioni { justify-self: end; }
 .tv .attesa p { margin: 0.4em 0; }
 .tv .attesa .titolo-attesa { font-size: 1.3em; color: var(--accento); }
@@ -822,7 +847,7 @@ body:has(main.tv) .strato-sfondo svg, body:has(main.tv) .strato-sfondo .scena-di
 .voce.master .battuta.narratore ~ .battuta.narratore .ritratto { visibility: hidden; height: 0; }
 /* Portraits in the TV settings */
 .ritratti-tv { font-size: 0.75em; }
-.ritratti-tv summary { cursor: pointer; color: var(--accento); }
+.ritratti-tv h3 { margin: 0.3em 0; font-size: 1em; color: var(--accento); }
 .ritratti-elenco { display: grid; gap: 0.4em; margin: 0.5em 0; }
 .riga-ritratto { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.6em; }
 .riga-ritratto .ritratto { --r: 2.4em; }
