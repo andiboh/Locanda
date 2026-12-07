@@ -783,6 +783,10 @@ class Master:
         # The story goes to the TV while it is written (app/story_stream.py).
         # The caller closes the last piece: it is the one with the "Tocca a" line.
         stanza.live = LiveStory(stanza, notifica)
+        # The instructions are written once per turn and stay the same until it ends:
+        # the reasoning of this turn is signed together with them (see without_old_thinking).
+        stanza.turn_system = sistema(stanza)
+        stanza.master_turn_start = inizio
         try:
             return await self._giri(stanza, notifica)
         except Exception:
@@ -792,6 +796,8 @@ class Master:
             await stanza.live.drop()
             stanza.live = None
             raise
+        finally:
+            stanza.turn_system, stanza.master_turn_start = None, None
 
     async def _chiama(self, stanza: Stanza, messaggi: list, live: LiveStory | None = None, **altro):
         modello = MODELLI.get(stanza.master, MODELLI["pieno"])
@@ -802,9 +808,9 @@ class Master:
         parametri = dict(
             model=modello,
             max_tokens=16000,
-            system=sistema(stanza),
+            system=stanza.turn_system or sistema(stanza),
             tools=strumenti(stanza),
-            messages=messaggi,
+            messages=without_old_thinking(messaggi, stanza.master_turn_start),
             thinking={"type": "adaptive"},
             output_config={"effort": EFFORT},
             cache_control={"type": "ephemeral"},
@@ -957,6 +963,30 @@ class Master:
         messaggi = [*stanza.storia, {"role": "user", "content": RICHIESTA_RIASSUNTO}]
         _, contenuto = await self._chiama(stanza, messaggi, tool_choice={"type": "none"})
         return testo_di(contenuto)
+
+
+def without_old_thinking(messages: list, keep_from: int | None = None) -> list:
+    """The conversation to send, without the reasoning of the turns already finished.
+
+    Every thinking block carries a signature bound to the instructions (system)
+    it was written with. Those instructions can change between one turn and the
+    next (a new player, a new painted place, a server restart), and then the
+    API refuses the whole request. The reasoning of a finished turn is not
+    needed any more, so it does not travel. Only the turn in progress (from
+    keep_from on) keeps it: in the middle of a tool call the API wants it back
+    exactly as it was. Nothing is changed in the saved story.
+    """
+    keep_from = len(messages) if keep_from is None else keep_from
+    sent = []
+    for i, message in enumerate(messages):
+        content = message.get("content")
+        if i >= keep_from or message.get("role") != "assistant" or not isinstance(content, list):
+            sent.append(message)
+            continue
+        kept = [b for b in content if b.get("type") not in ("thinking", "redacted_thinking")]
+        # An answer made only of reasoning would be empty: the API does not accept it.
+        sent.append({**message, "content": kept or [{"type": "text", "text": "..."}]})
+    return sent
 
 
 # The tools that show dice on the screens: they wait for the voice.

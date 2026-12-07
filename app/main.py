@@ -1928,6 +1928,27 @@ async def turn_timer(stanza: Stanza, serial: int) -> None:
     avvia_in_sottofondo(turno_master(stanza))
 
 
+# How many of the master's last pages go into a summary made without AI.
+FALLBACK_PAGES = 6
+
+
+def summary_without_ai(stanza: Stanza) -> str:
+    """The summary of the session when the master cannot write it.
+
+    No AI: the last pages the master told, as they were, plus the hit points.
+    Plain, but enough for the master of the next session to start again.
+    """
+    pages = [v["testo"].strip() for v in stanza.diario
+             if v.get("tipo") == "master" and str(v.get("testo") or "").strip()][-FALLBACK_PAGES:]
+    lines = ["Riassunto automatico: il master non ha potuto scriverlo. Ecco gli ultimi momenti raccontati."]
+    lines.extend(pages or ["(Nessun racconto salvato in questa sessione.)"])
+    states = [f"{p['nome']}: {p.get('pf', '?')} punti ferita su {p.get('pf_max', '?')}"
+              for k, p in stanza.personaggi.items() if k in stanza.chi_al_tavolo()]
+    if states:
+        lines.append("Stato dei personaggi: " + "; ".join(states) + ".")
+    return "\n\n".join(lines)
+
+
 async def chiudi_sessione(stanza: Stanza) -> None:
     """Fine serata: il master scrive il riassunto e la sessione dopo riparte da li'.
 
@@ -1955,13 +1976,15 @@ async def chiudi_sessione(stanza: Stanza) -> None:
             claude = master_di(stanza)
             testo = await claude.riassunto(stanza) if claude is not None else ""
         except Exception:
+            # The evening must close anyway: a summary made by the code, from the
+            # last pages of the story, so the next session still knows where it was.
             log.exception("Il master non ha scritto il riassunto")
-            await imposta_al_lavoro(stanza, False)
+            testo = summary_without_ai(stanza)
             voce = {"tipo": "sistema", "autore": "Locanda",
-                    "testo": "Il master non riesce a scrivere il riassunto. La sessione resta aperta: riprovate."}
+                    "testo": "Il master non riesce a scrivere il riassunto: la Locanda salva gli ultimi "
+                             "momenti della storia e chiude la sessione."}
             stanza.annota(voce)
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
-            return
         campagne.aggiungi_riassunto(
             stanza.campagna, stanza.sessione, testo or "Sessione chiusa senza riassunto del master.")
         # The comic of the evening, from the log of the session: edited by the
