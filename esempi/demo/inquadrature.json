@@ -1,0 +1,55 @@
+{
+  "id": "demo-valfonda",
+  "nota": "Le inquadrature della demo, scritte leggendo tutta l'avventura. Le immagini si dipingono una volta sola, in silenzio, mentre il locandiere racconta e si scelgono i personaggi, e restano in campagne/_locanda/inquadrature/demo-valfonda/. Il master le richiama con [scena: nome]. Vedi app/shots.py.",
+  "inquadrature": [
+    {
+      "nome": "cappella-esterno",
+      "quando": "all'inizio, il gruppo e' davanti alla cappella poco prima di mezzanotte",
+      "ambiente": "villaggio",
+      "momento": "notte",
+      "descrizione": "Fuori, di notte. Una piccola cappella di pietra grigia con un campanile stretto e una campana di bronzo appena visibile nella cella, sul fianco di una valle stretta di montagna. Sotto, in fondo alla valle, i tetti innevati di un villaggio di pastori con poche finestre accese. Neve leggera a terra, un sentiero di pietre che sale alla porta di legno della cappella, socchiusa. Luna piena dietro il campanile, cielo blu profondo con stelle. Atmosfera di mistero gentile, da fiaba d'inverno, non paurosa."
+    },
+    {
+      "nome": "navata-altare",
+      "quando": "appena entrati nella cappella: la navata vuota e l'altare",
+      "ambiente": "tempio",
+      "momento": "notte",
+      "descrizione": "Dentro la cappella, di notte. Una navata piccola e spoglia, con poche panche di legno storte e muri di pietra. In fondo un altare semplice di pietra chiara, con una tovaglia consumata e due candele spente. La luce entra fredda e azzurra dalla luna attraverso una finestrella alta e illumina la polvere sul pavimento, dove si vede una fila di impronte piccole, come di un bambino, che va verso l'altare. In alto, nell'ombra, la corda della campana tagliata che pende corta dal soffitto. Silenzio e polvere che brilla nella luce."
+    },
+    {
+      "nome": "botola-chiavistello",
+      "quando": "quando qualcuno guarda dietro o sotto l'altare e trova la botola",
+      "ambiente": "tempio",
+      "momento": "notte",
+      "descrizione": "Dentro la cappella, vista da vicino e dall'alto: il pavimento di pietra subito dietro l'altare. Una botola quadrata di assi di legno scuro, rinforzata con ferro, chiusa da un grosso chiavistello arrugginito. Le piccole impronte nella polvere arrivano fino al bordo della botola. Accanto, qualche petalo secco di fiore di campo. Luce di luna e di una lanterna calda appoggiata a terra, ombre lunghe."
+    },
+    {
+      "nome": "corridoio-topi",
+      "quando": "scena due: scesi dalla botola, il corridoio umido sotto la cappella",
+      "ambiente": "sotterraneo",
+      "momento": "notte",
+      "descrizione": "Sottoterra. Una scala di pietra consumata scende in un corridoio stretto con il soffitto a volta, muri di pietra umidi e lucidi, pozzanghere sul pavimento, radici che pendono dal soffitto. In basso lungo i muri ci sono tanti piccoli buchi scuri e ossicini rosicchiati, come una tana. La luce calda di una lanterna arriva dalla scala alle spalle di chi guarda e si perde nel buio in fondo."
+    },
+    {
+      "nome": "porta-tre-campane",
+      "quando": "scena tre: la porta di pietra con le tre piccole campane",
+      "ambiente": "sotterraneo",
+      "momento": "notte",
+      "descrizione": "Sottoterra, in fondo al corridoio. Una grande porta di pietra intagliata, chiusa, incassata nella roccia. Davanti, appese a un ferro battuto, tre piccole campane di bronzo in fila: sulla prima e' incisa una luna, sulla seconda un sole, sulla terza una stella, ben visibili. Sopra la porta una fascia di simboli scolpiti e consumati, senza lettere leggibili. Brina sottile sulle pietre del soffitto. Luce calda di lanterna da sinistra."
+    },
+    {
+      "nome": "tomba-erminio",
+      "quando": "scena quattro: la cripta con la tomba del campanaro",
+      "ambiente": "sotterraneo",
+      "momento": "notte",
+      "descrizione": "Una piccola cripta rotonda sotto la cappella, con il soffitto basso a volta. Al centro una tomba semplice di pietra, senza decorazioni, con sopra una piccola campanella di bronzo scolpita nella pietra. Sulla tomba mazzetti di fiori di campo, alcuni secchi e alcuni freschissimi. Una luce pallida e azzurrina, fredda ma dolce, galleggia nell'aria sopra la tomba come nebbia luminosa. Malinconia gentile, nessuna paura."
+    },
+    {
+      "nome": "campanile-mezzogiorno",
+      "quando": "l'epilogo: il giorno dopo, la campana suona a mezzogiorno",
+      "ambiente": "villaggio",
+      "momento": "giorno",
+      "descrizione": "Fuori, a mezzogiorno, in una giornata limpida d'inverno. La stessa cappella di pietra con il campanile, vista dal sentiero, sotto un cielo azzurro e un sole caldo. Sulla porta e lungo il sentiero ghirlande di rami di pino e fiori di campo, nastri colorati, lanterne di carta. La neve si sta sciogliendo e brilla. In fondo alla valle il villaggio con il fumo che esce dai camini. Atmosfera di festa serena e di pace."
+    }
+  ]
+}

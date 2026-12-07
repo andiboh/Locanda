@@ -374,9 +374,13 @@ def allowed(stanza) -> bool:
     return bool(getattr(stanza, "ai", True) and stanza.scene_ai and can_generate())
 
 
-async def show(stanza, title: str, data: dict) -> None:
+async def show(stanza, title: str, data: dict, paint_new: bool = True) -> None:
     """A new place: a picture at once if there is one, else one is painted in the
-    background and arrives on the TV when ready. Nothing waits for it."""
+    background and arrives on the TV when ready. Nothing waits for it.
+
+    paint_new False: the story of this turn already has a shot for the place
+    (app/shots.py), so the library may lend a picture but nothing is painted.
+    """
     tags = tags_of(data, stanza.ambiente, stanza.momento, stanza.weather)
     if tags == stanza.scene_tags and title == stanza.scene_title and stanza.scene_image is not None:
         return  # the same place again: the picture stays, no flicker
@@ -393,7 +397,8 @@ async def show(stanza, title: str, data: dict) -> None:
     # stays on screen while Google paints a new one; without Google it stays
     # for good (better than the drawn background).
     stanza.scene_image = choose(stanza.campagna, title, tags)
-    paint(stanza, force=True)
+    if paint_new:
+        paint(stanza, force=True)
 
 
 def paint(stanza, force: bool = False) -> bool:

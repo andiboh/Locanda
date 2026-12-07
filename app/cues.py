@@ -6,6 +6,8 @@ their line, are not part of the story but directions for the TV:
     [inquadra: sinistra]          the camera slides to that part of the scene
     [momento: stella-spezzata]    a key moment, full screen, like a comic splash page
     [momento: stella-spezzata | CRAC!]   ...with a sound word in big letters
+    [scena: navata-altare]        the picture changes to that shot (app/shots.py)
+    [scena: pozzo | Un pozzo di pietra coperto di edera]   ...a shot made up, with what to paint
 
 Why lines in the text and not tools? A tool runs after the model has finished
 writing the whole message, so the camera would move when the voice has already
@@ -23,7 +25,9 @@ import re
 
 # A direction alone on its line. Bold or italic stars around it are tolerated:
 # models like to decorate.
-CUE_LINE = re.compile(r"^[ \t*_]*\[\s*(inquadra|momento)\s*:\s*([^\]\n]{1,80}?)\s*\][ \t*_]*$", re.IGNORECASE)
+# A scene line can carry a description, so the value can be long.
+CUE_LINE = re.compile(r"^[ \t*_]*\[\s*(inquadra|momento|scena)\s*:\s*([^\]\n]{1,400}?)\s*\][ \t*_]*$",
+                      re.IGNORECASE)
 
 # Where the camera can look. The TV knows the same names (app/static/camera.js).
 CAMERA_SHOTS = ("tutto", "sinistra", "destra", "centro", "alto", "basso", "vicino")
@@ -46,6 +50,11 @@ def _cue(kind: str, value: str) -> dict | None:
     key = slug(name)
     if not key:
         return None
+    if kind.lower() == "scena":
+        cue = {"kind": "scene", "name": key}
+        if word.strip():
+            cue["description"] = " ".join(word.split())[:400]
+        return cue
     cue = {"kind": "moment", "name": key}
     if word.strip():
         cue["word"] = word.strip()[:20]

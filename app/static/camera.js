@@ -56,6 +56,48 @@ const Camera = (() => {
   };
 })();
 
+// The shots: [scena: navata-altare] in the story (app/shots.py). When the
+// voice gets there, the picture of that shot replaces the picture of the
+// place, until the next shot or until the group moves to a new place. If the
+// picture is still being painted, the place stays and the shot comes in as
+// soon as a state says it is ready. The phones follow the server's own idea
+// of the shot on screen (stato.scene_shot), which is updated when the story
+// is complete: a little earlier than the voice, and that is fine on a phone.
+const Shot = (() => {
+  let current = null;   // {name, place}
+  let ready = {};
+  let code = "";
+  let place = null;
+  let first = true;
+  let redraw = () => {};
+
+  return {
+    update(stato, room) {
+      code = room;
+      ready = stato.shots || {};
+      place = stato.scena;
+      // A new place: its own picture again.
+      if (current && current.place !== place) current = null;
+      // A TV that (re)connects in the middle of the evening takes the server's shot.
+      if (first && !current && stato.scene_shot) current = { name: stato.scene_shot, place };
+      first = false;
+    },
+    show(name) {
+      if (current && current.name === name) return;
+      current = { name, place };
+      Camera.reset();
+      redraw();
+    },
+    // The address of the picture on screen, or null: then the place's own.
+    picture() {
+      if (!current || ready[current.name] === undefined) return null;
+      return `/api/stanze/${code}/inquadrature/${current.name}?v=${ready[current.name]}`;
+    },
+    onChange(fn) { redraw = fn; },
+    get current() { return current; },
+  };
+})();
+
 const KeyMoment = (() => {
   let page = null, image = null, caption = null, word = null;
   let code = "", images = {};

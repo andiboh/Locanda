@@ -239,10 +239,26 @@
       onCue: (cue, text) => {
         if (cue.kind === "camera") Camera.look(cue.shot);
         else if (cue.kind === "moment") KeyMoment.show(cue, text);
+        else if (cue.kind === "scene") Shot.show(cue.name);
       },
       onCueEnd: (cue) => KeyMoment.hide(cue),
     });
     Camera.attach(document.getElementById("sfondo-scena"));
+    // The background: the shot on screen ([scena: ...]), else the picture of the
+    // place, else the drawing. Drawn again when a state arrives or a shot fires.
+    let lastState = null;
+    function drawBackground(stato) {
+      if (!stato) return;
+      const shot = stato.iniziata ? Shot.picture() : null;
+      mostraSfondo(document.getElementById("sfondo-scena"),
+        stato.iniziata ? stato.ambiente : "locanda",
+        stato.momento, stato.iniziata ? stato.scena : "",
+        // The painted picture of the place, if there is one: else the drawing.
+        shot || (stato.iniziata ? stato.scene_picture : null),
+        // A shot is painted on purpose for its moment: never tinted.
+        shot ? null : stato.scene_tint);
+    }
+    Shot.onChange(() => drawBackground(lastState));
     // The opening: the innkeeper tells the story before the characters, a bigger page at a time.
     const OpeningBox = makeDialogueBox({ pageChars: 300 });
     OpeningBox.attach(document.getElementById("storia-testo"), {
@@ -1302,17 +1318,14 @@
         disegnaTemi(messaggio.stato.temi);
         Comic.update(messaggio.stato, codice);
         KeyMoment.update(messaggio.stato, codice);
+        Shot.update(messaggio.stato, codice);
+        lastState = messaggio.stato;
         // Lo stato completo arriva al collegamento e quando cambia la scena:
         // ridisegniamo il diario da zero per non avere doppioni.
         document.getElementById("scena").textContent = messaggio.stato.scena;
         // Prima di cominciare si e' alla locanda; poi lo sfondo segue la scena.
         // Il titolo fa da seme: la stessa scena e' sempre disegnata uguale.
-        mostraSfondo(document.getElementById("sfondo-scena"),
-          messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
-          messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "",
-          // The painted picture of the place, if there is one: else the drawing.
-          messaggio.stato.iniziata ? messaggio.stato.scene_picture : null,
-          messaggio.stato.scene_tint);
+        drawBackground(messaggio.stato);
         // Snow, rain, embers or fireflies over the background.
         Atmosphere.particlesFor(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");

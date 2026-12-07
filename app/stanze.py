@@ -12,7 +12,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 
-from app import bots as bot_players, campagne, evening_comic, moments, scenes, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, evening_comic, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -144,6 +144,12 @@ class Stanza:
     # The title of the scene the picture belongs to: a new title is a new
     # place, and gets a picture of its own even if its tags are the same.
     scene_title: str = ""
+    # The shot on screen now ([scena: nome] in the story, app/shots.py) and
+    # the place it belongs to: a new place puts the place's picture back.
+    scene_shot: str | None = None
+    scene_shot_place: str = ""
+    # This master turn has a shot: cambia_scena does not paint the place (not saved).
+    shot_this_turn: bool = False
     scene_ai: bool = True
     scene_pending: bool = False
     # A new place arrived while another picture was being painted: when that
@@ -284,6 +290,8 @@ class Stanza:
             scene_tags=s.get("scene_tags") if isinstance(s.get("scene_tags"), dict) else None,
             scene_description=str(s.get("scene_description", "")),
             scene_title=str(s.get("scene_title", "")),
+            scene_shot=str(s["scene_shot"]) if s.get("scene_shot") else None,
+            scene_shot_place=str(s.get("scene_shot_place", "")),
             scene_ai=bool(s.get("scene_ai", True)),
             scene_log=s.get("scene_log") if isinstance(s.get("scene_log"), list) else [],
             storia=storia_coerente(s.get("storia", [])),
@@ -321,7 +329,7 @@ class Stanza:
         nuova = Stanza.da_campagna(self.codice, self.campagna)
         for campo in ("nome_campagna", "personaggi", "sessione", "diario", "scena", "ambiente", "momento", "weather",
                       "mappa", "mappe_proprie", "prossima_mappa", "tema", "theme_chosen", "master_name", "voce", "dadi",
-                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
+                      "story_view", "scene_image", "scene_tags", "scene_description", "scene_title", "scene_shot", "scene_shot_place", "scene_ai", "scene_log", "storia", "novita", "partecipanti", "giocatori_attesi", "master", "difficolta", "iniziata",
                       "conclusa", "prologue_done", "prologue_told", "avventure", "nemici", "costi",
                       "play_mode", "people", "teams", "lineup", "answer_seconds"):
             setattr(self, campo, getattr(nuova, campo))
@@ -443,6 +451,8 @@ class Stanza:
             "scene_tags": self.scene_tags,
             "scene_description": self.scene_description,
             "scene_title": self.scene_title,
+            "scene_shot": self.scene_shot,
+            "scene_shot_place": self.scene_shot_place,
             "scene_ai": self.scene_ai,
             "scene_log": self.scene_log,
             "personaggi": self.personaggi,
@@ -559,6 +569,9 @@ class Stanza:
             "scene_ai_possible": self.ai and scenes.can_generate(),
             "scene_pending": self.scene_pending,
             "scene_variants": scenes.variants(self.scene_tags) if self.scene_tags else 0,
+            # The shots ready for this story, and the one on screen (app/shots.py).
+            "shots": shots.versions(self.campagna),
+            "scene_shot": self.scene_shot if self.scene_shot_place == self.scena else None,
             # Sunset or night laid over a daylight picture (app/scenes.py, tint).
             "scene_tint": scenes.tint(self.scene_image, self.scene_tags),
             "voci": self.voices(),
@@ -666,6 +679,7 @@ class Stanza:
         # A key moment without its image: Gemini paints it (app/moments.py).
         if voce.get("tipo") == "master" and voce.get("cues"):
             moments.paint_missing(self, voce["testo"], voce["cues"], complete=True)
+            shots.on_story(self, voce["testo"], voce["cues"], complete=True)
         self.diario.append(voce)
         del self.diario[:-MAX_DIARIO]
 

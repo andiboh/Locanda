@@ -41,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import accesso, bots, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
-from app import cues as stage, evening_comic, moments, scenes
+from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -482,6 +482,16 @@ def moment_image(codice: str, nome: str):
     found = moments.paths(stanza.campagna) if stanza else {}
     if nome not in found:
         raise HTTPException(status_code=404, detail="Momento non trovato")
+    return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/stanze/{codice}/inquadrature/{nome}")
+def shot_image(codice: str, nome: str):
+    """The picture of a shot (app/shots.py). Only names we know: no paths from outside."""
+    stanza = locanda.trova(codice)
+    found = shots.paths(stanza.campagna) if stanza else {}
+    if nome not in found:
+        raise HTTPException(status_code=404, detail="Inquadratura non trovata")
     return FileResponse(found[nome], headers={"Cache-Control": "max-age=3600"})
 
 
@@ -1288,6 +1298,9 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         stanza.finish_reading(messaggio.get("reading_id"))
         return
     if tipo == "racconta_storia" and prologue.still_to_tell(stanza):
+        # While the story is told and the characters chosen, the story's shots
+        # are painted in the background, unseen (app/shots.py).
+        shots.prepare(stanza)
         # The story before the characters: the TV shows it and reads it aloud.
         text = prologue.read(stanza.campagna)
         if text:
@@ -1297,6 +1310,7 @@ async def messaggio_dalla_tv(stanza: Stanza, messaggio: dict) -> None:
         return
     if tipo == "storia_finita" and prologue.still_to_tell(stanza):
         # Told or skipped: now the phones open the characters.
+        shots.prepare(stanza)
         stanza.prologue_done = True
         stanza.salva()
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
@@ -1669,6 +1683,8 @@ async def avvia_sessione(stanza: Stanza) -> None:
         stanza.teams = squadre.playing(stanza.teams)
     stanza.iniziata = True
     claude = master_di(stanza) is not None
+    if claude:
+        shots.prepare(stanza)  # the later sessions, or a story told without the prologue
     if claude:
         stanza.novita.insert(0, apertura(stanza))
     else:
