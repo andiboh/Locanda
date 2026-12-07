@@ -350,6 +350,8 @@ function makeDialogueBox(options = {}) {
     showStory,
     showAction,
     get empty() { return !story || !story.pages.length; },
+    // On the last page: everything of the story is on screen, or has been.
+    get atEnd() { return !story || story.index >= story.pages.length - 1; },
     paginate,
   };
 }

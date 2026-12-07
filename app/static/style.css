@@ -1043,6 +1043,15 @@ body:has(main.tv.vista-cinema) .sfondo-scena::after { opacity: 0.08; }
   animation: avanti 1.1s ease-in-out infinite;
 }
 @keyframes avanti { 50% { transform: translateY(0.2em); opacity: 0.4; } }
+/* At rest (tv.html, checkRest): the master waits for you, the picture is whole.
+   Only the name tab and a hint stay, on a thin strip. */
+.riquadro { transition: min-height 0.6s ease, padding 0.6s ease, opacity 0.6s ease; }
+.riquadro.a-riposo { min-height: 0; padding-top: 0.2em; padding-bottom: 0.2em; opacity: 0.85; }
+.riquadro.a-riposo .riquadro-ritratto, .riquadro.a-riposo .riquadro-testo,
+.riquadro.a-riposo .riquadro-conta, .riquadro.a-riposo::after { display: none; }
+.riquadro.a-riposo .riquadro-corpo { flex-direction: row; align-items: center; gap: 0.7em; }
+.riquadro.a-riposo .riquadro-corpo::after { content: "Toccate per rileggere"; font-size: 0.65em; color: #5a4636; font-style: italic; }
+.tv.vista-cinema .riquadro.a-riposo .riquadro-corpo::after { color: #c9b38e; }
 
 /* Cinema: black bands above and below the scene, the words as subtitles. */
 body.bande-cinema::before, body.bande-cinema::after {
@@ -1085,10 +1094,11 @@ body.bande-cinema main.tv { position: relative; z-index: 1; }
 @keyframes momento-zoom { from { transform: scale(1.08); } to { transform: scale(1); } }
 /* Without an image the page is see-through: the scene, very close, dark at the edges. */
 .momento-chiave.senza-immagine { background: radial-gradient(ellipse at 50% 55%, transparent 35%, rgba(8, 6, 10, 0.85) 100%); }
+/* Small, in the top left corner: the picture of the moment is the page (7/12). */
 .momento-didascalia {
-  position: absolute; left: 4vw; top: 6vh; max-width: min(46vw, 24em); margin: 0;
-  padding: 0.5em 0.8em; background: #f5d77a; color: #1f1612; border: 4px solid #1a1214;
-  box-shadow: 0.25em 0.25em 0 #1a1214; font-size: 1.15em; line-height: 1.3; white-space: pre-line;
+  position: absolute; left: 2.5vw; top: 3vh; max-width: min(34vw, 19em); margin: 0;
+  padding: 0.4em 0.65em; background: #f5d77a; color: #1f1612; border: 3px solid #1a1214;
+  box-shadow: 0.2em 0.2em 0 #1a1214; font-size: 0.8em; line-height: 1.3; white-space: pre-line;
   transform: translateY(-0.6em); opacity: 0; transition: transform 0.8s ease 0.3s, opacity 0.8s ease 0.3s;
 }
 .momento-chiave.on .momento-didascalia { transform: none; opacity: 1; }
@@ -1123,6 +1133,13 @@ body.in-momento .riquadro, body.in-momento main.tv > header, body.in-momento .so
   color: var(--testo); text-shadow: 0 0 0.4em var(--sfondo), 0 0.05em 0.1em #000; }
 .storia-tv.apertura .titolo-attesa, .storia-tv.apertura .tenue, .storia-tv.apertura .pensa { text-align: left; }
 .storia-tv.apertura .pulsanti-storia { justify-content: flex-start; margin-top: 0.4em; }
+/* The goodbye at the end of the demo: the same slide as the opening, over the last scene. */
+.saluto-demo { position: fixed; inset: 0; z-index: 12; padding: 0 6vw;
+  background: rgba(12, 10, 13, 0.8); backdrop-filter: blur(2px); font-size: clamp(18px, 1.9vw, 40px); }
+.saluto-demo[hidden] { display: none; }
+.saluto-testo::after { display: none; }
+.saluto-testo { margin: 0; font-style: italic; font-size: 1.15em; line-height: 1.4; }
+.saluto-demo .pulsanti-storia { display: flex; gap: 0.6em; flex-wrap: wrap; }
 /* The story, on parchment, a page at a time. */
 .apertura-testo {
   position: relative; display: block; cursor: pointer; max-width: 34em; min-height: 6.5em; white-space: normal;
@@ -1236,6 +1253,8 @@ body:has(main.tv.vista-riquadro > #attesa[hidden]) .chiudi-sessione:not(.evident
 }
 .tv.vista-riquadro > .riquadro { justify-self: center; width: min(100% - 0.6em, 86vw); box-sizing: border-box;
   min-height: 4.6em; padding-block: 0.4em; }
+/* At rest it must win over the size of the box in this view (tv.html, checkRest). */
+.tv.vista-riquadro > .riquadro.a-riposo, .tv.vista-cinema > .riquadro.a-riposo { min-height: 0; padding-block: 0.15em; }
 .tv.vista-riquadro .riquadro-ritratto .ritratto { --r: 3.9em; }
 .tv.vista-riquadro .riquadro-testo { font-size: 0.98em; }
 main.tv > header, main.tv > .riquadro, main.tv > .sotto-diario, main.tv > .mappa-tv,

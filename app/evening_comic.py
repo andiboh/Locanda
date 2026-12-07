@@ -34,7 +34,9 @@ MAX_PANELS = 10
 MAX_LOG = 40
 LINES_PER_PLACE = 3
 CAPTION_LIMIT = 160
-LINE_LIMIT = 120
+# A line of a character: long enough to stay whole most of the time (Nina was
+# cut at "Per questo le..." with 120, 7/12); past it, cut at the end of a sentence.
+LINE_LIMIT = 220
 
 # The same convention as the comic on the TV (static/comic.js): Name: «words».
 DIALOGUE = re.compile(r"^\s*\**([^:«»\n*]{1,40}?)\**\s*:\s*«([^»]{1,400})»", re.M)
@@ -53,9 +55,15 @@ def first_sentence(text: str, limit: int = CAPTION_LIMIT) -> str:
 
 
 def shorten(text: str, limit: int) -> str:
+    """At most limit characters. If it must be cut, at the end of a sentence when
+    one ends in the second half; else at a word, with the ellipsis."""
     text = " ".join(text.split())
     if len(text) <= limit:
         return text
+    head = text[:limit]
+    ends = [m.end() for m in re.finditer(r"[.!?…]+[»\"”')]*(?=\s|$)", head)]
+    if ends and ends[-1] >= limit // 2:
+        return head[:ends[-1]].strip()
     cut = text[: limit - 1].rsplit(" ", 1)[0]
     return cut.rstrip(",;:") + "…"
 
@@ -75,7 +83,7 @@ def new_place(stanza) -> None:
 def picture_arrived(stanza) -> None:
     """The painted picture of the current place arrived after the entry was written."""
     for entry in reversed(stanza.scene_log):
-        if entry.get("kind") == "scena":
+        if entry.get("kind") == "scena" and not entry.get("inquadratura"):
             if entry.get("titolo") == stanza.scena:
                 entry["immagine"] = stanza.scene_image
             return
@@ -95,13 +103,30 @@ def note(stanza, voce: dict) -> None:
         if place is not None and len(place["azioni"]) < LINES_PER_PLACE:
             place["azioni"].append({"chi": str(voce.get("autore", "")), "testo": shorten(text, LINE_LIMIT)})
         return
-    if place is not None:
+    # A shot ([scena: nome], app/shots.py) is a panel of its own, with its own
+    # picture: the story before it belongs to the panel before, the story after
+    # it to the shot. Before 7/12 the comic had a panel per place only, three
+    # for the whole demo, and the shots never made it to the page.
+    cues = voce.get("cues") or []
+    cuts = sorted((c for c in cues if c.get("kind") == "scene"), key=lambda c: c.get("at", 0))
+    starts = [0] + [c.get("at", 0) for c in cuts]
+    for i, start in enumerate(starts):
+        piece = text[start: starts[i + 1] if i + 1 < len(starts) else len(text)]
+        if i > 0:
+            shot = cuts[i - 1]["name"]
+            place = {"kind": "scena", "inquadratura": shot, "titolo": stanza.scena,
+                     "immagine": {"source": "inquadratura", "file": shot},
+                     "ambiente": stanza.ambiente, "momento": stanza.momento,
+                     "didascalia": "", "battute": [], "azioni": []}
+            stanza.scene_log.append(place)
+        if place is None:
+            continue
         if not place["didascalia"]:
-            place["didascalia"] = first_sentence(text)
-        for who, words in DIALOGUE.findall(text):
+            place["didascalia"] = first_sentence(piece)
+        for who, words in DIALOGUE.findall(piece):
             if len(place["battute"]) < LINES_PER_PLACE:
                 place["battute"].append({"chi": who.strip(), "testo": shorten(words, LINE_LIMIT)})
-    for cue in voce.get("cues") or []:
+    for cue in cues:
         if cue.get("kind") == "moment":
             caption = text[cue.get("at", 0):cue.get("end", len(text))]
             stanza.scene_log.append({
@@ -189,7 +214,8 @@ def candidates_text(entries: list[dict]) -> str:
         lines = [f"{b['chi']}: «{b['testo']}»" for b in e.get("battute", [])]
         lines += [f"(azione di {a['chi']}) {a['testo']}" for a in e.get("azioni", [])]
         head = (f"{i}. MOMENTO CHIAVE «{e.get('scritta') or e.get('nome')}»" if e.get("kind") == "momento"
-                else f"{i}. Luogo: {e.get('titolo', '')}")
+                else f"{i}. Luogo: {e.get('titolo', '')}"
+                + (f", inquadratura {e['inquadratura']}" if e.get("inquadratura") else ""))
         rows.append("\n".join([head, f"   Racconto: {e.get('didascalia', '')}", *(f"   {x}" for x in lines)]))
     return "\n".join(rows)
 

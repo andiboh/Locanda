@@ -531,7 +531,11 @@ def comic_qr(id_campagna: str, sessione: int, richiesta: Request):
 
 @app.get("/api/campagne/{id_campagna}/immagini/scena")
 def comic_scene_image(id_campagna: str, source: str, file: str):
-    path = scenes.file_of(campaign_or_404(id_campagna), {"source": source, "file": file})
+    if source == "inquadratura":
+        # A shot of the story (app/shots.py): looked up by name, never by path.
+        path = shots.paths(campaign_or_404(id_campagna)).get(file)
+    else:
+        path = scenes.file_of(campaign_or_404(id_campagna), {"source": source, "file": file})
     if path is None:
         raise HTTPException(status_code=404, detail="Immagine non trovata")
     return FileResponse(path, headers={"Cache-Control": "max-age=86400"})

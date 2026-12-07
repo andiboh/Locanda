@@ -57,6 +57,11 @@
       .tavole { grid-template-columns: 1fr; }
     }
     @media print {
+      /* One panel per row, each one whole on its page. Safari (the iPhone, where
+         Andrea printed it on 7/12) splits grid items across pages even with
+         break-inside: avoid; plain blocks it keeps whole. */
+      .tavole { display: block; }
+      .vignetta { margin: 0 0 0.8em !important; break-inside: avoid; page-break-inside: avoid; }
       body { background: #fff; }
       .pagina { box-shadow: none; margin: 0; max-width: none; }
       .azioni { display: none; }
