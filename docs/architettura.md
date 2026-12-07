@@ -230,7 +230,8 @@ così l'esempio funziona subito.
 
 Il **lanciatore** è in `lanciatori/`: un file `.bat`, l'unico che Windows apre con un
 doppio clic, chiama uno script PowerShell che accende il server, se chiesto accende il
-tunnel di Cloudflare e ne legge l'indirizzo https dal registro, poi apre il browser sulla
+tunnel di Cloudflare (quello fisso se il `.env` ha il token, altrimenti uno provvisorio
+di cui legge l'indirizzo https dal registro), poi apre il browser sulla
 pagina dell'evento, anche a tutto schermo. Due lanciatori aprono direttamente un menu:
 `gioca-con-ai.bat` e `gioca-senza-ai.bat`. Un `.bat` non ha un'icona sua: l'icona
 (`lanciatori/icone/locanda-neve.ico`, una locanda sotto la neve) si mette sul
@@ -722,10 +723,30 @@ La Locanda nasce per la rete di casa, ma è pensata per poter uscire su internet
 
 ## Distribuzione
 
-Oggi il server è un portatile di casa. Per giocare a distanza, un tunnel Cloudflare
-gratuito lo rende raggiungibile da internet in https, e la parola d'ordine tiene fuori
-chi non è al tavolo. Il risultato non ha costi fissi: si pagano solo il master Claude, a
-consumo, e l'eventuale voce Google oltre la soglia gratuita.
+Oggi il server è un portatile di casa. Per giocare a distanza, un tunnel Cloudflare lo
+rende raggiungibile da internet in https, e la parola d'ordine tiene fuori chi non è al
+tavolo.
+
+Il tunnel ha due forme. Quella **provvisoria** non chiede account né configurazione, ma
+dà un indirizzo `trycloudflare.com` nuovo a ogni avvio. Quella **fissa** è un tunnel con
+nome, legato a un dominio registrato su Cloudflare: la Locanda vive su un sottodominio
+(`locanda.<dominio>`), così lo stesso dominio può ospitare altre applicazioni su altri
+sottodomini. Il tunnel è gestito dal pannello di Cloudflare: la rotta dal sottodominio a
+`http://localhost:8000` sta lì, e sul portatile basta il token, nel `.env` come le altre
+chiavi. Il lanciatore lo passa a `cloudflared` in una variabile d'ambiente
+(`TUNNEL_TOKEN`) e non sulla riga di comando, dove sarebbe visibile nell'elenco dei
+processi; poi aspetta nel registro la riga che conferma la connessione, perché a tunnel
+spento l'indirizzo risponde comunque, con la pagina d'errore di Cloudflare. Il tunnel non
+è installato come servizio di Windows: si accende e si spegne con la Locanda.
+
+L'app non ha bisogno di sapere quale indirizzo usa: i codici QR si costruiscono
+dall'indirizzo con cui la TV ha aperto la pagina (con `--proxy-headers`, uvicorn si fida
+dello schema https riportato dal tunnel). Se la TV apre l'indirizzo fisso, anche i
+telefoni arrivano lì, in https, e il microfono funziona.
+
+Il risultato non ha costi fissi oltre al dominio, circa undici dollari l'anno per un
+`.com` al prezzo di costo: si pagano a consumo solo il master Claude e i servizi di
+Google.
 
 ## Test
 

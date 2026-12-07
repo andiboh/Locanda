@@ -110,6 +110,23 @@ Poi:
   mostra anche l'indirizzo. A mano si trova con `ipconfig` su Windows o
   `ipconfig getifaddr en0` su Mac.
 
+## Un indirizzo fisso su internet
+
+Senza configurazione, i lanciatori con `-Tunnel` usano un tunnel provvisorio di
+Cloudflare: gratis e senza account, ma con un indirizzo `trycloudflare.com` nuovo a
+ogni avvio. Per un indirizzo che non cambia serve un dominio su Cloudflare e un tunnel
+con nome:
+
+1. sul pannello di Cloudflare, **Networking → Tunnels → Create Tunnel**; il comando
+   proposto contiene il token (la stringa che inizia con `eyJ`);
+2. nel tunnel, una rotta **Published application** dal sottodominio scelto a
+   `http://localhost:8000`;
+3. nel `.env`, `LOCANDA_TUNNEL_TOKEN` (il token) e `LOCANDA_INDIRIZZO_PUBBLICO`
+   (per esempio `https://locanda.example.com`).
+
+Da lì il lanciatore accende quel tunnel, aspetta che sia collegato e apre l'indirizzo
+fisso; anche i codici QR della TV portano lì, in https.
+
 ## Provare con i bot, temi stagionali, eventi
 
 - **Prove con i bot.** Dalla pagina iniziale, "Provate un'avventura con i bot": il master
@@ -123,7 +140,8 @@ Poi:
   descrive una partita pronta: pagina di benvenuto con i nomi, tema, nome del master e
   impostazioni. Si apre da `/evento/ID`. L'esempio: `/evento/natale-alla-locanda`.
 - **Lanciatori.** In `lanciatori/`: `avvia-locanda.bat` accende tutto e apre la pagina
-  iniziale; `evento-di-prova.bat` accende anche il tunnel e apre l'evento di esempio a
+  iniziale; `locanda-su-internet.bat` fa lo stesso con il tunnel di Cloudflare;
+  `evento-di-prova.bat` accende anche il tunnel e apre l'evento di esempio a
   tutto schermo. Per un evento vostro si copia il `.bat` e si cambia il nome dopo
   `evento/`. Sul desktop si crea un collegamento al `.bat` e gli si dà l'icona
   `lanciatori/icone/locanda-neve.ico` (tasto destro, Proprietà, Cambia icona).
