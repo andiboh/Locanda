@@ -72,6 +72,16 @@ def test_the_opening_knows_the_story_was_told(client):
     assert "Non ripeterla" in testo and "Guado delle Lucciole" in testo
 
 
+def test_the_first_opening_goes_straight_into_the_story(client):
+    # The third phase of the start: one opening for the group, already on the spot.
+    codice = new_room(client)
+    stanza = server.locanda.trova(codice)
+    stanza.partecipanti = ["brina", "tobia"]
+    testo = apertura(stanza)
+    assert "Presenta brevemente" not in testo
+    assert "gia' dentro la prima scena" in testo and "Tocca a: chiunque" in testo
+
+
 def test_no_story_phase_after_the_first_session(client):
     codice = new_room(client)
     stanza = server.locanda.trova(codice)

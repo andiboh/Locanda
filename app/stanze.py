@@ -559,6 +559,8 @@ class Stanza:
             "scene_ai_possible": self.ai and scenes.can_generate(),
             "scene_pending": self.scene_pending,
             "scene_variants": scenes.variants(self.scene_tags) if self.scene_tags else 0,
+            # Sunset or night laid over a daylight picture (app/scenes.py, tint).
+            "scene_tint": scenes.tint(self.scene_image, self.scene_tags),
             "voci": self.voices(),
             "bots": bot_players.public(self.bots, self.costi),
             # The names that have a portrait image; the others are drawn by the TV.

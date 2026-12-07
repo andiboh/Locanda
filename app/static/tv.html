@@ -1311,7 +1311,8 @@
           messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.scena : "",
           // The painted picture of the place, if there is one: else the drawing.
-          messaggio.stato.iniziata ? messaggio.stato.scene_picture : null);
+          messaggio.stato.iniziata ? messaggio.stato.scene_picture : null,
+          messaggio.stato.scene_tint);
         // Snow, rain, embers or fireflies over the background.
         Atmosphere.particlesFor(messaggio.stato.iniziata ? messaggio.stato.ambiente : "locanda",
           messaggio.stato.momento, messaggio.stato.iniziata ? messaggio.stato.weather : "sereno");

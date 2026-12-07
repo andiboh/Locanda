@@ -101,8 +101,8 @@ const PhoneScreen = (() => {
     if (!game.dataset.tab) choose(localStorage.getItem(STORE) || "scheda");
     box.update(stato);
     const picture = stato.scene_picture || null;
-    mostraSfondo(stripBackground, stato.ambiente, stato.momento, stato.scena, picture);
-    mostraSfondo(tvBackground, stato.ambiente, stato.momento, stato.scena, picture);
+    mostraSfondo(stripBackground, stato.ambiente, stato.momento, stato.scena, picture, stato.scene_tint);
+    mostraSfondo(tvBackground, stato.ambiente, stato.momento, stato.scena, picture, stato.scene_tint);
     stripTitle.textContent = stato.scena || "";
     tvTitle.textContent = stato.scena || "";
     const last = [...(stato.diario || [])].reverse().find((v) => v.tipo === "master" || v.tipo === "azione");

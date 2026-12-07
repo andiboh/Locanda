@@ -78,6 +78,6 @@ def for_opening(stanza) -> str:
     if not (stanza.prologue_done and stanza.prologue_told and text):
         return ""
     return ("I viandanti hanno gia' ascoltato questa presentazione della storia dal locandiere, prima "
-            "di scegliere i personaggi, e si sono offerti volontari. Non ripeterla: riprendila in una "
-            "frase, accogli i volontari e apri la prima scena.\n\n"
+            "di scegliere i personaggi, e si sono offerti volontari. Non ripeterla e non accoglierli "
+            "di nuovo alla Locanda: la storia riparte da qui, gia' sul posto.\n\n"
             f"{text}")
