@@ -204,6 +204,16 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
                     reference if photo is not None else None, innkeeper=key == INNKEEPER)}]
     if photo is not None:
         parts.append({"inline_data": {"mime_type": photo_type, "data": base64.b64encode(photo).decode()}})
+    image, mime = await request_image(parts)
+    version = save(id_campagna, key, image, mime, draft=True)
+    log.info("Ritratto creato per %s (%s), circa %.3f dollari.", name, model(), price())
+    return key, version
+
+
+async def request_image(parts: list[dict]) -> tuple[bytes, str]:
+    """Sends a request to Gemini and returns the square image with its type.
+
+    Shared with the pixel laboratory (app/pixel_lab.py), which has its own style."""
     # How to ask for a square image changes from model to model and from one API
     # version to the next, and a wrong option is refused with an error 400. So
     # we try the known ways in order, and as a last resort ask with no options
@@ -224,9 +234,7 @@ async def generate(id_campagna: str, name: str, description: str = "", photo: by
     if image is None:
         # For example the safety filters refused the photo or the description.
         raise PortraitError("Google non ha restituito un'immagine: prova a cambiare la descrizione o la foto.")
-    version = save(id_campagna, key, image, mime, draft=True)
-    log.info("Ritratto creato per %s (%s), circa %.3f dollari.", name, model(), price())
-    return key, version
+    return image, mime
 
 
 def first_image(payload: dict) -> tuple[bytes | None, str | None]:

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laboratorio pixel</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .pixel-lab { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    .pixel-lab form { display: grid; gap: 0.6rem; }
+    .pixel-lab textarea { min-height: 8rem; }
+    .pixel-lab input, .pixel-lab select, .pixel-lab textarea { width: 100%; }
+    .pixel-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.8rem; }
+    .pixel-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .pixel-card { border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 1rem; display: grid; gap: 0.6rem; justify-items: center; align-content: start; }
+    .pixel-card.base { border: 3px solid var(--accento); }
+    .pixel-card p { margin: 0; }
+    /* A checkerboard under the sprite: what is transparent is seen at once. */
+    .pixel-card .sprite { width: 256px; height: 256px; image-rendering: pixelated;
+      background: repeating-conic-gradient(#8b8b8b 0 25%, #a8a8a8 0 50%) 0 0 / 32px 32px; }
+    .pixel-card .original { width: 128px; height: 128px; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <main class="pixel-lab">
+    <h1>Laboratorio pixel</h1>
+    <p class="tenue">Ritratti in pixel art per il gioco in Godot. Non tocca le campagne della Locanda.</p>
+    <section class="pannello">
+      <form id="request">
+        <label for="name">Personaggio</label>
+        <input id="name" maxlength="60" required value="Nemo" list="known" autocomplete="off">
+        <datalist id="known"></datalist>
+        <label for="description">Descrizione</label>
+        <textarea id="description" maxlength="2000">Giovane uomo, capelli corti grigio scuro spettinati, tunica blu notte con dettagli blu acceso e oro. Sguardo calmo e un po' smarrito, di chi non ricorda chi è. Viso di tre quarti.</textarea>
+        <div class="pixel-row">
+          <div><label for="expression">Espressione</label><select id="expression"></select></div>
+          <div><label for="count">Varianti</label><select id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+        </div>
+        <button id="go">Genera</button>
+      </form>
+      <p id="message" role="status"></p>
+    </section>
+    <label for="size">Misura finale</label>
+    <select id="size"></select>
+    <div id="cards" class="pixel-cards"></div>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    const slots = { status: null };
+
+    const character = () => slots.status.personaggi.find(
+      (c) => c.name.toLowerCase() === el("name").value.trim().toLowerCase());
+
+    function showCost() {
+      const cents = Math.round(slots.status.prezzo * el("count").value * 100);
+      el("go").textContent = `Genera (circa ${cents} centesimi di dollaro)`;
+    }
+
+    function button(text, action) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "secondario piccolo"; b.textContent = text;
+      b.addEventListener("click", action);
+      return b;
+    }
+
+    function link(text, address, download) {
+      const a = document.createElement("a");
+      a.href = address; a.textContent = text;
+      if (download) a.download = download; else a.target = "_blank";
+      return a;
+    }
+
+    function picture(address, kind, alt) {
+      const image = document.createElement("img");
+      image.src = address; image.className = kind; image.alt = alt;
+      return image;
+    }
+
+    function draw() {
+      const who = character();
+      const size = el("size").value;
+      el("cards").replaceChildren();
+      if (!who) return;
+      const oldestFirst = Object.keys(who.versions).sort((a, b) => a - b);
+      for (const version of [...oldestFirst].reverse()) {
+        const info = who.versions[version];
+        // Numbered from the oldest, so a variant keeps its number when others arrive.
+        const label = `${info.expression}, variante ${oldestFirst.filter(
+          (v) => who.versions[v].expression === info.expression).indexOf(version) + 1}`;
+        const address = `/api/pixel/${who.key}/${version}`;
+        const sprite = `${address}/sprite?misura=${size}`;
+        const card = document.createElement("article");
+        card.className = "pixel-card" + (who.base === version ? " base" : "");
+        const title = document.createElement("p");
+        title.textContent = label + (who.base === version ? ", volto base" : "");
+        const small = picture(sprite, "sprite", `${who.name}, ${label}, ${size} pixel`);
+        small.addEventListener("error", async () => {
+          const answer = await fetch(sprite);
+          const problem = document.createElement("p");
+          problem.className = "errore";
+          problem.textContent = answer.ok ? "Anteprima non riuscita: ricaricate la pagina." : (await answer.json()).detail;
+          small.replaceWith(problem);
+        }, { once: true });
+        card.append(title, small, picture(`${address}/originale`, "original", "Originale grande"),
+          link("Scarica il PNG per Godot", sprite, `${who.key}-${info.expression}-${size}.png`),
+          link("Apri l'originale grande", `${address}/originale`));
+        if (info.expression === "neutra" && who.base !== version) {
+          card.append(button("Usa come volto base", async () => {
+            const answer = await fetch(`${address}/base`, { method: "POST" });
+            if (!answer.ok) el("message").textContent = (await answer.json()).detail;
+            await load();
+          }));
+        }
+        el("cards").append(card);
+      }
+    }
+
+    function options(select, values, chosen) {
+      if (select.options.length) return;
+      for (const v of values) select.add(new Option(v, v, v === chosen, v === chosen));
+    }
+
+    async function load() {
+      slots.status = await (await fetch("/api/pixel")).json();
+      options(el("expression"), slots.status.espressioni, "neutra");
+      options(el("size"), slots.status.misure, slots.status.misura);
+      el("known").replaceChildren(...slots.status.personaggi.map((c) => new Option(c.name)));
+      if (!slots.status.possibile) {
+        el("go").disabled = true;
+        el("message").textContent = "Manca GEMINI_API_KEY nel file .env.";
+      }
+      showCost();
+      draw();
+    }
+
+    el("count").addEventListener("change", showCost);
+    el("size").addEventListener("change", draw);
+    el("name").addEventListener("change", () => {
+      if (character()) el("description").value = character().description;
+      draw();
+    });
+    el("request").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      el("go").disabled = true;
+      el("message").textContent = "Gemini sta disegnando: può volerci un minuto...";
+      try {
+        const answer = await fetch("/api/pixel", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome: el("name").value, descrizione: el("description").value,
+            espressione: el("expression").value, varianti: Number(el("count").value) }),
+        });
+        const data = await answer.json();
+        el("message").textContent = !answer.ok ? (typeof data.detail === "string" ? data.detail : "Richiesta non valida.")
+          : [`Fatte ${data.versioni.length} varianti.`, ...data.errori].join(" ");
+        if (answer.ok) await load();
+      } catch {
+        el("message").textContent = "Il server non risponde: guardate la sua finestra.";
+      } finally {
+        el("go").disabled = false;
+      }
+    });
+    load();
+  </script>
+</body>
+</html>

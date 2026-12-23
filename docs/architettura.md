@@ -644,6 +644,26 @@ pagamento.
   mossa. Claude non vede la mappa: riceve distanze, terreno e ripari a parole e muove i
   nemici indicando verso chi e di quanto. Le mappe dipinte da Gemini sono descritte sopra.
 
+### Il laboratorio pixel
+
+La pagina `/pixel` (`app/pixel_lab.py`) crea ritratti in pixel art per un videogioco in
+Godot. Riusa la chiave di Gemini e la chiamata dei ritratti (`portraits.request_image`),
+ma ha stile, regole e cartelle propri (`campagne/_pixel/`, fuori da Git) e non tocca le
+partite. Un modello di immagini dipinge qualcosa che *somiglia* alla pixel art, quindi il
+lavoro ha due passi:
+
+- **generazione**: il personaggio su sfondo magenta pieno. L'originale grande si conserva
+  sempre: rifare la riduzione a un'altra misura (64, 96, 128) non costa niente;
+- **riduzione**: ogni pixel finale prende il colore più frequente nel suo quadrato
+  dell'originale. Una media inventerebbe sfumature nuove, un punto solo potrebbe cadere
+  sul confine tra due quadretti. I pixel sono opachi o trasparenti, senza vie di mezzo, e
+  i punti del contorno sporcati dal magenta non votano.
+
+La palette, al massimo 24 colori senza dithering, si calcola sull'originale del volto base.
+Le altre espressioni si generano partendo da quell'immagine e usano la sua palette; ogni
+versione ricorda da quale base viene. Pillow si carica solo qui: se manca, la Locanda parte
+lo stesso.
+
 ## La voce
 
 Il racconto può essere letto ad alta voce in quattro modi, scelti per campagna: senza
@@ -851,6 +871,7 @@ app/
   battle_maps.py   mappe dipinte da Gemini e loro libreria
   ranges.py        gittate del manuale 2024 e carte della pagina di battaglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
+  pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
