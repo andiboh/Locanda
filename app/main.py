@@ -8,6 +8,7 @@ Indirizzi:
     /tv/CODICE             la vista per la TV
     /telefono/CODICE       la vista per il telefono di un giocatore
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
+    /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
     /api/demo              apre la demo, o la ricomincia da capo
@@ -40,7 +41,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, innkeeper, listening, mappa, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, innkeeper, listening, mappa, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -161,6 +162,12 @@ def comic_page(id_campagna: str, sessione: int):
 def event_page(event_id: str):
     """The home page of a special event (see app/events.py), opened by its launcher."""
     return FileResponse(CARTELLA_STATIC / "evento.html")
+
+
+@app.get("/pixel")
+def pixel_page():
+    """The pixel laboratory (see app/pixel_lab.py): a tool apart from the game."""
+    return FileResponse(CARTELLA_STATIC / "pixel.html")
 
 
 # API -----------------------------------------------------------------------
@@ -503,6 +510,59 @@ async def keep_portrait(codice: str, key: str, richiesta: KeepRequest | None = N
         raise HTTPException(status_code=404, detail=str(error))
     await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
     return {"ritratto": key, "versione": kept}
+
+
+# The pixel laboratory (see app/pixel_lab.py) --------------------------------
+
+class PixelRequest(BaseModel):
+    nome: str
+    descrizione: str = ""
+    espressione: str = pixel_lab.NEUTRAL
+    varianti: int = 3
+
+
+@app.get("/api/pixel")
+def pixel_status():
+    return {"possibile": portraits.api_key() is not None, "prezzo": portraits.price(),
+            "misura": pixel_lab.DEFAULT_SIZE, "misure": pixel_lab.SIZES,
+            "espressioni": list(pixel_lab.EXPRESSIONS), "personaggi": pixel_lab.characters()}
+
+
+@app.post("/api/pixel")
+async def pixel_generate(richiesta: PixelRequest):
+    try:
+        key, made, errors = await pixel_lab.generate(richiesta.nome.strip()[:60], richiesta.descrizione,
+                                                     richiesta.espressione, richiesta.varianti)
+    except portraits.PortraitError as error:
+        raise HTTPException(502, str(error))
+    return {"chiave": key, "versioni": made, "errori": errors, "costo": round(len(made) * portraits.price(), 4)}
+
+
+@app.get("/api/pixel/{key}/{version}/originale")
+def pixel_original(key: str, version: str):
+    found = pixel_lab.original(key, version)
+    if found is None:
+        raise HTTPException(404, "Versione non trovata")
+    return FileResponse(found, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/pixel/{key}/{version}/sprite")
+def pixel_sprite(key: str, version: str, misura: int = pixel_lab.DEFAULT_SIZE):
+    """The small transparent PNG, made again from the large original at the size asked."""
+    try:
+        name, image = pixel_lab.sprite_file(key, version, misura)
+    except portraits.PortraitError as error:
+        raise HTTPException(422, str(error))
+    return Response(image, media_type="image/png", headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+
+@app.post("/api/pixel/{key}/{version}/base")
+def pixel_choose_base(key: str, version: str):
+    try:
+        pixel_lab.choose_base(key, version)
+    except portraits.PortraitError as error:
+        raise HTTPException(422, str(error))
+    return {"base": version}
 
 
 @app.get("/api/stanze/{codice}/momenti/{nome}")

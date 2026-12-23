@@ -92,6 +92,8 @@ Per i ritratti a fumetto aggiungi `GEMINI_API_KEY`, una chiave di Google AI Stud
 impostazioni della partita sulla TV si crea il ritratto di ogni personaggio, anche da una
 foto, e si salva nella cartella `ritratti` della campagna. Senza chiave la TV disegna da
 sola un volto per ognuno.
+Con la stessa chiave la pagina `http://localhost:8000/pixel` crea ritratti in pixel art per
+un videogioco: PNG piccoli e trasparenti, a 24 colori, separati dalle campagne.
 La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
