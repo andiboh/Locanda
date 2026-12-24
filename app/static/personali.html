@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Le botteghe personali</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/bottega.css">
+</head>
+<body>
+  <main class="bottega">
+    <header>
+      <h1>Le botteghe personali</h1>
+      <p class="tenue">Una bottega dei ritratti per una persona sola, che impara i suoi gusti.</p>
+    </header>
+    <p id="warning" class="errore" role="alert" hidden></p>
+    <div id="shops" class="bottega" style="padding: 0; width: 100%"></div>
+    <section class="pannello">
+      <h2>Nuova bottega</h2>
+      <form id="new" class="altro-volto">
+        <label for="owner">Di chi è</label>
+        <input id="owner" maxlength="40" autocomplete="off" required>
+        <label for="keeper">Chi la cura (il tuo nome: lo leggerà nella pagina di benvenuto)</label>
+        <input id="keeper" maxlength="40" autocomplete="off" required>
+        <label for="password">La sua parola segreta, almeno 8 caratteri</label>
+        <input id="password" minlength="8" autocomplete="off" required>
+        <label for="limit">Limite di spesa al mese, in euro</label>
+        <input id="limit" type="number" inputmode="decimal" min="0.5" step="0.5" required>
+        <label for="address">Indirizzo su internet, se c'è già</label>
+        <input id="address" autocomplete="off" autocapitalize="none" placeholder="bottega.example.com">
+        <button>Costruisci la bottega</button>
+      </form>
+    </section>
+  </main>
+  <script src="/static/comune.js"></script>
+  <script>
+    const warning = document.getElementById("warning");
+    const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+    const field = (id) => document.getElementById(id);
+
+    function make(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children.filter((c) => c != null));
+      return node;
+    }
+    async function call(path, data) {
+      const answer = await fetch("/api/personali" + path, data === undefined ? {} : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const body = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Qualcosa non ha funzionato: riprovate.");
+      return body;
+    }
+    // Every button goes through here: a problem is always shown.
+    const action = (work) => async () => {
+      warning.hidden = true;
+      try { await work(); } catch (error) {
+        warning.textContent = error.message;
+        warning.hidden = false;
+        warning.scrollIntoView({ block: "center" });
+      }
+    };
+
+    function wishRow(shop, wish) {
+      const reply = make("input", { value: wish.reply, maxLength: 500, placeholder: "Una risposta, se serve" });
+      reply.setAttribute("aria-label", "Risposta");
+      const send = (done) => action(async () => draw(await call(`/${shop}/desideri/${wish.id}`, { done, reply: reply.value })));
+      return make("div", { className: "altro-volto" },
+        make("p", { textContent: `${wish.done ? "✓ " : ""}${wish.text}`, style: "margin: 0; white-space: pre-line; overflow-wrap: anywhere" }), reply,
+        make("div", { className: "riga-volto" },
+          make("button", { type: "button", className: "secondario", textContent: wish.done ? "Riapri" : "Rispondi", onclick: send(false) }),
+          make("button", { type: "button", textContent: "Fatto", onclick: send(true) })));
+    }
+
+    function shopBox(s) {
+      const input = (label, props) => {
+        const box = make("input", { autocomplete: "off", ...props });
+        return [make("label", {}, label, box), box];
+      };
+      const [addressLabel, address] = input("Indirizzo su internet", { value: s.address, placeholder: "bottega.example.com", autocapitalize: "none" });
+      const [limitLabel, limit] = input("Limite al mese, in euro", { type: "number", min: 0.5, step: 0.5, value: s.limit });
+      const [passwordLabel, password] = input("Nuova parola segreta (vuoto: resta quella di prima)", {});
+      return make("section", { className: "pannello sessione-bottega" }, make("h2", { textContent: `La bottega di ${s.owner}` }),
+        make("p", { textContent: `${s.ready} ritratti fatti. Questo mese circa ${euro.format(s.spent)} su ${euro.format(s.limit)}.` }),
+        make("a", { className: "link-pulsante", href: s.address ? `https://${s.address}` : `/di/${s.shop}`, textContent: "Apri la bottega" }),
+        make("h3", { textContent: `Desideri (${s.wishes.filter((w) => !w.done).length} da fare)` }),
+        ...(s.wishes.length ? s.wishes.map((w) => wishRow(s.shop, w)) : [make("p", { textContent: "Ancora nessuno." })]),
+        make("details", {}, make("summary", { textContent: "Indirizzo, limite e parola segreta" }),
+          make("div", { className: "altro-volto" }, addressLabel, limitLabel, passwordLabel,
+            make("button", { type: "button", textContent: "Salva", onclick: action(async () => draw(await call(`/${s.shop}`, {
+              address: address.value, limit: Number(limit.value), password: password.value || null }))) }))));
+    }
+    function draw(state) {
+      field("limit").max = state.max_limit;
+      if (!field("limit").value) field("limit").value = state.default_limit;
+      field("shops").replaceChildren(...state.shops.map(shopBox));
+      const missing = [state.possible ? "" : "GEMINI_API_KEY: senza, niente ritratti", state.claude ? "" : "la chiave di Claude: senza, la bottega usa idee pronte e non impara"].filter(Boolean);
+      if (missing.length) { warning.textContent = `Nel file .env manca ${missing.join("; e ")}.`; warning.hidden = false; }
+    }
+    field("new").addEventListener("submit", (event) => {
+      event.preventDefault();
+      action(async () => {
+        draw(await call("", { owner: field("owner").value, keeper: field("keeper").value, password: field("password").value,
+          limit: Number(field("limit").value), address: field("address").value }));
+        event.target.reset();
+        window.scrollTo(0, 0);
+      })();
+    });
+    action(async () => draw(await call("")))();
+  </script>
+</body>
+</html>

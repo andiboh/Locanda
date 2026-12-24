@@ -98,6 +98,12 @@ La stessa chiave apre la **Bottega dei Volti** (`http://localhost:8000/bottega`,
 `lanciatori/bottega-dei-volti.bat`): si apre una sessione con un limite di spesa comune e il
 suo QR porta telefoni e tablet a farsi il ritratto, da una foto, da un disegno o da zero. Il
 QR apre solo quella sessione, anche quando la Locanda ha la parola d'ordine.
+Una **bottega personale** (`http://localhost:8000/personali`) è la stessa cosa per una persona
+sola: parola segreta sua, limite di spesa al mese, aspetto da personalizzare e una memoria dei
+gusti che lei può leggere, correggere e cancellare. Può avere un indirizzo internet tutto suo:
+nel tunnel di Cloudflare si aggiunge un secondo nome pubblico verso `http://localhost:8000`, poi
+si scrive lo stesso nome in `/personali`. Da quell'indirizzo il resto della Locanda non esiste.
+Tutto sta in `campagne/_personali/NOME`: per spostarla su un altro computer si copia la cartella.
 La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
@@ -175,6 +181,7 @@ app/
   bots.py        i giocatori bot per provare un'avventura e il suo conto
   seasons.py     i temi stagionali
   events.py      gli eventi speciali
+  personal_shop.py, personal_routes.py   le botteghe personali, con la memoria dei gusti
   face_shop.py   la Bottega dei Volti: ritratti per tutti da telefono e tablet
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/

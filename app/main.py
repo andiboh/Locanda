@@ -10,6 +10,8 @@ Indirizzi:
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
     /bottega               la Bottega dei Volti: apre e chiude le sessioni dei ritratti
     /bottega/CODICE        una sessione della bottega, per telefoni e tablet
+    /personali             le botteghe personali: si creano e si seguono da qui
+    /di/NOME               la bottega personale di qualcuno, con la sua parola segreta
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
@@ -43,7 +45,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_shop, innkeeper, listening, mappa, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_shop, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -93,6 +95,10 @@ async def controlla_accesso(richiesta: Request, chiama):
     return RedirectResponse(f"/accesso?dopo={percorso}", status_code=303)
 
 
+# Added last, so it is the first to see a request: before the password too.
+app.add_middleware(personal_routes.OwnAddress)
+
+
 def imposta_cookie(risposta: Response, richiesta: Request) -> None:
     risposta.set_cookie(
         accesso.NOME_COOKIE, accesso.gettone(),
@@ -112,6 +118,10 @@ try:
 except (OSError, ValueError, LookupError):
     # A damaged file of the shop must never stop the Locanda from starting.
     log.exception("Bottega: una sessione salvata non si legge")
+try:
+    personal_shop.recover()
+except Exception:
+    log.exception("Bottega personale: un archivio salvato non si legge")
 
 
 # Pagine HTML ---------------------------------------------------------------
@@ -726,6 +736,13 @@ async def face_image(code: str, portrait: str):
         raise HTTPException(404, "Ritratto non trovato")
     # A portrait never changes: the browser can keep it.
     return FileResponse(found, headers={"Cache-Control": "private, max-age=86400"})
+
+
+# The personal shops (see app/personal_shop.py). The lambdas look the names up when a
+# request arrives: "master" can change, and the functions are defined further down.
+app.include_router(personal_routes.build(
+    claude=lambda: master, background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
+    empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
 
 
 @app.get("/api/stanze/{codice}/momenti/{nome}")
