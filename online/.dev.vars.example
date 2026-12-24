@@ -1,0 +1,15 @@
+# The settings of the Worker, with fake values. On Cloudflare the same names are secrets.
+SUPABASE_URL=https://example.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_example
+# The token of the role botteghe_app, never the secret key of the project: that one
+# would open the other apps too.
+BOTTEGHE_KEY=eyJ...
+# The same word given to the drawing function, long and random.
+DRAW_SECRET=change-me
+# Optional: without it the questions use the ready-made ideas.
+ANTHROPIC_API_KEY=
+# Cloudflare Access: the management pages stay closed until both are there.
+ACCESS_TEAM=example.cloudflareaccess.com
+ACCESS_AUD=change-me
+# Optional: another image model of Google (see app/portrait_words.py).
+PORTRAIT_MODEL=

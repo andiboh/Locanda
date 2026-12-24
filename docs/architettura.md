@@ -780,11 +780,33 @@ stanze e WebSocket, pensato per restare online mentre la Locanda gira sul comput
   aperta è una scelta, su internet esporrebbe le chiavi a pagamento.
 - **Un processo solo per cartella dei dati.** Le scritture sono ordinate dentro un singolo
   ciclo di eventi: due server sugli stessi file potrebbero sovrascriversi.
-- **Una macchina sempre accesa** (`Dockerfile`, `fly.toml`): i ritratti si disegnano dopo aver
-  risposto al telefono e restano su un disco permanente, quindi niente spegnimento automatico e
-  niente seconda copia. Nell'immagine entra solo il codice: chiavi e dati restano fuori.
-- **Si pubblica da GitHub Actions, a mano e solo da `main`** (`publish-shops.yml`). Il workflow crea
-  l'app se manca, consegna i segreti, pubblica e poi controlla che ci siano una macchina e un disco.
+
+### Le botteghe online, senza computer
+
+`online/` è la versione che non dipende da nessun computer: programma su Cloudflare Workers,
+dati e immagini su Supabase. Pagine e indirizzi sono gli stessi, l'archivio è diverso.
+
+- **Parole e regole in comune, archivi separati.** Domande, stili e richieste ai modelli stanno
+  in moduli senza file né rete (`face_ideas.py`, `personal_ideas.py`, `portrait_words.py`);
+  `online/prepare.py` li copia, con le pagine, prima di pubblicare. Le rotte invece sono
+  riscritte: una legge un disco, l'altra fa richieste web.
+- **I ritratti li disegna una funzione dentro Supabase** (`online/functions/draw`). Dopo la
+  risposta un Worker ha 30 secondi, Google può impiegare un minuto. Il Worker decide, la
+  funzione aspetta, salva l'immagine e chiude il ritratto. Un ritratto rimasto a metà viene
+  dichiarato perso dopo quattro minuti.
+- **Ciò che deve accadere in un passo solo è una funzione SQL.** Su Cloudflare non c'è un unico
+  processo che mette in fila le scritture: limite di spesa, coda e tentativi di parola
+  segreta si controllano nel database, su una riga bloccata.
+- **Una chiave che apre solo le botteghe.** Worker e funzione usano il ruolo `botteghe_app`,
+  limitato allo schema `botteghe` e al suo contenitore di immagini. La chiave completa del
+  progetto non viene mai usata, così un difetto qui non raggiunge altri programmi.
+- **La gestione è dietro Cloudflare Access**, e il Worker ricontrolla la firma del gettone. Senza
+  configurazione resta chiusa. Ospiti e proprietari entrano con codice e parola segreta.
+- **Le immagini passano senza essere lette.** La rotta decide chi può vedere un file e ne scrive il
+  nome in un'intestazione; il file va da Supabase al browser come flusso. Il piano gratuito
+  concede 10 millisecondi di calcolo a richiesta.
+- **Prove con un Supabase vero, in locale** (`tests/test_online.py`): database, API, archivio e
+  funzioni girano in Docker; Google, Claude e Access sono finti.
 
 ## La voce
 
@@ -1006,6 +1028,7 @@ app/
   face_routes.py   le pagine e le API della Bottega dei Volti
   personal_shop.py la bottega personale: archivio, gusti, aspetto, ritratti
   personal_routes.py  le sue pagine e API, e il filtro sul suo indirizzo internet
+  face_ideas.py, personal_ideas.py, portrait_words.py  domande, stili e testi delle botteghe, in comune con online/
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
