@@ -94,6 +94,10 @@ foto, e si salva nella cartella `ritratti` della campagna. Senza chiave la TV di
 sola un volto per ognuno.
 Con la stessa chiave la pagina `http://localhost:8000/pixel` crea ritratti in pixel art per
 un videogioco: PNG piccoli e trasparenti, a 24 colori, separati dalle campagne.
+La stessa chiave apre la **Bottega dei Volti** (`http://localhost:8000/bottega`, oppure
+`lanciatori/bottega-dei-volti.bat`): si apre una sessione con un limite di spesa comune e il
+suo QR porta telefoni e tablet a farsi il ritratto, da una foto, da un disegno o da zero. Il
+QR apre solo quella sessione, anche quando la Locanda ha la parola d'ordine.
 La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
@@ -171,6 +175,7 @@ app/
   bots.py        i giocatori bot per provare un'avventura e il suo conto
   seasons.py     i temi stagionali
   events.py      gli eventi speciali
+  face_shop.py   la Bottega dei Volti: ritratti per tutti da telefono e tablet
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in

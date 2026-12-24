@@ -26,7 +26,10 @@ import os
 NOME_COOKIE = "locanda_accesso"
 # Le pagine e i file che si vedono anche senza parola d'ordine: la pagina di
 # accesso stessa, e i file statici (stili, caratteri) che le servono.
-LIBERI = ("/accesso", "/api/accesso", "/static/")
+# The Bottega dei Volti (app/face_shop.py) is open too, but each session has a
+# long random code in its address, which opens that session and nothing else.
+# Creating and closing sessions is under /bottega and /api/botteghe: not free.
+LIBERI = ("/accesso", "/api/accesso", "/static/", "/bottega/", "/api/bottega/")
 
 
 def parola() -> str | None:

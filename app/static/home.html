@@ -57,6 +57,10 @@
         <strong>Provate un'avventura con i bot</strong>
         <span>Il master gioca da solo con giocatori finti: si vede se la storia gira e quanto costa</span>
       </button>
+      <button type="button" id="apri-bottega" class="secondario pulsante-demo">
+        <strong>La Bottega dei Volti</strong>
+        <span>Ritratti a fumetto per tutti, dal telefono o dal tablet, da una foto, da un disegno o da zero</span>
+      </button>
       </div>
 
       <div id="pannello-nuova" class="sotto-pannello" hidden>
@@ -299,10 +303,12 @@
         : "Benvenuti alla Locanda. Iniziate una nuova avventura oppure riprendete una campagna già in corso.";
       // The bots are AI: not in the free menu.
       document.getElementById("apri-prove").hidden = libero;
+      document.getElementById("apri-bottega").hidden = libero;
       document.querySelector("#apri-demo span").textContent = libero
         ? "Mezz'ora, da uno a cinque giocatori, personaggi già pronti, uno di voi fa il master"
         : "Mezz'ora, da uno a cinque giocatori, personaggi già pronti";
     }
+    document.getElementById("apri-bottega").addEventListener("click", () => { window.location.href = "/bottega"; });
     document.getElementById("porta-ai").addEventListener("click", () => scegliModo(true));
     document.getElementById("porta-libera").addEventListener("click", () => scegliModo(false));
     document.getElementById("cambia-modo").addEventListener("click", () => scegliModo(null));

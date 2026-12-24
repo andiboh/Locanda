@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>La Bottega dei Volti</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/bottega.css">
+</head>
+<body>
+  <main class="bottega">
+    <header>
+      <h1 id="title">La Bottega dei Volti</h1>
+      <p class="tenue">Dove ogni viandante trova il suo ritratto.</p>
+    </header>
+    <section class="pannello" id="stage" aria-live="polite"><p>Un momento...</p></section>
+    <section id="wall-section" hidden>
+      <h2>Il muro dei volti</h2>
+      <div id="wall" class="muro"></div>
+    </section>
+  </main>
+  <dialog id="viewer" class="volto-aperto bottega" aria-label="Ritratto"></dialog>
+
+  <script src="/static/comune.js"></script>
+  <script>
+    const code = window.location.pathname.split("/").filter(Boolean).pop();
+    const api = `/api/bottega/${code}`;
+    const stage = document.getElementById("stage");
+    const viewer = document.getElementById("viewer");
+
+    // One portrait being made on this phone. The photo lives only here, in the
+    // memory of the page, until it is sent.
+    const blank = () => ({ name: "", source: "zero", image: null, answers: {}, questions: [] });
+    let order = blank();
+    let status = null;     // the last answer of the server: wall, money left
+    let mine = null;       // the portrait this phone is waiting for
+    let screen = 0;        // grows at every change: a late answer for an old screen is ignored
+    let drawnWall = "";
+
+    // Building blocks ---------------------------------------------------------
+    // Names and choices are written by people or by Claude: always as text, never as HTML.
+    function make(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children.filter((c) => c != null));
+      return node;
+    }
+    const button = (text, action, secondary = false) =>
+      make("button", { type: "button", className: secondary ? "secondario" : "", textContent: text, onclick: action });
+    const choice = (emoji, text, action, small) => {
+      const words = make("span", {}, text, small ? make("small", { textContent: small }) : null);
+      const icon = make("span", { className: "emoji", textContent: emoji });
+      icon.setAttribute("aria-hidden", "true");
+      return make("button", { type: "button", className: "secondario", onclick: action }, icon, words);
+    };
+    function show(...children) {
+      screen += 1;
+      stage.replaceChildren(...children.filter((c) => c != null));
+      // On a phone the last touch was low in the page: the new screen starts from its top.
+      if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: "start" });
+      return screen;
+    }
+
+    async function call(path, data) {
+      const options = data === undefined ? {} : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+      let answer;
+      try {
+        answer = await fetch(api + path, options);
+      } catch {
+        throw new Error("Non riesco a parlare con la Locanda. Controllate la connessione e riprovate.");
+      }
+      const body = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Qualcosa non ha funzionato: riprovate.");
+      return body;
+    }
+
+    // A phone photo is 5-12 MB, and an iPhone may use a format Google does not read:
+    // redrawn here as a JPEG of 1280 points it is light, upright and always readable.
+    async function shrink(file) {
+      const address = URL.createObjectURL(file);
+      try {
+        const picture = new Image();
+        picture.src = address;
+        await picture.decode();
+        const scale = Math.min(1, 1280 / Math.max(picture.naturalWidth, picture.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+        const pen = canvas.getContext("2d");
+        pen.fillStyle = "#fff";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.88);
+      } finally {
+        URL.revokeObjectURL(address);
+      }
+    }
+
+    // The screens --------------------------------------------------------------
+    function start() {
+      mine = null;
+      if (!status.open) return void show(make("h2", { textContent: "La bottega è chiusa" }), make("p", { textContent: "I ritratti già fatti restano qui sotto: toccateli per salvarli." }));
+      if (!status.possible) return void show(make("h2", { textContent: "Il pittore non è ancora arrivato" }), make("p", { textContent: "Manca la chiave di Google sul server." }));
+      if (status.left < 1) return void show(make("h2", { textContent: "I colori sono finiti!" }), make("p", { textContent: "La bottega ha dipinto tutto quello che poteva. I ritratti restano qui sotto." }));
+
+      const name = make("input", { id: "name", maxLength: 40, autocomplete: "off", placeholder: "Il nome", value: order.name });
+      name.addEventListener("input", () => { order.name = name.value; });
+      const problem = make("p", { className: "errore" });
+      problem.setAttribute("role", "alert");
+      const file = make("input", { type: "file", accept: "image/*", hidden: true });
+      file.addEventListener("change", async () => {
+        if (!file.files.length) return;
+        problem.textContent = "";
+        try {
+          order.image = await shrink(file.files[0]);
+          confirmImage();
+        } catch {
+          problem.textContent = "Questa immagine non si apre: provatene un'altra.";
+        }
+        file.value = "";
+      });
+      const pickFile = (source) => () => { order.source = source; file.click(); };
+      show(
+        make("label", { htmlFor: "name", textContent: "Di chi è il ritratto?" }), name,
+        make("h2", { textContent: "Da cosa partiamo?", style: "margin-top: 0.8em" }),
+        make("div", { className: "scelte-volto" },
+          choice("📷", "Da una foto", pickFile("foto"), "Il ritratto vi somiglierà"),
+          choice("🖍️", "Da un disegno", pickFile("disegno"), "Il vostro disegno prende vita"),
+          choice("✨", "Da zero", () => { order.source = "zero"; order.image = null; firstQuestion(); }, "Lo inventiamo insieme")),
+        file, problem,
+        make("p", { className: "tenue", style: "font-size: 0.75em; margin: 0",
+          textContent: "La foto viene inviata a Google solo per disegnare il ritratto e la Locanda non la conserva. Il ritratto finito lo vede chi ha questo indirizzo." }));
+    }
+
+    function confirmImage() {
+      const drawing = order.source === "disegno";
+      show(make("h2", { textContent: drawing ? "È questo il disegno?" : "Va bene questa foto?" }),
+        make("img", { className: "anteprima-volto", src: order.image, alt: drawing ? "Il disegno scelto" : "La foto scelta" }),
+        make("div", { className: "riga-volto" },
+          button("Indietro", start, true),
+          button(drawing ? "Sì, dagli vita!" : "Sì, avanti", drawing ? draw : firstQuestion)));
+    }
+
+    async function firstQuestion() {
+      order.answers = {};
+      const here = show(make("p", { textContent: "Un momento..." }));
+      try {
+        const question = await call("/domanda");
+        if (here !== screen) return;
+        order.questions = [question];
+        ask(0);
+      } catch (error) { if (here === screen) failed(error.message, firstQuestion); }
+    }
+
+    function ask(index) {
+      const { key, question, options } = order.questions[index];
+      const steps = make("div", { className: "passi-volto" }, ...[0, 1, 2].map((i) => make("span", { className: i <= index ? "fatto" : "" })));
+      steps.setAttribute("role", "img");
+      steps.setAttribute("aria-label", `Domanda ${index + 1} di 3`);
+      const answer = (text) => {
+        order.answers[key] = text;
+        if (index === 0) nextQuestions(); else if (index === 1) ask(2); else draw();
+      };
+      const other = make("input", { maxLength: 120, autocomplete: "off", placeholder: "Scrivetelo, o ditelo al microfono della tastiera" });
+      other.setAttribute("aria-label", "La vostra risposta");
+      const otherForm = make("form", { className: "altro-volto", hidden: true }, other, make("button", { textContent: "Avanti" }));
+      otherForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (other.value.trim()) answer(other.value.trim());
+      });
+      const skip = make("div", { className: "sempre-visibile" }, button("Mostramelo tu!", draw));
+      show(steps, make("h2", { textContent: question }),
+        make("div", { className: "scelte-volto" }, ...options.map((o) => choice(o.emoji, o.text, () => answer(o.text)))),
+        make("div", { className: "riga-volto" },
+          button("Altro...", () => {
+            otherForm.hidden = false;
+            skip.style.position = "static"; // with the keyboard open it would cover the box
+            other.focus();
+          }, true),
+          index === 0 ? button("Altre idee", firstQuestion, true) : null,
+          button("Indietro", () => {
+            if (index > 0) { delete order.answers[order.questions[index - 1].key]; ask(index - 1); }
+            else if (order.image) confirmImage(); else start();
+          }, true)),
+        otherForm,
+        skip);
+    }
+
+    async function nextQuestions() {
+      const here = show(make("div", { className: "attesa-volto" }, make("p", { textContent: "Che bella idea! Ci penso un attimo..." }),
+        button("Mostramelo tu!", draw)));
+      try {
+        const { questions } = await call("/domande", order.answers);
+        if (here !== screen) return;
+        order.questions = [order.questions[0], ...questions];
+        ask(1);
+      } catch (error) { if (here === screen) failed(error.message, nextQuestions); }
+    }
+
+    async function draw() {
+      const here = show(make("div", { className: "attesa-volto" }, make("span", { className: "pennello", textContent: "🖌️" }),
+        make("h2", { textContent: "Il pittore è al lavoro" }),
+        make("p", { textContent: "Ci vuole meno di un minuto, un po' di più se c'è fila." })));
+      try {
+        const { id } = await call("/ritratti", { name: order.name, source: order.source, answers: order.answers,
+          image: order.image ? { tipo: "image/jpeg", dati: order.image } : null });
+        if (here !== screen) return;
+        mine = id;
+        await refresh();
+      } catch (error) { if (here === screen) failed(error.message, draw); }
+    }
+
+    function failed(message, again) {
+      mine = null;
+      const text = make("p", { textContent: message });
+      text.setAttribute("role", "alert");
+      show(make("h2", { textContent: "Il pennello si è inceppato" }), text,
+        make("div", { className: "riga-volto" }, button("Ricomincia", start, true), again ? button("Riprova", again) : null));
+    }
+
+    // Portraits ------------------------------------------------------------------
+    const imageOf = (p) => `${api}/ritratti/${p.id}`;
+    const card = (p, big) => make("div", { className: "cartolina" + (big ? " grande" : "") },
+      make("img", { src: imageOf(p), alt: `Ritratto di ${p.name}` }),
+      make("strong", { textContent: p.name }), make("span", { textContent: p.title }),
+      big && p.line ? make("span", { textContent: p.line, style: "font-style: italic; margin-top: 0.3em" }) : null);
+
+    // On a phone the share sheet can put the picture among the photos; elsewhere it is downloaded.
+    async function save(p) {
+      const link = make("a", { href: imageOf(p), download: `ritratto-${p.name}` });
+      try {
+        const data = await (await fetch(imageOf(p))).blob();
+        const extension = { "image/jpeg": "jpg", "image/webp": "webp" }[data.type] || "png";
+        link.download = `ritratto-${p.name}.${extension}`;
+        const file = new File([data], link.download, { type: data.type });
+        if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          return;
+        }
+      } catch (error) {
+        if (error.name === "AbortError") return; // the person closed the share sheet
+      }
+      link.click();
+    }
+
+    function result(p) {
+      mine = null;
+      show(card(p, true),
+        make("div", { className: "riga-volto" }, button("Salva", () => save(p), true),
+          button("Rifallo", draw, true),
+          button("Un altro ritratto", () => { order = blank(); start(); })));
+    }
+
+    function drawWall() {
+      const wall = JSON.stringify(status.portraits);
+      if (wall === drawnWall) return;
+      drawnWall = wall;
+      const items = status.portraits.filter((p) => p.state !== "failed").map((p) => {
+        if (p.state === "waiting") {
+          return make("div", { className: "cartolina" }, make("div", { className: "in-arrivo", textContent: "🖌️" }),
+            make("strong", { textContent: p.name }), make("span", { textContent: "in arrivo..." }));
+        }
+        return make("button", { type: "button", onclick: () => {
+          viewer.replaceChildren(card(p, true), make("div", { className: "riga-volto" },
+            button("Chiudi", () => viewer.close()), button("Salva", () => save(p))));
+          viewer.showModal();
+        } }, card(p));
+      });
+      document.getElementById("wall").replaceChildren(...items);
+      document.getElementById("wall-section").hidden = !items.length;
+    }
+    viewer.addEventListener("click", (event) => { if (event.target === viewer) viewer.close(); });
+
+    async function refresh() {
+      status = await call("");
+      applicaTema(status.theme);
+      document.getElementById("title").textContent = status.name;
+      drawWall();
+      if (!mine) return;
+      const p = status.portraits.find((one) => one.id === mine);
+      if (!p) failed("Questo ritratto è stato tolto dal muro.");
+      else if (p.state === "ready") result(p);
+      else if (p.state === "failed") failed(p.error, draw);
+    }
+
+    // The phone asks how things are: often while it waits for its portrait, seldom otherwise.
+    async function loop() {
+      if (!document.hidden) await refresh().catch(() => {}); // the connection comes back by itself
+      setTimeout(loop, mine ? 2000 : 8000);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && status) refresh().catch(() => {}); });
+
+    refresh().then(start, (error) => show(make("h2", { textContent: "Bottega non trovata" }), make("p", { textContent: error.message })))
+      .then(() => setTimeout(loop, 3000));
+  </script>
+</body>
+</html>
