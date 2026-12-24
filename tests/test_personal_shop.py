@@ -324,3 +324,43 @@ def test_every_first_look_can_be_chosen():
     for kind in personal_shop.KINDS:
         look = personal_shop.first_look(kind, "Anna")
         assert all(look[key] in choices for key, choices in personal_shop.LOOK_CHOICES.items())
+
+
+def test_deleting_needs_the_name_and_leaves_nothing(shop, google):  # noqa: F811
+    personal_shop.update("anna", address="anna.example.com")
+    make_one(shop)
+    for wrong in ("", "Lea"):
+        assert shop.request("DELETE", "/api/personali/anna", json={"owner": wrong}).status_code == 422
+    assert shop.get(SHOP).status_code == 200
+    assert shop.request("DELETE", "/api/personali/anna", json={"owner": " anna "}).json()["shops"] == []
+    assert not list(personal_shop.root().iterdir()) and not personal_shop.addresses
+    assert shop.get(SHOP).status_code == 404
+    # The same name can be used again, and the old cookie does not open the new place.
+    personal_shop.create("Anna", "Bruno", PASSWORD, 5)
+    assert shop.get(SHOP).status_code == 401
+
+
+def test_a_portrait_on_its_way_does_not_bring_a_deleted_place_back(shop, monkeypatch):
+    import asyncio
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    key = personal_shop.start("anna", "Nives", "zero", "olio", [])
+
+    async def late(parts):
+        personal_shop.delete("anna", "Anna")
+        return b"drawn", "image/png"
+    monkeypatch.setattr(portraits, "request_image", late)
+    asyncio.run(personal_shop.draw("anna", key, "Nives", "zero", "olio", {}, None, "", None))
+    assert not list(personal_shop.root().iterdir())
+
+
+def test_one_page_with_every_door(shop, monkeypatch):
+    shop.post(f"{SHOP}/desideri", json={"text": "Vorrei la neve"})
+    state = shop.get("/api/gestione").json()
+    assert state["places"] == [{"shop": "anna", "title": "La bottega di Anna", "address": "", "wishes": 1}]
+    assert "la chiave di Claude" in state["missing"]
+    page = shop.get("/gestione").text
+    for door in re.findall(r'class="porta" href="([^"]+)"', page):
+        assert shop.get(door).status_code == 200, door
+    monkeypatch.setenv("LOCANDA_PAROLA_DORDINE", "segreta")
+    assert shop.get("/api/gestione").status_code == 401
+    assert shop.get("/gestione", follow_redirects=False).headers["location"] == "/accesso?dopo=/gestione"

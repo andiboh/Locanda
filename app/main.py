@@ -10,6 +10,7 @@ Indirizzi:
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
     /bottega               la Bottega dei Volti: apre e chiude le sessioni dei ritratti
     /bottega/CODICE        una sessione della bottega, per telefoni e tablet
+    /gestione              tutte le porte in una pagina, da tenere sul telefono
     /personali             le botteghe personali: si creano e si seguono da qui
     /di/NOME               la bottega personale di qualcuno, con la sua parola segreta
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco

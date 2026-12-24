@@ -106,6 +106,8 @@ sola: parola segreta sua, limite di spesa al mese, aspetto da personalizzare e u
 gusti che lei può leggere, correggere e cancellare. Può avere un indirizzo internet tutto suo:
 nel tunnel di Cloudflare si aggiunge un secondo nome pubblico verso `http://localhost:8000`, poi
 si scrive lo stesso nome in `/personali`. Da quell'indirizzo il resto della Locanda non esiste.
+La pagina `/gestione` raccoglie tutte queste porte: è quella da tenere sul telefono. Da
+`/personali` una bottega si può anche eliminare, scrivendo il nome per conferma.
 Tutto sta in `campagne/_personali/NOME`: per spostarla su un altro computer si copia la cartella.
 La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`

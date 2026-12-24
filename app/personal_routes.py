@@ -67,6 +67,10 @@ class ShopChange(BaseModel):
     kind: str | None = None
 
 
+class ShopDeletion(BaseModel):
+    owner: str   # the name, written by hand
+
+
 class WishAnswer(BaseModel):
     done: bool = True
     reply: str = ""
@@ -322,6 +326,20 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
 
     # The keeper ---------------------------------------------------------------
 
+    @router.get("/gestione")
+    async def management_page():
+        """One page with every door, to keep on a phone or to link from elsewhere."""
+        return FileResponse(STATIC / "gestione.html")
+
+    @router.get("/api/gestione")
+    async def management():
+        places = [personal_shop.for_keeper(shop) for shop in personal_shop.shops()]
+        return {"open_sessions": sum(s["open"] for s in face_shop.sessions()),
+                "places": [{"shop": p["shop"], "title": p["title"], "address": p["address"],
+                            "wishes": sum(not w["done"] for w in p["wishes"])} for p in places],
+                "missing": [name for name, there in (("la chiave di Google", portraits.api_key()),
+                                                     ("la chiave di Claude", claude())) if there is None]}
+
     @router.get("/personali")
     async def keeper_page():
         return FileResponse(STATIC / "personali.html")
@@ -346,6 +364,11 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
     async def change(shop: str, request: ShopChange):
         await attempt(personal_shop.update, shop, request.password or None, request.limit, request.address,
                       request.kind)
+        return everything()
+
+    @router.delete("/api/personali/{shop}")
+    async def delete(shop: str, request: ShopDeletion):
+        await attempt(personal_shop.delete, shop, request.owner)
         return everything()
 
     @router.post("/api/personali/{shop}/desideri/{wish}")
