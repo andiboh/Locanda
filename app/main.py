@@ -46,7 +46,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_people, face_shop, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_people, face_shop, growth, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -1225,6 +1225,56 @@ async def bring_traveller(codice: str, richiesta: Traveller):
     return {"chiave": chiave, "scheda": scheda}
 
 
+# Growing a level (app/growth.py) --------------------------------------------
+
+class LevelChoices(BaseModel):
+    """What the player chose for the new level. What is missing or wrong is refused with a reason."""
+    punteggi: dict[str, int] = {}
+    trucchetti: list[str] = []
+    incantesimi: list[str] = []
+
+
+def _growing(codice: str, personaggio: str) -> tuple[Stanza, dict]:
+    stanza = trova_o_404(codice)
+    sheet = stanza.personaggi.get(personaggio)
+    if sheet is None:
+        raise HTTPException(404, "Personaggio non trovato")
+    if stanza.nemici or stanza.tiro_atteso:
+        raise HTTPException(409, "Si sale di livello con calma: prima finite il combattimento o il tiro.")
+    return stanza, sheet
+
+
+@app.get("/api/stanze/{codice}/livello/{personaggio}")
+def level_options(codice: str, personaggio: str):
+    """What the next level brings, and the choices to make."""
+    _, sheet = _growing(codice, personaggio)
+    try:
+        return growth.options(sheet)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@app.post("/api/stanze/{codice}/livello/{personaggio}")
+async def level_up(codice: str, personaggio: str, choices: LevelChoices):
+    """The player has chosen: the sheet grows, the table sees it, the master learns it."""
+    stanza, sheet = _growing(codice, personaggio)
+    try:
+        changed = growth.level_up(sheet, choices.model_dump())
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    entry = {"tipo": "sistema", "autore": "Locanda", "testo": f"{sheet['nome']} sale al livello {changed['livello']}!"}
+    stanza.annota(entry)
+    news = [*changed["privilegi"], *changed["magie"], *(f"{k} +{v}" for k, v in changed["punteggi"].items())]
+    line = f"[Crescita] {sheet['nome']} ora è di livello {changed['livello']}. Novità: {', '.join(news) or 'più punti ferita'}."
+    if changed["sottoclasse"]:
+        line += f" Prende la sottoclasse {changed['sottoclasse']}."
+    stanza.novita.append(line)
+    stanza.salva()
+    await stanza.trasmetti({"tipo": "voce", "voce": entry})
+    await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
+    return changed
+
+
 @app.get("/api/stanze/{codice}/costi")
 def costi_stanza(codice: str):
     return trova_o_404(codice).costi
@@ -2293,11 +2343,16 @@ async def turno_master(stanza: Stanza) -> None:
             capitolo = {"tipo": "sistema", "autore": "Locanda",
                         "testo": f"Fine del capitolo: {titolo}. La storia continua."}
             stanza.annota(capitolo)
+        news, stanza.turn_news = stanza.turn_news, []
+        for entry in news:
+            stanza.annota(entry)
         stanza.salva()
         if voce is not None:
             await stanza.trasmetti({"tipo": "voce", "voce": voce})
         if capitolo is not None:
             await stanza.trasmetti({"tipo": "voce", "voce": capitolo})
+        for entry in news:
+            await stanza.trasmetti({"tipo": "voce", "voce": entry})
         # Lo stato dice anche a chi tocca adesso: telefoni e TV si aggiornano.
         await stanza.trasmetti({"tipo": "stato", "stato": stanza.stato()})
         if stanza.map_hidden:

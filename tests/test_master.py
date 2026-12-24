@@ -227,8 +227,10 @@ def test_in_una_campagna_l_avventura_e_un_capitolo(con_master, client):
         stato = ricevi_fino_a(tv, lambda m: visti.append(m) or (m["tipo"] == "stato" and m["stato"]["avventure"]))
         assert stato["stato"]["conclusa"] is False
         testi = [m["voce"]["testo"] for m in visti if m["tipo"] == "voce"]
-        assert testi[-2:] == ["Il mulino torna silenzioso.\n\nTornati alla locanda, sentite parlare di un ponte crollato.",
-                              "Fine del capitolo: Il mulino delle lucciole. La storia continua."]
+        # The chapter is also worth experience, told after everything else.
+        assert testi[-3:] == ["Il mulino torna silenzioso.\n\nTornati alla locanda, sentite parlare di un ponte crollato.",
+                              "Fine del capitolo: Il mulino delle lucciole. La storia continua.",
+                              "100 punti esperienza a testa (Il mulino delle lucciole)."]
     salvataggio = campagne.leggi_salvataggio("prova")
     assert salvataggio["avventure"] == [{"titolo": "Il mulino delle lucciole", "sessione": 1}]
     assert salvataggio["conclusa"] is False

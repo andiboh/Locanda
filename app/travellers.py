@@ -62,6 +62,8 @@ def bring(id_campagna: str, characters: dict, traveller: str) -> tuple[str, dict
     sheet = copy.deepcopy(sheet)
     for field in ("giocatore", "piccolo"):
         sheet.pop(field, None)
+    for field in ("slot_usati", "dadi_vita_usati"):  # rested: every slot and hit die is back
+        sheet.pop(field, None)
     if "pf_max" in sheet:
         sheet["pf"] = sheet["pf_max"]
     origin = campagne.leggi_salvataggio(source).get("nome", source)
