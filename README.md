@@ -198,6 +198,7 @@ app/
   events.py      gli eventi speciali
   personal_shop.py, personal_routes.py   le botteghe personali, con la memoria dei gusti
   face_shop.py, face_people.py, face_routes.py   la Bottega dei Volti: ritratti per tutti, e il muro di ognuno
+  solo_game.py, solo_master.py, solo_store.py, solo_routes.py   il gioco da solo, dal telefono
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in
@@ -205,6 +206,7 @@ esempi/
                      se ha personaggi suoi, personaggi.json)
   demo/              l'avventura dimostrativa con cinque personaggi pronti
   eventi/            un evento speciale di esempio
+  solo/              il capitolo del gioco da solo e la scheda dell'eroe
 lanciatori/      i .bat per avviare tutto con un doppio clic, e la loro icona
 campagne/        le tue campagne e i salvataggi (solo sul tuo computer, esclusa da Git)
 docs/

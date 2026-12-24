@@ -1,0 +1,71 @@
+/* The solo game on the phone: a night picture on top, the story in the middle, the
+   choices at the bottom where the thumb is. After style.css, only on body.solo. */
+@font-face { font-family: Gloock; src: url("caratteri/gloock-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+
+.solo {
+  --sfondo: #10121f; --pannello: #1b1e31; --bordo: #3a3f60; --testo: #f4ecdf; --testo-tenue: #b5b3c8;
+  --accento: #ffb35c; --su-accento: #26140a; --rosso: #ff8f73; --verde: #9bd6a0; --raggio: 14px;
+  color-scheme: dark; font-size: 18px; min-height: 100dvh; display: flex; flex-direction: column;
+}
+.solo > main, .solo > footer { width: 100%; max-width: 620px; margin: 0 auto; box-sizing: border-box;
+  padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); }
+.solo > main { flex: 1; padding-top: 1em; }
+.solo > footer { padding-top: 0.6em; padding-bottom: calc(1.2em + env(safe-area-inset-bottom)); }
+
+.scena { position: relative; height: clamp(170px, 30dvh, 300px); flex: none; overflow: hidden; }
+.disegno, .disegno > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scena::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(16,18,31,.35), transparent 35%, rgba(16,18,31,.25) 55%, var(--sfondo)); }
+.titolo { position: absolute; z-index: 1; bottom: 0.2em; left: 0; right: 0; text-align: center; padding: 0 18px; }
+.titolo h1 { font-family: Gloock, Georgia, serif; font-size: 1.65em; line-height: 1.15; margin: 0; color: var(--testo); text-shadow: 0 2px 12px #000; }
+.titolo small { color: var(--accento); text-shadow: 0 1px 6px #000; }
+.stato { position: absolute; z-index: 1; top: calc(0.6em + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; justify-content: space-between; font-size: 0.9em; }
+.stato[hidden] { display: none; }
+.stato span { background: rgba(16,18,31,.72); border-radius: 2em; padding: 0.15em 0.8em; }
+.piuma.spenta { color: var(--testo-tenue); }
+
+.solo p { margin: 0 0 0.9em; white-space: pre-line; }
+.solo main > * { animation: arriva .45s ease-out both; }
+@keyframes arriva { from { opacity: 0; transform: translateY(8px); } }
+.scelta-fatta { color: var(--testo-tenue); font-style: italic; border-left: 3px solid var(--bordo); padding-left: 0.8em; }
+.evento { color: var(--accento); }
+.esito { display: flex; align-items: center; gap: 0.7em; font-size: 0.9em; margin: 0 0 0.9em; }
+.esito b { display: grid; place-items: center; width: 2.4em; height: 2.4em; flex: none; border-radius: 0.6em; background: var(--rosso); color: #2a0d06; font-size: 1.1em; }
+.esito.riuscito b { background: var(--verde); color: #0c2410; }
+.battuta { display: flex; gap: 0.7em; align-items: flex-end; margin: 0.2em 0 1.1em; }
+.battuta img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; border: 2px solid var(--accento); flex: none; }
+.battuta p { background: #f4ecdf; color: #231b14; border-radius: 16px 16px 16px 4px; padding: 0.55em 0.9em; margin: 0; line-height: 1.35; }
+.nemico { text-align: center; font-size: 0.9em; color: var(--testo-tenue); }
+.nemico span { letter-spacing: 0.25em; margin-left: 0.4em; }
+
+.solo footer { display: grid; gap: 0.6em; }
+.solo button { width: 100%; min-height: 3.1em; font-size: 1em; line-height: 1.3; border-radius: var(--raggio); touch-action: manipulation; }
+.solo button.scelta { background: var(--pannello); color: var(--testo); border: 1px solid var(--bordo); text-align: left; padding: 0.7em 1em; }
+.solo button.scelta:active { border-color: var(--accento); }
+.solo button.altro { background: none; color: var(--accento); border: 1px dashed var(--accento); }
+.solo button.testo { background: none; color: var(--testo-tenue); min-height: 2.6em; font-size: 0.85em; text-decoration: underline; text-underline-offset: 0.25em; }
+.solo :is(button, textarea, input):focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+.solo form { display: grid; gap: 0.6em; }
+.solo :is(textarea, input) { box-sizing: border-box; font-size: 1em; border-radius: var(--raggio); }
+#warning { text-align: center; color: var(--rosso); padding: 0 18px 1em; margin: 0; }
+
+.dado { display: grid; justify-items: center; gap: 0.3em; background: none !important; color: var(--testo); padding: 0; }
+.dado svg { width: 7.5em; height: 7.5em; fill: var(--accento); stroke: #7a3f12; stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 6px 14px rgba(255,150,60,.35)); }
+.dado text { fill: var(--su-accento); stroke: none; font: 700 25px Georgia, serif; text-anchor: middle; }
+.dado.rotola svg { animation: rotola .8s cubic-bezier(.3,.7,.4,1); }
+@keyframes rotola { from { transform: rotate(-540deg) scale(.6); } }
+.prova { text-align: center; margin: 0 !important; }
+
+.attesa { text-align: center; color: var(--testo-tenue); }
+.attesa img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; border: 2px solid var(--accento); animation: dondola 1.6s ease-in-out infinite alternate; }
+@keyframes dondola { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-4px); } }
+
+.eroe { display: flex; gap: 0.9em; align-items: center; background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 0.9em; margin-bottom: 1em; }
+.eroe img { width: 92px; height: 92px; border-radius: 12px; object-fit: cover; flex: none; }
+.eroe h2 { font-family: Gloock, Georgia, serif; margin: 0; }
+.eroe p { margin: 0; font-size: 0.9em; line-height: 1.4; }
+.fine { background: var(--pannello); border: 1px solid var(--accento); border-radius: var(--raggio); padding: 1em; text-align: center; }
+.fine h2 { font-family: Gloock, Georgia, serif; margin: 0 0 0.3em; }
+.fine p:last-child { margin: 0; }
+details.riletta { margin: 0 0 1em; color: var(--testo-tenue); font-size: 0.9em; }
+details.riletta summary { cursor: pointer; min-height: 2.4em; }
+@media (prefers-reduced-motion: reduce) { .solo *, .solo { animation: none !important; } }

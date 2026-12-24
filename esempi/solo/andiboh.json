@@ -1,0 +1,21 @@
+{
+  "nome": "Andiboh",
+  "giocatore": "",
+  "classe": "mago",
+  "livello": 1,
+  "pe": 0,
+  "descrizione": "Tiefling, mago di primo livello. Ha venticinque anni, è stato soldato e ha imparato la magia di notte, nei turni di guardia.",
+  "frase": "So fare da solo. Di solito.",
+  "aspetto": "Pelle rosso brace, occhi d'ambra, corna all'indietro con una punta spezzata, capelli corti, un vecchio mantello da soldato con lo stemma strappato.",
+  "carattere": "È curioso e non sa fermarsi, è ingegnoso e troppo orgoglioso per chiedere aiuto: la curiosità lo mette nei guai, l'orgoglio ce lo tiene.",
+  "arma": "Brace, una spada lunga di acciaio scuro, spezzata e saldata da lui con l'oro. Ha due ali chiuse sull'elsa. La impugna con la destra.",
+  "pf_max": 8,
+  "pf": 8,
+  "ca": 12,
+  "iniziativa": 2,
+  "caratteristiche": {"FOR": 8, "DES": 14, "COS": 14, "INT": 17, "SAG": 12, "CAR": 10},
+  "competenze_solo": ["spada", "magia", "arcano", "indagare", "atletica", "intimidire"],
+  "incantesimi": ["Colpo accurato", "Dardo di fuoco", "Luci danzanti", "Armatura magica", "Mani brucianti", "Scudo"],
+  "oro": 5,
+  "inventario": ["Brace, la spada riparata con l'oro", "Il libro degli incantesimi", "Una borraccia ammaccata"]
+}

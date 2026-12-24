@@ -433,6 +433,31 @@ aprirlo e quando no, perché ogni consultazione è un giro in più.
 Le schede nate prima di questa funzione non hanno campi nuovi: classe e livello si leggono
 dalla descrizione, e la scheda si riscrive solo quando qualcosa cambia davvero.
 
+## Il gioco da solo
+
+Alla pagina `/solo` si apre una serata e si fa inquadrare il QR: ognuno gioca dal telefono la
+sua partita, un capitolo di 10-15 minuti con l'eroe Andiboh e il merlo Pieraldo.
+
+- **Storia scritta, passaggi improvvisati.** Il capitolo (`esempi/solo/`) è una catena di scene
+  con apertura, tre scelte e i loro esiti già scritti. Claude improvvisa solo tra un'apertura e
+  la successiva: decide con quale prova si misura un'azione scritta dal giocatore, racconta
+  l'esito e propone le tre azioni seguenti, in JSON con schema.
+- **I numeri li decide il codice.** `solo_game.py` tira i dadi, toglie i punti ferita e chiude
+  gli scontri prima di chiedere una parola a Claude, che riceve fatti già avvenuti.
+- **Funziona anche senza Claude.** Se manca la chiave, il limite è finito, la risposta tarda o
+  è malformata, valgono gli esiti scritti: nessuna partita resta a metà.
+- **Un limite che tiene.** Prima di ogni chiamata si mette da parte il suo costo massimo, con
+  un solo `UPDATE` condizionato, e dopo si restituisce la differenza. Dieci telefoni insieme non
+  superano il limite della serata.
+- **Passi numerati.** Ogni mossa porta il numero del passo a cui risponde: un doppio tocco o una
+  pagina vecchia ricevono un 409 e la pagina si riallinea.
+- **Riprende da sola.** La partita si salva prima di ogni chiamata, dadi compresi. Se il server
+  si ferma, la prima richiesta del telefono fa ripartire il racconto, senza ritirare.
+- **Regole e salvataggio separati.** Le regole sono funzioni su un dizionario; solo
+  `solo_store.py` sa che c'è SQLite. Per spostare le partite online cambia solo quel file.
+- **Sconfitta che cambia la storia.** La prima caduta la ferma la piuma, la seconda porta a un
+  altro finale. Solo lo scontro può far cadere l'eroe.
+
 ## I dati
 
 Ogni campagna è una cartella dentro `campagne/`, che resta sul computer che fa da server
@@ -1006,6 +1031,10 @@ app/
   face_routes.py   le pagine e le API della Bottega dei Volti
   personal_shop.py la bottega personale: archivio, gusti, aspetto, ritratti
   personal_routes.py  le sue pagine e API, e il filtro sul suo indirizzo internet
+  solo_game.py     il gioco da solo: le regole, senza web né salvataggi
+  solo_master.py   il lavoro di Claude nel gioco da solo: giudicare e raccontare
+  solo_store.py    le serate e le partite del gioco da solo, in SQLite
+  solo_routes.py   le pagine e le API del gioco da solo
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
@@ -1027,6 +1056,7 @@ esempi/
   ambientazioni/   il catalogo delle ambientazioni pronte
   demo/            l'avventura dimostrativa
   eventi/          un evento di esempio
+  solo/            il capitolo del gioco da solo e la scheda di Andiboh
   pieraldo/        i due ritratti di base di Pieraldo, locandiere e master
 tools/             lo script che divide il manuale in schede (serve pdfplumber)
 lanciatori/        i file .bat e PowerShell che avviano tutto, e l'icona

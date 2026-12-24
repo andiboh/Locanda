@@ -31,7 +31,10 @@ NOME_COOKIE = "locanda_accesso"
 # Creating and closing sessions is under /bottega and /api/botteghe: not free.
 # The personal shops (app/personal_routes.py) are open as well, because each one
 # asks for its own password; managing them is under /personali: not free.
-LIBERI = ("/accesso", "/api/accesso", "/static/", "/bottega/", "/api/bottega/", "/di/", "/api/di/")
+# The solo game (app/solo_routes.py) works like the Bottega: a code in the address opens
+# one evening; opening evenings is under /solo and /api/solo-serate: not free.
+LIBERI = ("/accesso", "/api/accesso", "/static/", "/bottega/", "/api/bottega/", "/di/", "/api/di/",
+          "/solo/", "/api/solo/")
 
 
 def parola() -> str | None:

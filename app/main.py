@@ -13,6 +13,8 @@ Indirizzi:
     /gestione              tutte le porte in una pagina, da tenere sul telefono
     /personali             le botteghe personali: si creano e si seguono da qui
     /di/NOME               la bottega personale di qualcuno, con la sua parola segreta
+    /solo                  il gioco da solo: apre e chiude le serate, con il loro QR
+    /solo/CODICE           una serata del gioco da solo: ognuno la sua partita, dal telefono
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
@@ -43,7 +45,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_routes, growth, innkeeper, listening, mappa, personal_routes, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce, web
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_routes, growth, innkeeper, listening, mappa, personal_routes, pixel_lab, portraits, preparazione, prologue, rete, seasons, solo_routes, su_misura, travellers, voce, web
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.web import FileCaricato, avvia_in_sottofondo, image_given, immagine_qr
@@ -493,6 +495,10 @@ app.include_router(face_routes.build(
 app.include_router(personal_routes.build(
     claude=lambda: master, background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
     empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
+# The solo game, from the phone (app/solo_game.py).
+app.include_router(solo_routes.build(
+    claude=lambda: master, background=lambda work: avvia_in_sottofondo(work),
+    qr=lambda address: immagine_qr(address), empty_bill=costi_vuoti, models=MODELLI))
 
 
 @app.get("/api/stanze/{codice}/momenti/{nome}")

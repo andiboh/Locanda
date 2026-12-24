@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gioco da solo: serate</title>
+  <link rel="icon" href="/static/icone/locanda-neve.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/bottega.css">
+</head>
+<body>
+  <main class="bottega">
+    <header>
+      <h1>Gioco da solo</h1>
+      <p class="tenue">Aprite una serata e fate inquadrare il QR: ognuno gioca la sua partita di Andiboh, dal suo telefono.</p>
+    </header>
+    <p id="warning" class="errore" role="alert" hidden></p>
+    <section class="pannello">
+      <h2>Nuova serata</h2>
+      <form id="new" class="altro-volto">
+        <label for="name">Nome</label>
+        <input id="name" maxlength="60" autocomplete="off" placeholder="Per esempio: Pranzo in famiglia">
+        <label for="master">Chi racconta</label>
+        <select id="master">
+          <option value="economico">Master economico: pochi centesimi per tutti</option>
+          <option value="pieno">Master pieno: racconta meglio, costa di più</option>
+        </select>
+        <label for="limit">Limite di spesa per tutti insieme, in euro</label>
+        <input id="limit" type="number" inputmode="decimal" min="0.5" step="0.5" required>
+        <p class="tenue">Finito il limite nessuno resta a metà: la storia continua con i testi già scritti.</p>
+        <button>Apri la serata</button>
+      </form>
+    </section>
+    <div id="sessions" class="bottega" style="padding: 0; width: 100%"></div>
+  </main>
+  <script>
+    const field = (id) => document.getElementById(id);
+    const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+    const MASTERS = { economico: "master economico", pieno: "master pieno" };
+
+    function make(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+    function warn(text) { field("warning").textContent = text; field("warning").hidden = !text; }
+    async function call(path, data) {
+      const answer = await fetch(path, data === undefined ? {} : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const body = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Qualcosa non ha funzionato: riprovate.");
+      return body;
+    }
+    const action = (work) => async () => { try { warn(""); await work(); } catch (error) { warn(error.message); } };
+
+    function draw(session) {
+      const box = make("section", { className: "pannello sessione-bottega" },
+        make("h2", { textContent: session.name + (session.open ? "" : " (chiusa)") }),
+        make("p", { textContent: `Partite: ${session.games}, finite: ${session.finished}. Spesi circa ${euro.format(session.spent)} su ${euro.format(session.spending_limit)}, ${MASTERS[session.master]}.` }));
+      if (session.open) {
+        box.append(make("img", { className: "qr", src: `/api/solo-serate/${session.code}/qr`, alt: "Codice QR della serata" }),
+          make("a", { className: "link-pulsante", href: `/solo/${session.code}`, textContent: "Gioca su questo dispositivo" }));
+      }
+      box.append(make("button", { type: "button", className: "secondario", textContent: session.open ? "Chiudi la serata" : "Riapri",
+        onclick: action(async () => show(await call(`/api/solo-serate/${session.code}`, { open: !session.open }))) }));
+      return box;
+    }
+    function show(state) {
+      field("limit").max = state.max_limit;
+      if (!field("limit").value) field("limit").value = state.default_limit;
+      if (!state.claude) warn("Manca la chiave di Claude: si gioca lo stesso, con i testi già scritti.");
+      field("sessions").replaceChildren(...state.sessions.map(draw));
+    }
+    field("new").addEventListener("submit", (event) => {
+      event.preventDefault();
+      action(async () => {
+        show(await call("/api/solo-serate", { name: field("name").value, limit: Number(field("limit").value), master: field("master").value }));
+        field("name").value = "";
+        field("sessions").scrollIntoView({ block: "start" });
+      })();
+    });
+    action(async () => show(await call("/api/solo-serate")))();
+  </script>
+</body>
+</html>

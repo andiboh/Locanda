@@ -1,0 +1,134 @@
+{
+  "id": "notte-della-piuma",
+  "title": "La notte della piuma",
+  "tagline": "Una notte senza sonno, una piuma che non tocca terra e un merlo che ha molta fretta.",
+  "canon": [
+    "La piuma è di una fenice. Non parla, non esaudisce desideri: si scalda e tira verso il posto dove vuole andare.",
+    "La fenice in questo capitolo non compare mai.",
+    "Pieraldo è un grosso merlo parlante con cappello a stelle, mantello blu, lanterna appesa al bastone e una chiave al collo. Ironico e affettuoso. Sa più di quello che dice.",
+    "Pieraldo è il locandiere della Locanda dei Viandanti, ma lo si scopre solo nell'ultima scena: prima, se glielo chiedono, svia con una battuta.",
+    "Il Mangialumi è un grosso batuffolo di fuliggine che ingoia le luci perché ha freddo. Non è malvagio, non sanguina e non muore: a ogni colpo riuscito gli scappa fuori una luce che aveva ingoiato."
+  ],
+  "feather_event": "Le ginocchia cedono. Ma la piuma si accende tutta insieme, come un camino a cui si apre la porta, e il calore ti rimette in piedi. Quando si spegne, una delle sue barbe d'oro è diventata grigia. Per stanotte non lo farà una seconda volta.",
+  "carried_event": "Stavolta la piuma resta spenta. L'ultima cosa che senti è un frullo d'ali, e una voce che brontola: «E va bene. Ti porto io, testone.» Poi, il buio. Un buio morbido, che sa di lana.",
+  "scenes": [
+    {
+      "id": "guardia",
+      "title": "Il turno di guardia",
+      "place": "strada", "moment": "notte", "weather": "sereno", "face": "viandante",
+      "turns": 3,
+      "opening": "Dormono tutti, tranne te. Il fuoco del campo è basso, la strada è vuota, e tu leggi il tuo libro di magia alla luce di quattro lucine che hai acceso con le dita.\n\nPoi una piuma scende dal cielo. È rossa e oro, lunga come il tuo avambraccio. Si ferma a un palmo dalla pagina, senza toccarla. E comincia, piano, a scivolare verso nord.",
+      "pieraldo": "Finalmente! Undici anni di ritardo. Ti sembra il modo di far aspettare un merlo?",
+      "master": "Sul cippo della strada c'è Pieraldo, che Andiboh vede per la prima volta. La scena serve a scoprire che la piuma è calda, che è di una fenice e che tira verso nord. Si chiude quando Andiboh si mette in cammino dietro la piuma, con Pieraldo che lo accompagna.",
+      "choices": [
+        {"id": "prendi", "text": "Prendo la piuma prima che scappi", "approach": "acrobazia", "difficulty": "normale",
+         "success": "Scatti. Le dita si chiudono sulla piuma, ed è calda come una tazza tra le mani. Non cerca di fuggire: tira. Tira verso nord, con la pazienza di un cane che conosce la strada di casa. Raccogli Brace, e la segui.",
+         "failure": "Scatti, inciampi nella borraccia e finisci lungo disteso. La piuma ti aspetta tre passi più in là, tranquilla, come se avesse tutta la notte. Ti rialzi con la polvere sul mento. Raccogli Brace, e la segui."},
+        {"id": "studia", "text": "Studio la sua magia, senza toccarla", "approach": "arcano", "difficulty": "facile",
+         "success": "Avvicini una delle tue lucine. La piuma la beve e brilla più forte. Conosci una sola creatura che fa così, e il tuo libro la mette tra le cose che non esistono più: la fenice. Chiudi il libro. Verso nord, allora.",
+         "failure": "Sfogli il libro in fretta: ali di drago, code di grifone, niente piume. Quando alzi gli occhi, quella è già sul bordo della strada. Qualunque cosa sia, non aspetterà che tu finisca il capitolo. Le vai dietro."},
+        {"id": "merlo", "text": "Chiedo al merlo chi è, e che cosa sa", "approach": "intuizione", "difficulty": "facile",
+         "success": "«Mi chiamo Pieraldo», dice il merlo, e si sistema il cappello. Fa il disinvolto, ma guarda la piuma come si guarda un vecchio amico. L'ha già vista. E non è venuto fin qui per caso. «Cammini o prendiamo freddo?»",
+         "failure": "«Mi chiamo Pieraldo», dice il merlo. «Il resto è una storia lunga, e tu hai la faccia di uno che interrompe.» Non riesci a capire se scherza. Intanto la piuma si allontana, e lui le zampetta già dietro."}
+      ],
+      "other": {"approach": "indagare", "difficulty": "normale",
+         "success": "Funziona. La piuma sussulta, come se ti avesse riconosciuto, e per un attimo la strada verso nord si illumina tutta. Raccogli Brace e ti metti in cammino.",
+         "failure": "Non va come avevi in mente. La piuma però non sembra offesa: fa un giro su se stessa e riprende a scivolare verso nord. Raccogli Brace e le vai dietro."}
+    },
+    {
+      "id": "bosco",
+      "title": "Il bosco che trattiene il fiato",
+      "place": "foresta", "moment": "notte", "weather": "nebbia", "face": "viandante",
+      "turns": 3, "harm": [2, 0],
+      "opening": "La piuma vi porta in un bosco dove non canta niente. Neanche un grillo. Le lucciole ci sono, posate sui rami, ma sono spente.\n\nPoi il sentiero si divide in tre, e la piuma si ferma nel mezzo. Trema. Per la prima volta non sa dove andare: qualcosa, qui, ha mangiato tutte le luci che la guidavano.",
+      "pieraldo": "La mia lanterna funziona ancora, se a qualcuno interessa. Basta chiedere. Dicevo così, in generale.",
+      "master": "Bisogna trovare il sentiero giusto fra tre. Qualcosa di grosso e pieno di fuliggine è passato da qui e ha mangiato le luci: lascia impronte nere e fredde. Il pericolo sono rovi, buche e rami. La scena si chiude quando Andiboh imbocca il sentiero giusto.",
+      "choices": [
+        {"id": "tracce", "text": "Cerco le tracce di chi ha mangiato le luci", "approach": "indagare", "difficulty": "normale",
+         "success": "Eccole: impronte tonde, nere, fredde sotto le dita. Fuliggine. Vengono dal sentiero di sinistra, dove il muschio è ancora schiacciato. Chi le ha lasciate è grande come un carro, e cammina in punta di piedi.",
+         "failure": "Le trovi, sì, ma con la faccia: scivoli su una macchia di fuliggine e ruzzoli in mezzo ai rovi. Almeno adesso sai da che parte venivano le impronte. Da sinistra. E sono grandi."},
+        {"id": "lucciole", "text": "Risveglio le lucciole con un po' di magia", "approach": "magia", "difficulty": "normale",
+         "success": "Soffi una scintilla nel palmo e la lasci andare. Una lucciola si accende. Poi dieci. Poi il bosco intero si ricorda come si fa, e una fila di puntini d'oro disegna il sentiero di sinistra.",
+         "failure": "La scintilla parte storta e ti scoppia tra le dita. Fa male, e fa ridere: a una lucciola, che si accende per vedere chi è stato. Ne accende un'altra. Pochi puntini, ma bastano: a sinistra."},
+        {"id": "aiuto", "text": "Chiedo a Pieraldo di farmi luce", "approach": "nessuno", "difficulty": "facile", "asks_help": true,
+         "success": "«Potresti…» cominci. È una parola che ti esce arrugginita. «Potresti farmi luce?» Il merlo non fa battute, e questo ti stupisce più della piuma. Alza la lanterna. Sul sentiero di sinistra il muschio è pieno di impronte nere."}
+      ],
+      "other": {"approach": "percezione", "difficulty": "normale",
+         "success": "Funziona. La nebbia si apre di una spanna, quel tanto che basta: a sinistra il muschio è schiacciato, e la piuma smette di tremare.",
+         "failure": "Il bosco non collabora, e un ramo ti lascia un graffio sulla guancia. Ma nel girarti vedi quello che ti serviva: a sinistra il muschio è schiacciato da qualcosa di molto grosso."}
+    },
+    {
+      "id": "ponte",
+      "title": "La lanterna che piange",
+      "place": "palude", "moment": "notte", "weather": "nebbia", "face": "viandante",
+      "turns": 3, "harm": [2, 0],
+      "opening": "Il sentiero finisce davanti a un ponte di legno con un buco nel mezzo. Sull'orlo del buco è seduta una lanterna. Ha due gambette di ferro, e piange.\n\n«Mi chiamo Lumilla», dice tirando su col naso. «Devo tornare alla porta di casa mia, ma lui mi ha mangiato la fiammella. E senza fiammella ho paura del buio.» Ci pensa. «È un problema, per una lanterna.»",
+      "pieraldo": "Ah, Lumilla. Volevo dire: mai vista prima in vita mia.",
+      "master": "Lumilla è una piccola lanterna animata, educata e spaventata. Le servono due cose: attraversare il ponte rotto e ritrovare la fiammella. Il Mangialumi, che l'ha mangiata, è appena oltre il ponte. Lumilla non si fa mai male. La scena si chiude quando Andiboh e Lumilla sono dall'altra parte.",
+      "choices": [
+        {"id": "ripara", "text": "Riparo il ponte con quello che trovo", "approach": "indagare", "difficulty": "normale",
+         "success": "Due assi, una corda, il nodo che ti hanno insegnato da soldato. Hai aggiustato una spada con l'oro: un ponte non ti spaventa. Lumilla lo attraversa saltellando, e dall'altra parte ti fa un inchino così profondo che quasi si rovescia.",
+         "failure": "Regge. Quasi. L'ultima asse cede proprio sotto di te e resti appeso per le braccia, con i piedi nell'acqua gelida. Lumilla ti tira su per il mantello, con una forza che non le avresti dato. «Adesso siamo pari», dice."},
+        {"id": "braccio", "text": "La prendo in braccio e salto", "approach": "atletica", "difficulty": "normale",
+         "success": "«Tieniti forte», dici. «Sono una lanterna, non ho le mani», risponde lei. Troppo tardi: sei già in volo. Atterri in ginocchio dall'altra parte, con lei stretta al petto. «Ancora!» dice Lumilla.",
+         "failure": "Il salto è bello, l'atterraggio molto meno. Rotoli fra le canne tenendola in alto, perché non si rompa, e così le botte le prendi tutte tu. «Stai bene?» chiede lei. Stai bene. Più o meno."},
+        {"id": "scintilla", "text": "Le regalo una scintilla della mia magia", "approach": "magia", "difficulty": "facile",
+         "success": "Posi una scintilla dietro il suo vetro. È piccola, storta e un po' verde. Lumilla si guarda, si riguarda, e si raddrizza tutta. «È strana», dice. «È bellissima.» E attraversa il ponte per prima, facendo luce a te.",
+         "failure": "La scintilla si accende, si spegne, si riaccende, e ti brucia due dita. Ma resta. Lumilla la protegge con il coperchio come se fosse un uccellino, e attraversa il ponte in punta di piedi, con te dietro."}
+      ],
+      "other": {"approach": "persuadere", "difficulty": "normale",
+         "success": "Funziona, e Lumilla smette di piangere a metà di un singhiozzo. Un passo, due, un saltello: siete tutti e due dall'altra parte.",
+         "failure": "Non è elegante, e una scheggia del ponte ti si infila nel palmo. Ma Lumilla ride, per la prima volta, e ridendo si dimentica di avere paura. Siete dall'altra parte."}
+    },
+    {
+      "id": "mangialumi",
+      "title": "Il Mangialumi",
+      "place": "rovine", "moment": "notte", "weather": "nebbia", "face": "viandante",
+      "turns": 5, "harm": [4, 1],
+      "enemy": {"name": "Il Mangialumi", "strength": 3},
+      "opening": "Prima si spengono le stelle. Poi il buio davanti a voi si alza in piedi.\n\nÈ grande come un carro, morbido e nero, fatto tutto di fuliggine. Nella pancia, come pesci in uno stagno, nuotano le luci che ha ingoiato. Due occhi tondi guardano la piuma. La piuma si rifugia nella tua mano sinistra. Nella destra, Brace è già fuori dal fodero.",
+      "pieraldo": "Non è cattivo. Ha freddo e ha fame, che di notte è quasi la stessa cosa. Però quella piuma la vuole davvero.",
+      "master": "Uno scontro breve. A ogni prova riuscita una luce scappa fuori dalla pancia del Mangialumi e lui diventa più piccolo. Quando fallisce, Andiboh prende una zampata di fuliggine gelida. Vale tutto: spada, magia, trucchi, parole gentili, dividere un po' di calore. Il Mangialumi non muore: quando non ha più luci è grande come un gatto, e se ne va o si addormenta.",
+      "choices": [
+        {"id": "brace", "text": "Colpisco con Brace, magia e lama insieme", "approach": "spada", "difficulty": "normale",
+         "success": ["Le crepe d'oro della spada si accendono. Il colpo non taglia: apre, come una finestra. Una luce azzurra scappa fuori e torna in cielo, a fare la stella.", "Una finta a destra, come ti hanno insegnato. Un passo a sinistra, come non ti ha insegnato nessuno. Brace fa un arco d'oro, e un'altra luce schizza via ridendo.", "Affondi, e la lama canta. Il Mangialumi fa un singhiozzo, e una luce gli scappa dalla bocca."],
+         "failure": ["La spada passa nella fuliggine come in una nuvola, e la nuvola ti restituisce il favore: una zampata gelida ti manda a sedere per terra.", "Troppo lento. Il buio ti avvolge il braccio, ed è come infilarlo nella neve fino alla spalla.", "Il Mangialumi si sposta con una grazia che non ti aspettavi, e ti cade addosso. Intero."]},
+        {"id": "dardo", "text": "Lancio un dardo di fuoco verso la sua pancia", "approach": "magia", "difficulty": "normale",
+         "success": ["Il dardo sparisce nel nero, e per un momento non succede niente. Poi la pancia si illumina dall'interno, e una luce rosa trova la via d'uscita.", "Il fuoco fischia, colpisce, e il buio fa le bolle come una minestra. Una luce salta fuori da una bolla.", "Stavolta miri tra gli occhi, un po' più in basso. Il Mangialumi starnutisce. Una luce vola via con lo starnuto."],
+         "failure": ["Il Mangialumi apre la bocca e il dardo lo mangia. Sembra anche che gli piaccia. Poi ti dà una spallata gelida per averne un altro.", "Il fuoco ti si spegne tra le dita: qui il buio è troppo fitto. Una zampa di fuliggine ti raggiunge al fianco.", "Il dardo va largo e accende un cespuglio. Lui si volta a guardarlo, e con la coda ti fa volare via il fiato."]},
+        {"id": "calore", "text": "Gli offro un po' del calore della piuma", "approach": "persuadere", "difficulty": "difficile",
+         "success": ["Alzi la piuma, senza dargliela. «È calda», dici. «Vieni a sentire.» Il Mangialumi allunga il muso, fa un sospiro lunghissimo, e nel sospiro due occhi si chiudono e una luce esce.", "Lui trema. Tu non ti sposti. Il calore passa dalla piuma alla fuliggine, e una luce, finalmente comoda, se ne va per la sua strada.", "«Non serve mangiarle», gli dici piano. «Basta starci vicino.» Ci pensa su. Poi ne lascia andare una."],
+         "failure": ["Si avvicina. Si avvicina troppo. Il suo freddo ti entra nelle ossa prima che la piuma riesca a scaldare lui.", "Per un attimo ci crede. Poi un ramo scricchiola, lui si spaventa, e nello spavento ti travolge.", "Allunga una zampa verso la piuma. Tu la tieni stretta. La zampa è fredda come un pozzo."]}
+      ],
+      "other": {"approach": "arcano", "difficulty": "normale",
+         "success": ["Il Mangialumi non se lo aspettava. Resta a bocca aperta, e dalla bocca aperta scappa una luce.", "Funziona ancora, a modo suo: il buio sussulta, e un'altra luce prende il volo."],
+         "failure": ["Bella idea. Il Mangialumi non la capisce, e ti risponde con una zampata gelida.", "Quasi. Ma il buio si richiude, e ti lascia addosso un freddo che morde."]},
+      "closing_won": "L'ultima luce esce, piccola e gialla, e corre dritta dentro il vetro di Lumilla. Lei si accende come una finestra la sera. Il Mangialumi, adesso, è grande come un gatto. Guarda la piuma, guarda te, sbadiglia. E si raggomitola accanto a Lumilla, dove fa caldo.",
+      "closing_spent": "All'improvviso il Mangialumi si ferma e annusa l'aria. In fondo alla strada si è accesa una luce che lui non può mangiare. Fa un verso piccolo, da cucciolo, e scivola via fra le pietre. Dalla sua scia una fiammella gialla torna di corsa dentro il vetro di Lumilla."
+    },
+    {
+      "id": "porta",
+      "title": "La porta con la luce accesa",
+      "place": "locanda", "moment": "notte", "weather": "sereno", "face": "locandiere",
+      "turns": 1, "promise": true,
+      "opening": "In fondo alla strada c'è una locanda. Lumilla corre avanti, fa un salto e si appende da sola al gancio sopra la porta: era quella, casa sua. Dentro ci sono un camino acceso, un tavolo apparecchiato e nessuno che chieda soldi.\n\nPieraldo vola dietro il bancone, si leva il mantello e si allaccia un grembiule. Poi apre un registro grande come una finestra. A metà pagina, con l'inchiostro ormai sbiadito, c'è scritto: Andiboh. La data è di undici anni fa. Accanto al nome c'è uno spazio vuoto.",
+      "opening_carried": "Ti svegli su una panca, sotto una coperta di lana. Hai il mantello asciutto e una piuma rossa e oro posata sul petto. Sopra la porta dondola Lumilla, accesa: senza di te, dice, non sarebbe mai tornata a casa. Ai suoi piedi russa un gattino di fuliggine.\n\nDietro il bancone c'è Pieraldo, con un grembiule e un registro grande come una finestra. A metà pagina, con l'inchiostro ormai sbiadito, c'è scritto: Andiboh. La data è di undici anni fa. Accanto al nome c'è uno spazio vuoto.",
+      "pieraldo": "Benvenuto alla Locanda dei Viandanti. Qui ogni viandante scrive perché è in viaggio. Pensaci bene: la Locanda se lo ricorda.",
+      "master": "È il finale, calmo e caldo. Andiboh scrive sul registro perché cerca la fenice. Qualunque cosa scriva è giusta. Non aggiungere pericoli, non annunciare altre avventure e non chiudere la serata: il saluto finale arriva dopo, già scritto.",
+      "choices": [
+        {"id": "compagna", "text": "Scrivo: «Cerco la fenice, perché diventi la mia compagna di viaggio»", "approach": "nessuno", "difficulty": "facile",
+         "success": "L'inchiostro si asciuga subito, come se avesse fretta anche lui. La piuma si scalda. Pieraldo legge al contrario, da dietro il bancone, facendo finta di asciugare un boccale che è già asciutto."},
+        {"id": "capire", "text": "Scrivo: «Voglio capire perché quella piuma è caduta davanti a me»", "approach": "nessuno", "difficulty": "facile",
+         "success": "Scrivi, e la piuma fa una cosa nuova: si posa. Sulla pagina, proprio accanto al tuo nome, come un segnalibro. Pieraldo la guarda a lungo. Per una volta non dice niente."},
+        {"id": "nonso", "text": "Scrivo: «Ancora non lo so. Resto per scoprirlo»", "approach": "nessuno", "difficulty": "facile",
+         "success": "Fissi la frase, tentato di cancellarla. Non ti piace non sapere le cose. «È la risposta migliore che ho letto in undici anni», dice Pieraldo, e mette un altro ceppo sul fuoco."}
+      ],
+      "other": {"approach": "nessuno", "difficulty": "facile",
+         "success": "La penna gratta sulla carta. Quando alzi la mano, le parole brillano per un istante, dello stesso oro delle crepe di Brace. Poi diventano inchiostro, e restano."}
+    }
+  ],
+  "ending": "Fuori comincia a fare giorno. Sull'elsa di Brace, una delle due ali che hai sempre visto chiuse si è mossa. Di poco. Forse era così anche prima. Forse.\n\nLa piuma, sul tavolo, indica una porta in fondo alla sala che un momento fa non c'era. Ma quella è un'altra storia, e adesso c'è la colazione.",
+  "ending_helped": "«Sai che cosa mi ha stupito, stanotte?» dice Pieraldo, versandoti da bere. «Che hai chiesto aiuto. Il registro non l'aveva previsto, e il registro prevede quasi tutto.»",
+  "ending_carried": "«Pesi più di quello che sembri», aggiunge Pieraldo, massaggiandosi un'ala. «La prossima volta prova a dire: aiuto. Sono cinque lettere. Funziona.»",
+  "ending_alone": "«Una cosa, testone», dice Pieraldo, versandoti da bere. «La lanterna ce l'avevo anch'io. Bastava chiedere. Ma avremo tempo, per quello.»"
+}
