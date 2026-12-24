@@ -98,7 +98,7 @@ La stessa chiave apre la **Bottega dei Volti** (`http://localhost:8000/bottega`,
 `lanciatori/bottega-dei-volti.bat`): si apre una sessione con un limite di spesa comune e il
 suo QR porta telefoni e tablet a farsi il ritratto, da una foto, da un disegno o da zero. Il
 QR apre solo quella sessione, anche quando la Locanda ha la parola d'ordine. Ognuno dice il
-suo nome e ha il suo muro, che ritrova dallo stesso dispositivo anche nelle sessioni dopo; sul
+suo nome e ha la sua galleria da scorrere con il dito, che ritrova dallo stesso dispositivo anche nelle sessioni dopo; sul
 tablet di tutti si passa da una persona all'altra con "Cambia persona". Di ogni ritratto si
 salva la cartolina con nome e descrizione, o il ritratto da solo.
 Una **bottega personale** (`http://localhost:8000/personali`) è la stessa cosa per una persona

@@ -5,24 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>La Bottega dei Volti</title>
+  <link rel="icon" href="/static/icone/bottega-volti.png">
+  <link rel="apple-touch-icon" href="/static/icone/bottega-volti.png">
+  <meta name="apple-mobile-web-app-title" content="Bottega">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/bottega.css">
+  <link rel="stylesheet" href="/static/galleria.css">
 </head>
-<body>
+<body class="galleria">
   <main class="bottega">
     <header>
-      <h1 id="title">La Bottega dei Volti</h1>
-      <p class="tenue" id="subtitle">Dove ogni viandante trova il suo ritratto.</p>
-      <div id="who" class="chi-bottega" hidden></div>
+      <div class="ingresso" id="entrance"></div>
+      <h1 id="title" class="firma">La Bottega dei Volti</h1>
+      <div id="who"></div>
     </header>
     <section class="pannello" id="stage" aria-live="polite"><p>Un momento...</p></section>
-    <section id="wall-section" hidden>
-      <h2>Il mio muro</h2>
-      <div id="wall" class="muro"></div>
+    <section id="gallery" aria-label="I ritratti" hidden>
+      <p id="note" class="tenue" style="text-align: center"></p>
+      <div id="wall" class="sala"></div>
+      <div id="steps" class="passo" hidden></div>
     </section>
     <section id="unclaimed-section" hidden>
       <h2>Ritratti senza padrone</h2>
-      <p class="tenue">Sono stati fatti prima che ognuno avesse il suo muro. Se uno è vostro, toccatelo e prendetelo.</p>
+      <p class="tenue">Sono stati fatti prima che ognuno avesse la sua galleria. Se uno è vostro, toccatelo e prendetelo.</p>
       <div id="unclaimed" class="muro"></div>
     </section>
   </main>
@@ -35,6 +40,7 @@
     const api = `/api/bottega/${code}`;
     const stage = document.getElementById("stage");
     const viewer = document.getElementById("viewer");
+    const wall = document.getElementById("wall");
 
     // One portrait being made on this phone. The photo lives only here, in the
     // memory of the page, until it is sent.
@@ -44,6 +50,7 @@
     let mine = null;       // the portrait this phone is waiting for
     let screen = 0;        // grows at every change: a late answer for an old screen is ignored
     let drawnWall = "";
+    let walking = false;   // looking at the gallery, and not making something in the stage
 
     // Building blocks ---------------------------------------------------------
     // Names and choices are written by people or by Claude: always as text, never as HTML.
@@ -62,9 +69,11 @@
     };
     function show(...children) {
       screen += 1;
+      walking = false;
+      place();
       stage.replaceChildren(...children.filter((c) => c != null));
       // On a phone the last touch was low in the page: the new screen starts from its top.
-      if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: "start" });
+      if (window.scrollY > 0) window.scrollTo({ top: 0 });
       return screen;
     }
 
@@ -125,7 +134,8 @@
       order = blank();
       mine = null;
       await refresh();
-      start();
+      wall.scrollLeft = 0;
+      gallery();
     }
 
     function askWho() {
@@ -135,41 +145,73 @@
       problem.setAttribute("role", "alert");
       const names = others.map((p) => button(p.name, () => enter({ id: p.id }).catch((e) => { problem.textContent = e.message; }), true));
       show(make("h2", { textContent: status.person ? "A chi tocca?" : "Come vi chiamate?" }),
-        status.person ? null : make("p", { textContent: "Con il vostro nome apriamo la vostra bottega: da questo dispositivo ritroverete sempre i vostri ritratti." }),
+        status.person ? null : make("p", { textContent: "Con il vostro nome apriamo la vostra galleria: da questo dispositivo ritroverete sempre i vostri ritratti." }),
         names.length ? make("div", { className: "riga-volto nomi-bottega" }, ...names) : null, problem,
-        nameForm(names.length ? "Oppure un nome nuovo" : "Il vostro nome", "", "Apri la mia bottega", (name) => enter({ name })),
-        status.person ? make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", start, true)) : null);
+        nameForm(names.length ? "Oppure un nome nuovo" : "Il vostro nome", "", "Apri la mia galleria", (name) => enter({ name })),
+        status.person ? make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", gallery, true)) : null);
     }
 
     function changeName() {
       const old = status.person.name;
       show(make("h2", { textContent: "Cambiamo il nome" }),
-        make("p", { textContent: `Il muro resta vostro. Anche i ritratti che si chiamano ${old} prendono il nome nuovo.` }),
+        make("p", { textContent: `La galleria resta vostra. Anche i ritratti che si chiamano ${old} prendono il nome nuovo.` }),
         nameForm("Il nome nuovo", old, "Cambia nome", async (name) => {
           await call("/persona/nome", { name });
           if (order.name === old) order.name = "";
           await refresh();
-          start();
+          gallery();
         }),
-        make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", start, true)));
+        make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", gallery, true)));
     }
 
+    // The top of the page: whose gallery it is, and the way in and out of a new portrait.
     function drawWho() {
       const { person } = status;
-      document.getElementById("title").textContent = person ? `Bottega di ${person.name}` : status.name;
-      document.getElementById("subtitle").textContent = person ? status.name : "Dove ogni viandante trova il suo ritratto.";
-      const who = document.getElementById("who");
-      who.hidden = !person;
-      if (person && !who.childElementCount) who.append(button("Cambia persona", askWho, true), button("Cambia nome", changeName, true));
+      const title = document.getElementById("title");
+      if (person) {
+        const name = make("span", { className: "nome", textContent: person.name });
+        name.style.setProperty("--lettere", Math.max(6, person.name.length));
+        title.replaceChildren(make("span", { className: "di", textContent: "Galleria di" }), name);
+      } else title.textContent = status.name;
+      place();
     }
+    const plain = (text, action) => Object.assign(button(text, action), { className: "testo" });
+    function place() {
+      const known = Boolean(status?.person);
+      const canDraw = known && status.open && status.possible && status.left > 0;
+      document.getElementById("entrance").replaceChildren(...(!known ? [] : walking
+        ? [plain("Cambia persona", askWho), canDraw ? Object.assign(button("+ Nuovo ritratto", fresh), { className: "nuovo" }) : ""]
+        : [Object.assign(plain("‹ Torna alla galleria", gallery), { style: "margin-left: 0" })]));
+      document.getElementById("who").replaceChildren(...(known && walking ? [plain("Cambia nome", changeName)] : []));
+      document.querySelector("header").classList.toggle("al-lavoro", known && !walking);
+      stage.hidden = walking;
+      document.getElementById("gallery").hidden = !walking;
+      document.getElementById("unclaimed-section").hidden = !walking || !status.unclaimed.length;
+    }
+
+    // Why nobody can draw now, or nothing if they can.
+    function obstacle() {
+      if (!status.open) return "La bottega è chiusa: i ritratti già fatti restano qui, toccateli per salvarli.";
+      if (!status.possible) return "Il pittore non è ancora arrivato: manca la chiave di Google sul server.";
+      if (status.left < 1) return "I colori sono finiti: la bottega ha dipinto tutto quello che poteva. I ritratti restano qui.";
+      return "";
+    }
+
+    function gallery() {
+      if (!status.person) return void askWho();
+      screen += 1;
+      walking = true;
+      place();
+      drawWall();
+      steps();
+    }
+    const fresh = () => { order = blank(); start(); };
 
     // The screens --------------------------------------------------------------
     function start() {
       mine = null;
       if (!status.person) return void askWho();
-      if (!status.open) return void show(make("h2", { textContent: "La bottega è chiusa" }), make("p", { textContent: "I ritratti già fatti restano qui sotto: toccateli per salvarli." }));
-      if (!status.possible) return void show(make("h2", { textContent: "Il pittore non è ancora arrivato" }), make("p", { textContent: "Manca la chiave di Google sul server." }));
-      if (status.left < 1) return void show(make("h2", { textContent: "I colori sono finiti!" }), make("p", { textContent: "La bottega ha dipinto tutto quello che poteva. I ritratti restano qui sotto." }));
+      if (obstacle()) return void gallery();
 
       const name = make("input", { id: "name", maxLength: 40, autocomplete: "off", placeholder: "Il nome", value: order.name || status.person.name });
       name.addEventListener("input", () => { order.name = name.value; });
@@ -274,6 +316,7 @@
           image: order.image ? { tipo: "image/jpeg", dati: order.image } : null });
         if (here !== screen) return;
         mine = id;
+        stage.firstElementChild.append(button("Intanto guardo la galleria", gallery, true));
         await refresh();
       } catch (error) { if (here === screen) failed(error.message, draw); }
     }
@@ -347,7 +390,7 @@
     function result(p) {
       mine = null;
       show(...openCard(p, button("Rifallo", draw, true),
-        button("Un altro ritratto", () => { order = blank(); start(); }, true),
+        button("Un altro ritratto", fresh, true),
         button("Tocca a un altro", askWho, true)));
     }
 
@@ -378,30 +421,78 @@
       if (!viewer.open) viewer.showModal();
     }
 
-    function drawWall() {
-      const wall = JSON.stringify([status.portraits, status.unclaimed, status.person]);
-      if (wall === drawnWall) return;
-      drawnWall = wall;
-      const open = (p, isMine) => make("button", { type: "button", onclick: () => view(p, isMine) }, card(p));
-      const items = status.portraits.filter((p) => p.state !== "failed").map((p) => p.state !== "waiting" ? open(p, true)
-        : make("div", { className: "cartolina" }, make("div", { className: "in-arrivo", textContent: "🖌️" }),
-          make("strong", { textContent: p.name }), make("span", { textContent: "in arrivo..." })));
-      document.getElementById("wall").replaceChildren(...items);
-      document.getElementById("wall-section").hidden = !items.length;
-      const free = status.person ? status.unclaimed.map((p) => open(p, false)) : [];
-      document.getElementById("unclaimed").replaceChildren(...free);
-      document.getElementById("unclaimed-section").hidden = !free.length;
+    // Portraits side by side, like paintings in a room: a finger moves from one to the next.
+    function painting(p) {
+      const waiting = p.state === "waiting";
+      const inside = [
+        make("span", { className: "cornice" }, waiting ? make("span", { className: "in-arrivo", textContent: "🖌️" })
+          : make("img", { src: imageOf(p), alt: `Ritratto di ${p.name}`, draggable: false })),
+        make("span", { className: "targa" }, make("strong", { textContent: p.name }),
+          make("span", { textContent: waiting ? "Il pittore è al lavoro..." : p.title })),
+        p.line ? make("span", { className: "frase-opera", textContent: p.line }) : null];
+      return waiting ? make("div", { className: "opera", style: "text-align: center" }, ...inside)
+        : make("button", { type: "button", className: "opera", onclick: () => view(p) }, ...inside);
     }
+
+    function drawWall() {
+      document.getElementById("note").textContent = obstacle();
+      const now = JSON.stringify([status.portraits, status.unclaimed, status.person, obstacle()]);
+      if (now === drawnWall) return;
+      drawnWall = now;
+      const paintings = status.portraits.filter((p) => p.state !== "failed").map(painting);
+      if (!paintings.length && !obstacle()) {
+        paintings.push(make("button", { type: "button", className: "opera", onclick: fresh },
+          make("span", { className: "cornice" }, make("span", { className: "in-arrivo", textContent: "+" })),
+          make("span", { className: "targa" }, make("strong", { textContent: "La prima cornice è vuota" }),
+            make("span", { textContent: "Toccatela per il primo ritratto" }))));
+      }
+      const where = wall.scrollLeft; // a new name under a portrait must not send people back to the first
+      wall.replaceChildren(...paintings);
+      wall.scrollLeft = where;
+      document.getElementById("unclaimed").replaceChildren(...status.unclaimed.map((p) =>
+        make("button", { type: "button", onclick: () => view(p, false) }, card(p))));
+      place();
+      steps();
+    }
+
+    // "2 di 7" and the arrows, for a mouse or a keyboard and to say that there is more.
+    const inFront = () => {
+      const middle = wall.scrollLeft + wall.clientWidth / 2;
+      const far = [...wall.children].map((one) => Math.abs(one.offsetLeft + one.offsetWidth / 2 - middle));
+      return Math.max(0, far.indexOf(Math.min(...far)));
+    };
+    const walk = (by) => {
+      const next = wall.children[inFront() + by];
+      if (next) wall.scrollTo({ left: next.offsetLeft + next.offsetWidth / 2 - wall.clientWidth / 2,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    };
+    const count = make("span");
+    const back = button("‹", () => walk(-1), true), forward = button("›", () => walk(1), true);
+    back.setAttribute("aria-label", "Ritratto precedente");
+    forward.setAttribute("aria-label", "Ritratto successivo");
+    document.getElementById("steps").append(back, count, forward);
+    function steps() {
+      const all = wall.childElementCount, at = inFront();
+      document.getElementById("steps").hidden = all < 2;
+      count.textContent = `${at + 1} di ${all}`;
+      back.disabled = at === 0;
+      forward.disabled = at === all - 1;
+    }
+    wall.addEventListener("scroll", steps, { passive: true });
+    window.addEventListener("resize", steps);
+
     viewer.addEventListener("click", (event) => { if (event.target === viewer) viewer.close(); });
 
     async function refresh() {
       status = await call("");
-      applicaTema(status.theme);
       drawWho();
       drawWall();
       if (!mine) return;
       const p = status.portraits.find((one) => one.id === mine);
-      if (!p) failed("Questo ritratto è stato tolto dal muro.");
+      if (walking && p?.state === "ready") {
+        mine = null;
+        wall.scrollTo({ left: 0, behavior: "smooth" }); // the newest is the first
+      } else if (!p) failed("Questo ritratto è stato tolto dal muro.");
       else if (p.state === "ready") result(p);
       else if (p.state === "failed") failed(p.error, draw);
     }
@@ -413,7 +504,7 @@
     }
     document.addEventListener("visibilitychange", () => { if (!document.hidden && status) refresh().catch(() => {}); });
 
-    refresh().then(start, (error) => show(make("h2", { textContent: "Bottega non trovata" }), make("p", { textContent: error.message })))
+    refresh().then(gallery, (error) => show(make("h2", { textContent: "Bottega non trovata" }), make("p", { textContent: error.message })))
       .then(() => setTimeout(loop, 3000));
   </script>
 </body>

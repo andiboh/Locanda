@@ -52,9 +52,16 @@ async function drawPostcard(imageAddress, { name, title, line }, card) {
   const side = Math.min(picture.naturalWidth, picture.naturalHeight);
   pen.drawImage(picture, (picture.naturalWidth - side) / 2, (picture.naturalHeight - side) / 2, side, side,
     EDGE, EDGE, SPACE, SPACE);
+  // A thin black line, or a golden frame where the style of the page has one.
+  const gold = look.getPropertyValue("--cornice-cartolina").split(",").map((c) => c.trim()).filter(Boolean);
+  const thick = gold.length ? 30 : 6;
   pen.strokeStyle = "#111";
-  pen.lineWidth = 6;
-  pen.strokeRect(EDGE + 3, EDGE + 3, SPACE - 6, SPACE - 6);
+  if (gold.length) {
+    pen.strokeStyle = pen.createLinearGradient(EDGE, EDGE, EDGE + SPACE, EDGE + SPACE);
+    gold.forEach((c, i) => pen.strokeStyle.addColorStop(i / (gold.length - 1), c));
+  }
+  pen.lineWidth = thick;
+  pen.strokeRect(EDGE + thick / 2, EDGE + thick / 2, SPACE - thick, SPACE - thick);
 
   pen.fillStyle = colour;
   pen.textAlign = "center";

@@ -1,0 +1,81 @@
+/* The look of the Bottega dei Volti: a small art gallery, with its own colours and
+   letters whatever the theme of the Locanda. It goes after style.css and bottega.css,
+   on pages whose body has the class "galleria".
+
+   The letters (SIL Open Font License, see caratteri/) are served from here: they work
+   without Google, and the postcard can use them. */
+@font-face { font-family: "Pinyon Script"; src: url("caratteri/pinyon-script-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Gloock; src: url("caratteri/gloock-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Mulish; font-weight: 500; src: url("caratteri/mulish-latin-500-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Mulish; font-weight: 500; font-style: italic; src: url("caratteri/mulish-latin-500-italic.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Mulish; font-weight: 800; src: url("caratteri/mulish-latin-800-normal.woff2") format("woff2"); font-display: swap; }
+
+.galleria {
+  --sfondo: #5a142d; --pannello: #3d0d1f; --bordo: #8d4a60; --testo: #fff; --testo-tenue: #ecd3d9;
+  --accento: #f3d080; --su-accento: #3a1020; --rosso: #ffb3a8; --verde: #a9dba0; --raggio: 4px;
+  --carattere: Mulish, "Segoe UI", sans-serif; --titoli: Gloock, Georgia, serif;
+  --oro: linear-gradient(135deg, #f6d88a 0%, #b9812c 30%, #f3d080 52%, #9a6720 78%, #e8bf66 100%);
+  font-weight: 500; min-height: 100dvh; display: flex; flex-direction: column;
+  /* The light of a lamp on the wall. */
+  background: radial-gradient(ellipse 60vmax 55vmax at 50% 45vh, #96304f 0%, #6b1a37 60%, #521129 100%) var(--sfondo);
+}
+/* The skirting board and the floor. */
+.galleria::after { content: ""; margin-top: auto; height: 64px; flex: none; background: #2f0917; border-top: 10px solid #7d2744; }
+.galleria > main { width: 100%; }
+.galleria h1, .galleria h2 { font-family: var(--titoli); color: var(--testo); }
+.galleria button { font-weight: 800; }
+.galleria label { font-weight: 800; }
+.galleria main button.testo { background: none; color: var(--accento); padding: 0.3em 0; min-height: 44px; font-size: 0.85em; white-space: nowrap;
+  text-decoration: underline; text-underline-offset: 0.25em; }
+
+/* The top: who is here and the way to a new portrait, always in the same place. */
+.ingresso { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; }
+.ingresso > :only-child { margin-left: auto; }
+.galleria .ingresso button.nuovo { font-size: 0.9em; padding: 0.5em 1em; min-height: 48px; white-space: nowrap; }
+.galleria .firma { margin: 0.3em 0 0; text-align: center; }
+.firma .di { display: block; font-size: 0.72em; }
+/* The name is signed like a painting. A long one gets smaller: --lettere is how many letters it has. */
+.firma .nome { display: block; font-family: "Pinyon Script", cursive; color: var(--accento); font-weight: 400; line-height: 1.15;
+  font-size: clamp(1.7rem, calc(190vw / var(--lettere, 8)), 5rem); padding: 0 0.15em; overflow-wrap: anywhere; }
+#who { text-align: center; margin: -0.7em 0 -0.9em; }
+/* While a portrait is being made the signature steps aside, on one small line. */
+.al-lavoro .firma { margin: 0; }
+.al-lavoro .firma :is(.di, .nome) { display: inline; font-size: 0.9rem; }
+.al-lavoro .firma .nome { font-size: 1.9rem; }
+
+/* The room: the portraits side by side, one in front of you, moved with a finger. */
+.sala { position: relative; display: flex; gap: clamp(20px, 6vw, 64px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  --largo: min(70vw, 380px, max(250px, 100dvh - 22em)); width: 100vw; margin-left: calc(50% - 50vw);
+  padding: 0.4em calc(50vw - var(--largo) / 2) 1.6em; }
+.sala::-webkit-scrollbar { display: none; }
+.opera { flex: 0 0 var(--largo); scroll-snap-align: center; scroll-snap-stop: always; }
+.galleria button.opera { background: none; color: inherit; padding: 0; min-height: 0; font-size: 1em; font-weight: 500;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.cornice { display: block; width: 100%; padding: 7%; background: var(--oro); box-shadow: 0 16px 24px rgba(30, 4, 14, 0.55); }
+.cornice > * { display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover; border: 3px solid #6d4713;
+  outline: 3px solid #f8e2a6; background: #3d0d1f; }
+.cornice .in-arrivo { font-size: 3em; }
+.targa { display: block; margin-top: 1em; padding: 0.45em 1em 0.6em; background: #e9c878; color: #3a1020; border-radius: 3px;
+  text-align: center; line-height: 1.25; max-width: 100%; }
+.targa strong { display: block; font-family: var(--titoli); font-weight: 400; font-size: 1.25em; overflow-wrap: anywhere; }
+.targa span { display: block; font-size: 0.8em; font-weight: 800; }
+.frase-opera { display: block; margin-top: 0.7em; font-size: 0.85em; font-style: italic; line-height: 1.4; text-align: center; }
+.passo { display: flex; align-items: center; justify-content: center; gap: 1em; }
+.passo button { width: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 1.3em; line-height: 1; }
+.passo span { min-width: 5em; text-align: center; }
+
+/* The answers are framed too. border-image has square corners, as a frame should. */
+.galleria .scelte-volto button { background: #3d0d1f; color: var(--testo); border: 6px solid; border-image: var(--oro) 6; padding: 0.7em 0.9em;
+  box-shadow: 0 6px 12px rgba(30, 4, 14, 0.4); }
+.galleria #stage { background: none; border: none; padding: 0; width: min(100%, 720px); margin: 0 auto; }
+.galleria .sempre-visibile { background: linear-gradient(transparent, #5a142d 25%); }
+.galleria input { background: #2f0917; }
+.galleria input::placeholder { color: #d9b3be; opacity: 1; }
+
+/* The postcard: bottega-cartolina.js draws the frame from --cornice-cartolina. */
+.galleria .cartolina { --cornice-cartolina: #f6d88a, #b9812c, #f3d080, #9a6720, #e8bf66; color: #3a1020; background: #fdf6e7;
+  border-radius: 3px; box-shadow: 0 10px 20px rgba(30, 4, 14, 0.5); }
+.galleria .cartolina img, .galleria .cartolina .in-arrivo { border: 0.5em solid; border-image: var(--oro) 8; border-radius: 0; }
+.galleria .cartolina strong { font-family: var(--titoli); font-weight: 400; font-size: 1.35em; }
+.galleria .volto-aperto::backdrop { background: rgba(30, 4, 14, 0.88); }
+.galleria button:focus-visible, .galleria a:focus-visible { outline-color: #fff; }
