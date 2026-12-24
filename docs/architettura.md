@@ -690,6 +690,10 @@ toccando una scelta, e il ritratto finisce sul suo muro.
   resta. Ognuno riceve solo i suoi ritratti, chi gestisce la bottega vede quelli della sessione.
 - **Limite noto:** lo stesso nome su due dispositivi sono due persone, e cancellando i cookie si
   perde il collegamento con il muro (i ritratti restano sul server).
+- **Uno stile suo** (`static/galleria.css`): una galleria d'arte, indipendente dal tema della
+  Locanda. Il foglio ridefinisce le stesse variabili CSS su `body.galleria` e vale solo dove quella
+  classe c'è. I ritratti sono quadri affiancati che si scorrono con il dito (`scroll-snap`, senza
+  librerie). I caratteri, con licenza OFL, stanno in `static/caratteri/` e non vengono da Google.
 - **La cartolina si disegna nel browser** (`static/bottega-cartolina.js`): un canvas legge colori
   e caratteri dalla cartolina sulla pagina e ne fa un JPEG largo 1200 punti. L'immagine si prepara
   prima del tocco, perché il foglio di condivisione si apre solo subito dopo un gesto.

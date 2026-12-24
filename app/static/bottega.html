@@ -6,8 +6,9 @@
   <title>La Bottega dei Volti: sessioni</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/bottega.css">
+  <link rel="stylesheet" href="/static/galleria.css">
 </head>
-<body>
+<body class="galleria">
   <main class="bottega">
     <header>
       <h1>La Bottega dei Volti</h1>
@@ -85,7 +86,6 @@
 
     async function load() {
       const state = await call("/api/botteghe");
-      applicaTema(state.theme);
       const limit = document.getElementById("limit");
       limit.max = state.max_limit;
       if (!limit.value) limit.value = state.default_limit;
