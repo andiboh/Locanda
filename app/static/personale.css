@@ -9,12 +9,15 @@
 [data-palette="pesca"] { --sfondo: #fdeadb; --pannello: #fffaf5; --bordo: #efcdb2; --testo: #452a1a; --testo-tenue: #7b5a45; --accento: #b04f1f; --su-accento: #fffaf5; --rosso: #a5302a; color-scheme: light; }
 [data-palette="notte"] { --sfondo: #10142a; --pannello: #1a2040; --bordo: #36406e; --testo: #e8ecf8; --testo-tenue: #a8b0d0; --accento: #c9d4ff; --su-accento: #10142a; --rosso: #f0909a; color-scheme: dark; }
 [data-palette="bosco"] { --sfondo: #0f1d17; --pannello: #182a21; --bordo: #35543f; --testo: #e6f0e4; --testo-tenue: #a9c0ad; --accento: #d8c26a; --su-accento: #0f1d17; --rosso: #e58f7e; color-scheme: dark; }
+[data-palette="avorio"] { --sfondo: #f3efe6; --pannello: #fffdf8; --bordo: #d8cfbe; --testo: #1c1a18; --testo-tenue: #655d52; --accento: #1c1a18; --su-accento: #fffdf8; --rosso: #9c2b2b; color-scheme: light; }
 
 [data-lettering="classico"] { --carattere: Georgia, "Times New Roman", serif; --titoli: var(--carattere); }
 [data-lettering="taccuino"] { --carattere: "Alegreya", "Palatino Linotype", Georgia, serif; --titoli: "Alegreya SC", "Palatino Linotype", serif; }
 [data-lettering="mano"] { --carattere: "Quicksand", "Trebuchet MS", sans-serif; --titoli: "Caveat", "Segoe Print", "Bradley Hand", cursive; }
 [data-lettering="tondo"] { --carattere: "Quicksand", "Trebuchet MS", sans-serif; --titoli: var(--carattere); }
 [data-lettering="epico"] { --carattere: "Alegreya", Georgia, serif; --titoli: "Cinzel", Georgia, serif; }
+[data-lettering="sartoria"] { --carattere: "Alegreya", Georgia, serif; --titoli: "Playfair Display", "Bodoni MT", Didot, Georgia, serif; }
+[data-lettering="sartoria"] :is(h1, h2, h3) { font-style: italic; }
 .personale :is(h1, h2, h3), .scelta-aspetto [data-lettering] { font-family: var(--titoli); }
 [data-lettering="mano"] :is(h1, h2) { font-size: 1.8em; line-height: 1.1; }
 
@@ -24,6 +27,8 @@
 [data-pattern="fiori"] { --motivo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%23888' fill-opacity='.24'%3E%3Cg id='f'%3E%3Ccircle cx='26' cy='17' r='6'/%3E%3Ccircle cx='35' cy='24' r='6'/%3E%3Ccircle cx='31' cy='34' r='6'/%3E%3Ccircle cx='21' cy='34' r='6'/%3E%3Ccircle cx='17' cy='24' r='6'/%3E%3C/g%3E%3Cg transform='translate(50 46)'%3E%3Ccircle cx='26' cy='17' r='4'/%3E%3Ccircle cx='32' cy='22' r='4'/%3E%3Ccircle cx='30' cy='29' r='4'/%3E%3Ccircle cx='22' cy='29' r='4'/%3E%3Ccircle cx='20' cy='22' r='4'/%3E%3C/g%3E%3C/svg%3E"); }
 [data-pattern="foglie"] { --motivo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' fill='%23888' fill-opacity='.26'%3E%3Cpath d='M12 36C12 18 24 10 40 10c0 18-10 28-28 26zM52 78c-2-16 8-26 26-28 2 18-8 28-26 28z'/%3E%3C/svg%3E"); }
 [data-pattern="onde"] { --motivo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' fill='none' stroke='%23888' stroke-opacity='.18' stroke-width='2'%3E%3Cpath d='M0 12q20-16 40 0t40 0M0 32q20-16 40 0t40 0'/%3E%3C/svg%3E"); }
+/* Running stitches, crossing like the lines of a paper pattern. */
+[data-pattern="cuciture"] { --motivo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23888' stroke-opacity='.26' stroke-width='1.6' stroke-dasharray='9 6' stroke-linecap='round'%3E%3Cpath d='M0 0L120 120M120 0L0 120'/%3E%3C/svg%3E"); }
 
 .personale { min-height: 100dvh; background: var(--motivo, none) var(--sfondo); }
 .personale .bottega { padding-bottom: calc(6.5em + env(safe-area-inset-bottom)); }
@@ -68,6 +73,8 @@
 [data-frame="oro"] .cartolina img { border: 3px solid #5d420f; border-radius: 0; }
 [data-frame="semplice"] .cartolina { background: none; color: var(--testo); box-shadow: none; padding: 0; }
 [data-frame="semplice"] .cartolina img { border: none; border-radius: var(--raggio); }
+[data-frame="passepartout"] .cartolina { background: #fffdf8; color: #1c1a18; border-radius: 0; padding: 9% 9% 7%; box-shadow: 0 0 0 2px #1c1a18, 0 0.35em 1em rgba(0,0,0,.25); }
+[data-frame="passepartout"] .cartolina img { border: 1px solid #b9ae9a; border-radius: 0; }
 /* An open portrait is over a dark veil: there the words need their own ground. */
 [data-frame="semplice"] dialog .cartolina { background: var(--pannello); padding: 4%; }
 dialog .riga-volto button { font-size: 1em; }

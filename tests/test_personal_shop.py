@@ -292,3 +292,35 @@ def test_creating_twice_or_badly(shop):
             personal_shop.put(db, "owner", "Altra")
             db.execute("SELECT nothing FROM nowhere")
     assert shop.get(SHOP).json()["owner"] == "Anna"
+
+
+def test_an_atelier_has_its_words_its_look_and_its_clothes(client, google, monkeypatch):  # noqa: F811
+    client.post("/api/personali", json={"owner": "Anna", "keeper": "Bruno", "password": PASSWORD, "kind": "atelier"})
+    door = client.get("/di/anna/manifest.webmanifest").json()   # open to everyone: no names in it
+    assert door["name"] == "Il mio atelier" and door["first_look"]["palette"] == "avorio" and "Anna" not in str(door)
+    client.post(f"{SHOP}/entra", json={"password": PASSWORD})
+    seen = client.get(SHOP).json()
+    assert (seen["kind"], seen["look"]["name"], seen["look"]["palette"]) == ("atelier", "L'atelier di Anna", "avorio")
+    questions = client.post(f"{SHOP}/domande", json={"text": "Regina"}).json()["questions"]   # no Claude: the ready-made list
+    assert {o["text"] for o in questions[1]["options"]} <= {text for _, text in personal_shop.GARMENTS}
+    make_one(client, style="figurino")
+    sent = google.sent[0]["contents"][0]["parts"][0]["text"]
+    assert "fashion designer's sketch" in sent and "fabric: " in sent
+
+
+def test_becoming_an_atelier_keeps_the_choices_of_the_owner(shop):
+    shop.post(f"{SHOP}/aspetto", json={"palette": "rosa", "name": "Il mio posto"})
+    assert shop.post("/api/personali/anna", json={"kind": "castello"}).status_code == 422
+    assert shop.post("/api/personali/anna", json={"kind": "atelier"}).status_code == 200
+    look = shop.get(SHOP).json()["look"]
+    assert (look["name"], look["palette"], look["lettering"], look["sign"]) == ("Il mio posto", "rosa", "sartoria", "🪡")
+    # A shop made before the kinds existed is a bottega.
+    with personal_shop.database("anna") as db:
+        db.execute("DELETE FROM settings WHERE key = 'kind'")
+    assert shop.get(SHOP).json()["kind"] == "bottega"
+
+
+def test_every_first_look_can_be_chosen():
+    for kind in personal_shop.KINDS:
+        look = personal_shop.first_look(kind, "Anna")
+        assert all(look[key] in choices for key, choices in personal_shop.LOOK_CHOICES.items())

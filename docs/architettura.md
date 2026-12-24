@@ -717,6 +717,9 @@ che può cambiarne l'aspetto e a cui la bottega impara i gusti. Si creano da `/p
 - **Consenso e cancellazione.** Niente si registra prima della pagina di benvenuto. "Dimentica
   tutto" cancella anche i byte dal file (`secure_delete`), e un lavoro partito prima della
   cancellazione non può riscrivere ciò che è stato tolto.
+- **Bottega o atelier.** Lo stesso posto può essere un atelier di moda: cambiano parole, aspetto
+  di partenza e idee (capi, tessuti, sartoria). Cambiando tipo a una bottega già aperta si
+  tocca solo ciò che la persona non ha personalizzato.
 - **Limite mensile**, con lo stesso accantonamento preventivo della Bottega dei Volti.
 
 ## La voce

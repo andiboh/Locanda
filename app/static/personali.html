@@ -20,6 +20,8 @@
       <form id="new" class="altro-volto">
         <label for="owner">Di chi è</label>
         <input id="owner" maxlength="40" autocomplete="off" required>
+        <label for="kind">Che posto è</label>
+        <select id="kind"></select>
         <label for="keeper">Chi la cura (il tuo nome: lo leggerà nella pagina di benvenuto)</label>
         <input id="keeper" maxlength="40" autocomplete="off" required>
         <label for="password">La sua parola segreta, almeno 8 caratteri</label>
@@ -78,29 +80,34 @@
       };
       const [addressLabel, address] = input("Indirizzo su internet", { value: s.address, placeholder: "bottega.example.com", autocapitalize: "none" });
       const [limitLabel, limit] = input("Limite al mese, in euro", { type: "number", min: 0.5, step: 0.5, value: s.limit });
+      const kind = make("select", {}, ...kindOptions(s.kind));
       const [passwordLabel, password] = input("Nuova parola segreta (vuoto: resta quella di prima)", {});
-      return make("section", { className: "pannello sessione-bottega" }, make("h2", { textContent: `La bottega di ${s.owner}` }),
+      return make("section", { className: "pannello sessione-bottega" }, make("h2", { textContent: s.title }),
         make("p", { textContent: `${s.ready} ritratti fatti. Questo mese circa ${euro.format(s.spent)} su ${euro.format(s.limit)}.` }),
-        make("a", { className: "link-pulsante", href: s.address ? `https://${s.address}` : `/di/${s.shop}`, textContent: "Apri la bottega" }),
+        make("a", { className: "link-pulsante", href: s.address ? `https://${s.address}` : `/di/${s.shop}`, textContent: "Apri" }),
         make("h3", { textContent: `Desideri (${s.wishes.filter((w) => !w.done).length} da fare)` }),
         ...(s.wishes.length ? s.wishes.map((w) => wishRow(s.shop, w)) : [make("p", { textContent: "Ancora nessuno." })]),
-        make("details", {}, make("summary", { textContent: "Indirizzo, limite e parola segreta" }),
-          make("div", { className: "altro-volto" }, addressLabel, limitLabel, passwordLabel,
+        make("details", {}, make("summary", { textContent: "Indirizzo, limite, parola segreta e tipo" }),
+          make("div", { className: "altro-volto" }, addressLabel, limitLabel, passwordLabel, make("label", {}, "Che posto è", kind),
             make("button", { type: "button", textContent: "Salva", onclick: action(async () => draw(await call(`/${s.shop}`, {
-              address: address.value, limit: Number(limit.value), password: password.value || null }))) }))));
+              address: address.value, limit: Number(limit.value), password: password.value || null, kind: kind.value }))) }))));
     }
+    let kinds = {};
+    const kindOptions = (chosen) => Object.entries(kinds).map(([id, text]) => make("option", { value: id, textContent: text, selected: id === chosen }));
     function draw(state) {
+      kinds = state.kinds;
+      if (!field("kind").children.length) field("kind").append(...kindOptions("bottega"));
       field("limit").max = state.max_limit;
       if (!field("limit").value) field("limit").value = state.default_limit;
       field("shops").replaceChildren(...state.shops.map(shopBox));
-      const missing = [state.possible ? "" : "GEMINI_API_KEY: senza, niente ritratti", state.claude ? "" : "la chiave di Claude: senza, la bottega usa idee pronte e non impara"].filter(Boolean);
+      const missing = [state.possible ? "" : "GEMINI_API_KEY: senza, niente ritratti", state.claude ? "" : "la chiave di Claude: senza, si usano idee pronte e niente si impara"].filter(Boolean);
       if (missing.length) { warning.textContent = `Nel file .env manca ${missing.join("; e ")}.`; warning.hidden = false; }
     }
     field("new").addEventListener("submit", (event) => {
       event.preventDefault();
       action(async () => {
         draw(await call("", { owner: field("owner").value, keeper: field("keeper").value, password: field("password").value,
-          limit: Number(field("limit").value), address: field("address").value }));
+          limit: Number(field("limit").value), address: field("address").value, kind: field("kind").value }));
         event.target.reset();
         window.scrollTo(0, 0);
       })();

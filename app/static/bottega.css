@@ -12,6 +12,8 @@
   font-size: 1.1em; text-decoration: none; }
 .bottega :is(button, a, input):focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
 
+.bottega select { font: inherit; color: inherit; width: 100%; min-height: 3em; background: var(--pannello); border: 2px solid var(--bordo); border-radius: var(--raggio); padding: 0.4em 0.8em; }
+
 .scelte-volto { display: grid; gap: 0.7em; margin: 0.8em 0; }
 .scelte-volto button { display: flex; align-items: center; gap: 0.7em; text-align: left; line-height: 1.25; padding: 0.8em 1em; }
 .scelte-volto .emoji { font-size: 1.9em; line-height: 1; flex: none; }
