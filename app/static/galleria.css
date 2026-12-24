@@ -79,3 +79,9 @@
 .galleria .cartolina strong { font-family: var(--titoli); font-weight: 400; font-size: 1.35em; }
 .galleria .volto-aperto::backdrop { background: rgba(30, 4, 14, 0.88); }
 .galleria button:focus-visible, .galleria a:focus-visible { outline-color: #fff; }
+
+/* The drafts: at the top right, under the way to a new portrait. */
+#who { position: relative; }
+.galleria #drafts { position: absolute; right: 0; top: 0; }
+.galleria .volto-aperto button.chiudi { position: absolute; top: 4px; right: 4px; width: 48px; min-height: 48px; padding: 0;
+  border-radius: 50%; font-size: 1.5em; line-height: 1; }

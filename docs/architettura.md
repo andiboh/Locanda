@@ -690,6 +690,9 @@ toccando una scelta, e il ritratto finisce sul suo muro.
   resta. Ognuno riceve solo i suoi ritratti, chi gestisce la bottega vede quelli della sessione.
 - **Limite noto:** lo stesso nome su due dispositivi sono due persone, e cancellando i cookie si
   perde il collegamento con il muro (i ritratti restano sul server).
+- **Bozze.** Ogni ritratto è in galleria o tra le bozze (`draft`), e si sposta quando si vuole.
+  Rifacendo un personaggio, il server ricorda quale versione sostituisce (`replaces`) e la mette
+  tra le bozze solo quando la nuova è pronta: se il disegno fallisce, la vecchia resta al suo posto.
 - **Uno stile suo** (`static/galleria.css`): una galleria d'arte, indipendente dal tema della
   Locanda. Il foglio ridefinisce le stesse variabili CSS su `body.galleria` e vale solo dove quella
   classe c'è. I ritratti sono quadri affiancati che si scorrono con il dito (`scroll-snap`, senza
