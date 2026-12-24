@@ -768,6 +768,22 @@ che può cambiarne l'aspetto e a cui la bottega impara i gusti. Si creano da `/p
   tocca solo ciò che la persona non ha personalizzato.
 - **Limite mensile**, con lo stesso accantonamento preventivo della Bottega dei Volti.
 
+### Le botteghe senza la Locanda
+
+Le due botteghe hanno un secondo punto di ingresso, `app/shops.py`: un server senza campagne,
+stanze e WebSocket, pensato per restare online mentre la Locanda gira sul computer di casa.
+
+- **Un codice solo, due server.** Le rotte sono router FastAPI (`face_routes.py`,
+  `personal_routes.py`) che ricevono dall'esterno ciò che serve loro; parola d'ordine e file
+  statici stanno in `web.py`. Una correzione arriva a entrambi.
+- **Chiuso per impostazione.** Senza parola d'ordine il server non parte: in casa la Locanda
+  aperta è una scelta, su internet esporrebbe le chiavi a pagamento.
+- **Un processo solo per cartella dei dati.** Le scritture sono ordinate dentro un singolo
+  ciclo di eventi: due server sugli stessi file potrebbero sovrascriversi.
+- **Una macchina sempre accesa** (`Dockerfile`, `fly.toml`): i ritratti si disegnano dopo aver
+  risposto al telefono e restano su un disco permanente, quindi niente spegnimento automatico e
+  niente seconda copia. Nell'immagine entra solo il codice: chiavi e dati restano fuori.
+
 ## La voce
 
 Il racconto può essere letto ad alta voce in quattro modi, scelti per campagna: senza
@@ -969,6 +985,8 @@ dollari, e il master economico la riduce a pochi centesimi.
 ```
 app/
   main.py          server FastAPI: pagine, API e canale WebSocket
+  shops.py         server FastAPI con solo le botteghe, da tenere online senza la Locanda
+  web.py           la parte comune ai due server: parola d'ordine, file statici, immagini, QR
   stanze.py        stanze, stato di gioco, turni e invio dei messaggi agli schermi
   master.py        il master Claude: istruzioni, strumenti, ciclo agentico, costi
   story_stream.py  il racconto in diretta: le frasi complete vanno alla TV mentre il master scrive
@@ -983,6 +1001,7 @@ app/
   pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
   face_shop.py     la Bottega dei Volti: ritratti per gli ospiti, con sessioni e limite di spesa
   face_people.py   chi usa la Bottega dei Volti: persone, dispositivi e nomi
+  face_routes.py   le pagine e le API della Bottega dei Volti
   personal_shop.py la bottega personale: archivio, gusti, aspetto, ritratti
   personal_routes.py  le sue pagine e API, e il filtro sul suo indirizzo internet
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo

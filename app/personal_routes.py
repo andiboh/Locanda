@@ -131,9 +131,10 @@ def tidy(text: str, longest: int = 120) -> str:
 
 def build(claude: Callable[[], object | None], background: Callable[[Awaitable], None],
           read_image: Callable[[Picture | None], bytes | None], empty_bill: Callable[[], dict],
-          economic_model: str) -> APIRouter:
+          economic_model: str, with_locanda: bool = True) -> APIRouter:
     """The routes. What they need from app/main.py is handed over here, because
-    main imports this file and the two cannot import each other."""
+    main imports this file and the two cannot import each other. Without the Locanda
+    (app/shops.py) the management page hides the doors that lead nowhere."""
     router = APIRouter()
 
     def ask_for(shop: str):
@@ -334,7 +335,7 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
     @router.get("/api/gestione")
     async def management():
         places = [personal_shop.for_keeper(shop) for shop in personal_shop.shops()]
-        return {"open_sessions": sum(s["open"] for s in face_shop.sessions()),
+        return {"locanda": with_locanda, "open_sessions": sum(s["open"] for s in face_shop.sessions()),
                 "places": [{"shop": p["shop"], "title": p["title"], "address": p["address"],
                             "wishes": sum(not w["done"] for w in p["wishes"])} for p in places],
                 "missing": [name for name, there in (("la chiave di Google", portraits.api_key()),
