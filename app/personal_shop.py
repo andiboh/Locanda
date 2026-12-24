@@ -32,6 +32,7 @@ import logging
 import random
 import re
 import secrets
+import shutil
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -166,9 +167,12 @@ def root() -> Path:
     return campagne.cartella_campagne() / "_personali"
 
 
+_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+
+
 def folder(shop: str) -> Path:
     """Only names that slug() could have made: no paths from outside."""
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", shop):
+    if not _NAME.fullmatch(shop):
         raise LookupError("Bottega non trovata.")
     return root() / shop
 
@@ -203,7 +207,9 @@ def put(db: sqlite3.Connection, key: str, value) -> None:
 
 
 def shops() -> list[str]:
-    return sorted(f.parent.name for f in root().glob("*/shop.db")) if root().is_dir() else []
+    if not root().is_dir():
+        return []
+    return sorted(f.parent.name for f in root().glob("*/shop.db") if _NAME.fullmatch(f.parent.name))
 
 
 # Internet address -> shop, for the door in app/personal_routes.py. Kept in memory
@@ -286,6 +292,28 @@ def update(shop: str, password: str | None = None, limit: float | None = None, a
             put(db, "address", address)
     if address is not None:
         load_addresses()
+
+
+def delete(shop: str, owner: str) -> None:
+    """The whole place, for good: portraits, memory, wishes, costs.
+
+    The name must be written by hand: here a wrong touch cannot be undone."""
+    with database(shop) as db:
+        real = get(db, "owner")
+    if " ".join(owner.split()).casefold() != real.casefold():
+        raise ValueError(f"Per eliminarlo scrivi il nome giusto: {real}.")
+    # First aside, in one step, then away. Windows refuses to move a folder with a
+    # file in use: then nothing has been touched yet, and it can be tried again.
+    aside = root() / f".eliminata-{secrets.token_hex(4)}"
+    try:
+        folder(shop).rename(aside)
+    except OSError as error:
+        raise ValueError("Un file è in uso: riprova tra un momento.") from error
+    load_addresses()
+    _wrong.pop(shop, None)
+    shutil.rmtree(aside, ignore_errors=True)
+    if aside.exists():
+        log.warning("Bottega personale: restano dei file da cancellare a mano in %s", aside)
 
 
 def recover() -> None:
@@ -760,6 +788,8 @@ def start(shop: str, name: str, source: str, style: str, trail: list[dict]) -> s
 
 def finish(shop: str, key: str, state: str, error: str = "", card: dict | None = None,
            memory: int | None = None, refund: bool = False) -> None:
+    if not (folder(shop) / "shop.db").is_file():
+        return  # deleted while the portrait was being drawn
     card = card or {}
     with database(shop) as db:
         if refund:
@@ -771,6 +801,8 @@ def finish(shop: str, key: str, state: str, error: str = "", card: dict | None =
 
 
 def _exists(shop: str, key: str) -> bool:
+    if not (folder(shop) / "shop.db").is_file():
+        return False
     with database(shop) as db:
         return db.execute("SELECT 1 FROM portraits WHERE id = ?", (int(key),)).fetchone() is not None
 

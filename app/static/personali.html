@@ -10,6 +10,7 @@
 <body>
   <main class="bottega">
     <header>
+      <p style="margin: 0"><a href="/gestione" style="color: var(--accento)">Torna alla gestione</a></p>
       <h1>Le botteghe personali</h1>
       <p class="tenue">Una bottega dei ritratti per una persona sola, che impara i suoi gusti.</p>
     </header>
@@ -45,9 +46,9 @@
       node.append(...children.filter((c) => c != null));
       return node;
     }
-    async function call(path, data) {
+    async function call(path, data, method = "POST") {
       const answer = await fetch("/api/personali" + path, data === undefined ? {} : {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const body = await answer.json().catch(() => ({}));
       if (!answer.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Qualcosa non ha funzionato: riprovate.");
       return body;
@@ -80,6 +81,10 @@
       };
       const [addressLabel, address] = input("Indirizzo su internet", { value: s.address, placeholder: "bottega.example.com", autocapitalize: "none" });
       const [limitLabel, limit] = input("Limite al mese, in euro", { type: "number", min: 0.5, step: 0.5, value: s.limit });
+      const [confirmLabel, confirm] = input(`Per confermare scrivi il nome: ${s.owner}`, { autocapitalize: "none" });
+      const erase = make("button", { type: "button", textContent: "Elimina per sempre", disabled: true, style: "background: var(--rosso); color: #fff",
+        onclick: action(async () => draw(await call(`/${s.shop}`, { owner: confirm.value }, "DELETE"))) });
+      confirm.addEventListener("input", () => { erase.disabled = confirm.value.trim().toLowerCase() !== s.owner.toLowerCase(); });
       const kind = make("select", {}, ...kindOptions(s.kind));
       const [passwordLabel, password] = input("Nuova parola segreta (vuoto: resta quella di prima)", {});
       return make("section", { className: "pannello sessione-bottega" }, make("h2", { textContent: s.title }),
@@ -90,7 +95,11 @@
         make("details", {}, make("summary", { textContent: "Indirizzo, limite, parola segreta e tipo" }),
           make("div", { className: "altro-volto" }, addressLabel, limitLabel, passwordLabel, make("label", {}, "Che posto è", kind),
             make("button", { type: "button", textContent: "Salva", onclick: action(async () => draw(await call(`/${s.shop}`, {
-              address: address.value, limit: Number(limit.value), password: password.value || null, kind: kind.value }))) }))));
+              address: address.value, limit: Number(limit.value), password: password.value || null, kind: kind.value }))) }))),
+        make("details", {}, make("summary", { textContent: "Elimina", style: "color: var(--rosso)" }),
+          make("div", { className: "altro-volto" },
+            make("p", { textContent: `Spariscono per sempre ${s.ready === 1 ? "1 ritratto" : `${s.ready} ritratti`}, i ricordi, i gusti e i desideri. Non si torna indietro: se servono, prima copia la cartella campagne/_personali/${s.shop}.` }),
+            confirmLabel, erase)));
     }
     let kinds = {};
     const kindOptions = (chosen) => Object.entries(kinds).map(([id, text]) => make("option", { value: id, textContent: text, selected: id === chosen }));

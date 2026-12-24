@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gestione della Locanda</title>
+  <link rel="icon" href="/static/icone/locanda-neve.png">
+  <link rel="apple-touch-icon" href="/static/icone/locanda-neve.png">
+  <meta name="apple-mobile-web-app-title" content="Locanda">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/bottega.css">
+  <style>
+    .porte { display: grid; gap: 0.8em; }
+    @media (min-width: 700px) { .porte { grid-template-columns: 1fr 1fr; } }
+    .bottega .porta { display: flex; align-items: center; gap: 0.8em; padding: 0.9em 1em; color: var(--testo); background: var(--pannello);
+      border: 1px solid var(--bordo); border-radius: var(--raggio); text-decoration: none; line-height: 1.3; }
+    .porta .emoji { font-size: 2em; flex: none; }
+    .porta strong { display: block; color: var(--accento); font-weight: normal; font-size: 1.15em; }
+    .porta small { color: var(--testo-tenue); }
+    .porta .avviso { color: var(--accento); }
+  </style>
+</head>
+<body>
+  <main class="bottega">
+    <header>
+      <h1>Gestione</h1>
+      <p class="tenue">Tutte le porte della Locanda, in un posto solo.</p>
+    </header>
+    <p id="warning" class="errore" role="alert" hidden></p>
+    <!-- The links are here and not in the script: they work even if the summary fails. -->
+    <nav class="porte" aria-label="Le stanze">
+      <a class="porta" href="/personali"><span class="emoji" aria-hidden="true">🪡</span><span><strong>Botteghe personali</strong><small id="personali">Crearle, seguirle, leggere i desideri</small></span></a>
+      <a class="porta" href="/bottega"><span class="emoji" aria-hidden="true">🎨</span><span><strong>La Bottega dei Volti</strong><small id="bottega">Sessioni di ritratti per gli ospiti</small></span></a>
+      <a class="porta" href="/"><span class="emoji" aria-hidden="true">🏮</span><span><strong>La Locanda</strong><small>Campagne, demo e prove con i bot</small></span></a>
+      <a class="porta" href="/pixel"><span class="emoji" aria-hidden="true">👾</span><span><strong>Laboratorio pixel</strong><small>Ritratti in pixel art per i videogiochi</small></span></a>
+    </nav>
+    <section id="places-section" class="pannello" hidden>
+      <h2>Apri direttamente</h2>
+      <div id="places" class="porte"></div>
+    </section>
+  </main>
+  <script>
+    const field = (id) => document.getElementById(id);
+    const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    (async () => {
+      const answer = await fetch("/api/gestione");
+      if (!answer.ok) throw new Error();
+      const state = await answer.json();
+      const wishes = state.places.reduce((sum, p) => sum + p.wishes, 0);
+      if (state.places.length) field("personali").textContent = count(state.places.length, "posto", "posti");
+      if (wishes) field("personali").append(Object.assign(document.createElement("b"), { className: "avviso", textContent: `, ${count(wishes, "desiderio", "desideri")} da leggere` }));
+      if (state.open_sessions) field("bottega").textContent = count(state.open_sessions, "sessione aperta", "sessioni aperte");
+      field("places").replaceChildren(...state.places.map((p) => {
+        const link = Object.assign(document.createElement("a"), { className: "link-pulsante", textContent: p.title });
+        link.href = p.address ? `https://${p.address}` : `/di/${p.shop}`;
+        return link;
+      }));
+      field("places-section").hidden = !state.places.length;
+      if (state.missing.length) throw new Error(`Nel file .env manca ${state.missing.join(" e ")}.`);
+    })().catch((error) => {
+      field("warning").textContent = error.message || "Il riepilogo non è arrivato, ma le porte si aprono lo stesso.";
+      field("warning").hidden = false;
+    });
+  </script>
+</body>
+</html>
