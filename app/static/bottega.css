@@ -51,6 +51,8 @@
 .muro .cartolina { width: 100%; height: 100%; }
 .muro .in-arrivo { display: grid; place-items: center; aspect-ratio: 1; font-size: 2.2em; border: 2px dashed #8a7a63; border-radius: 0.2em; }
 .volto-aperto { border: none; background: transparent; padding: 1em; width: min(94vw, 500px); max-width: none; max-height: 96dvh; }
+/* .bottega sets a display, and that beats the browser's rule that hides a closed dialog. */
+.volto-aperto:not([open]) { display: none; }
 .volto-aperto::backdrop { background: rgba(0,0,0,.75); }
 
 .sessione-bottega { display: grid; gap: 0.8em; }

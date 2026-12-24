@@ -29,7 +29,9 @@ NOME_COOKIE = "locanda_accesso"
 # The Bottega dei Volti (app/face_shop.py) is open too, but each session has a
 # long random code in its address, which opens that session and nothing else.
 # Creating and closing sessions is under /bottega and /api/botteghe: not free.
-LIBERI = ("/accesso", "/api/accesso", "/static/", "/bottega/", "/api/bottega/")
+# The personal shops (app/personal_routes.py) are open as well, because each one
+# asks for its own password; managing them is under /personali: not free.
+LIBERI = ("/accesso", "/api/accesso", "/static/", "/bottega/", "/api/bottega/", "/di/", "/api/di/")
 
 
 def parola() -> str | None:

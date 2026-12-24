@@ -684,6 +684,25 @@ toccando una scelta, e il ritratto finisce sul muro della sessione.
   sessione e nient'altro; creare e chiudere sessioni resta dietro la parola d'ordine.
 - **Foto mai su disco**: rimpicciolite nel browser, restano in memoria fino al ritratto.
 
+### Le botteghe personali
+
+Una bottega personale (`app/personal_shop.py`, pagina `/di/NOME`) appartiene a una persona sola,
+che può cambiarne l'aspetto e a cui la bottega impara i gusti. Si creano da `/personali`.
+
+- **Un file SQLite per bottega.** Scelte, ritratti, giudizi, gusti e spese stanno in tabelle:
+  si interrogano con SQL e si spostano copiando una cartella. I dati restano fuori da Git.
+- **Si ricorda il contesto, non solo la risposta.** Di ogni domanda si salvano anche le proposte
+  scartate: una scelta dice qualcosa solo rispetto alle alternative.
+- **Il gusto è testo leggibile.** Ogni tre giudizi il modello economico rilegge gli ultimi
+  ritratti e riscrive da capo poche frasi. La persona le corregge; quelle smentite tornano al
+  modello come vietate, e il programma scarta comunque le copie identiche.
+- **Una proposta fuori dai gusti.** Una scelta su tre va apposta altrove, e lo stile lasciato
+  alla bottega ogni tanto è a sorpresa: senza, il sistema confermerebbe solo sé stesso.
+- **Consenso e cancellazione.** Niente si registra prima della pagina di benvenuto. "Dimentica
+  tutto" cancella anche i byte dal file (`secure_delete`), e un lavoro partito prima della
+  cancellazione non può riscrivere ciò che è stato tolto.
+- **Limite mensile**, con lo stesso accantonamento preventivo della Bottega dei Volti.
+
 ## La voce
 
 Il racconto può essere letto ad alta voce in quattro modi, scelti per campagna: senza
@@ -814,6 +833,9 @@ La Locanda nasce per la rete di casa, ma è pensata per poter uscire su internet
   scrivere niente.
 - **La bottega ha una porta sua**: il QR della Bottega dei Volti contiene il codice di una
   sessione, non il gettone, e apre solo quella.
+- **Le botteghe personali hanno una chiave a testa**: parola segreta conservata con scrypt,
+  cookie casuale che scade cambiando la parola, blocco dopo dieci errori. Dall'indirizzo
+  internet di una bottega un middleware ASGI lascia passare solo quella bottega, WebSocket compresi.
 - **Chiavi solo sul server**: le chiavi di Anthropic e di Google stanno nel file `.env`,
   escluso da Git, e non arrivano mai al browser.
 - **Il server non si fida del client**: controlla le mosse sulla mappa, le dimensioni dei
@@ -895,6 +917,8 @@ app/
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
   face_shop.py     la Bottega dei Volti: ritratti per gli ospiti, con sessioni e limite di spesa
+  personal_shop.py la bottega personale: archivio, gusti, aspetto, ritratti
+  personal_routes.py  le sue pagine e API, e il filtro sul suo indirizzo internet
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità
