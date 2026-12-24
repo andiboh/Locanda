@@ -114,6 +114,7 @@ Bottega dei Volti e botteghe personali possono anche vivere **su un server loro*
 Locanda: `uvicorn app.shops:app --host 0.0.0.0 --port 8080 --proxy-headers`. Senza
 `LOCANDA_PAROLA_DORDINE` questo server non parte, e `LOCANDA_CAMPAGNE` deve indicare un disco
 che resta dopo un riavvio. Mai tenerlo acceso insieme alla Locanda sulla stessa cartella dei dati.
+`Dockerfile` e `fly.toml` lo preparano per Fly.io: una macchina sola con 512 MB e un disco permanente.
 
 La chiave di Gemini serve anche al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`

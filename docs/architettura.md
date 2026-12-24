@@ -780,6 +780,9 @@ stanze e WebSocket, pensato per restare online mentre la Locanda gira sul comput
   aperta è una scelta, su internet esporrebbe le chiavi a pagamento.
 - **Un processo solo per cartella dei dati.** Le scritture sono ordinate dentro un singolo
   ciclo di eventi: due server sugli stessi file potrebbero sovrascriversi.
+- **Una macchina sempre accesa** (`Dockerfile`, `fly.toml`): i ritratti si disegnano dopo aver
+  risposto al telefono e restano su un disco permanente, quindi niente spegnimento automatico e
+  niente seconda copia. Nell'immagine entra solo il codice: chiavi e dati restano fuori.
 
 ## La voce
 
