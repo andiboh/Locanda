@@ -97,7 +97,7 @@ def start() -> None:
         sql(migration.read_text(encoding="utf-8"))
     docker("run", *common, "--name", NAMES[1], "-p", "127.0.0.1:54801:3000",
            "-e", f"PGRST_DB_URI=postgres://authenticator:postgres@{NAMES[0]}:5432/postgres",
-           "-e", "PGRST_DB_SCHEMAS=public,botteghe", "-e", "PGRST_DB_ANON_ROLE=anon",
+           "-e", "PGRST_DB_SCHEMAS=public,botteghe", "-e", "PGRST_DB_ANON_ROLE=anon", "-e", "PGRST_DB_MAX_ROWS=1000",
            "-e", f"PGRST_JWT_SECRET={SECRET}", WEB_DOOR)
     wait_for(lambda: httpx.get(f"{REST}/").status_code < 500)
     docker("run", "-d", "--network", "host", "--name", NAMES[3],

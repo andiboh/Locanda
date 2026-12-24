@@ -807,6 +807,13 @@ dati e immagini su Supabase. Pagine e indirizzi sono gli stessi, l'archivio è d
   concede 10 millisecondi di calcolo a richiesta.
 - **Prove con un Supabase vero, in locale** (`tests/test_online.py`): database, API, archivio e
   funzioni girano in Docker; Google, Claude e Access sono finti.
+- **La copia di sicurezza sta sul PC** (`online/tools/backup.py`): il piano gratuito di Supabase non
+  ne fa, e il repository è pubblico, quindi niente copie su GitHub. Un file JSON al giorno, gli ultimi
+  30, e ogni ritratto scaricato una volta sola. Un ritratto cancellato sparisce anche da qui, quando
+  nessuna copia lo nomina più. Il ripristino scrive solo in un archivio vuoto.
+- **Il trasloco legge e basta** (`online/tools/move_in.py`): la bottega sul PC resta com'era. Alla fine
+  conta le righe arrivate; se qualcosa va storto toglie il posto online e si riprova. La parola segreta
+  va scritta di nuovo, perché i due archivi la conservano in forme diverse.
 
 ## La voce
 

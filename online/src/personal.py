@@ -357,8 +357,8 @@ async def memory_of(shop: Shop) -> dict:
     """What the owner reads on the page of the memory."""
     tastes, judged, choices = await asyncio.gather(
         shop.rows("tastes", select="id,text,state", state="neq.refused", order="state.desc,id"),
-        shop.rows("portraits", select="style,verdict", style="neq.", verdict="neq."),
-        shop.rows("choices", select="id"))
+        shop.rows("portraits", select="style,verdict", style="neq.", verdict="neq.", order="id"),
+        shop.rows("choices", select="id", order="id"))
     count = {style: {"kept": 0, "discarded": 0} for style in dict.fromkeys(p["style"] for p in judged)}
     for p in judged:
         count[p["style"]][p["verdict"]] += 1
@@ -441,7 +441,7 @@ async def places(env) -> list[dict]:
     found, ready = await asyncio.gather(
         archive.rows("places", select="id,owner,kind,look,address,monthly_limit,wishes(id,text,done,reply)", order="id",
                      **{"wishes.order": "id.desc"}),
-        archive.rows("portraits", select="place", state="eq.ready"))
+        archive.rows("portraits", select="place", state="eq.ready", order="place,id"))
     spent = await asyncio.gather(*(archive.call("spent", place_id=p["id"]) for p in found))
     return [{"shop": p["id"], "owner": p["owner"], "kind": p["kind"], "title": p["look"]["name"],
              "address": p["address"] or "", "limit": p["monthly_limit"], "spent": round(paid, 4),

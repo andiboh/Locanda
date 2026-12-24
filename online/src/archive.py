@@ -12,6 +12,7 @@ from urllib.parse import quote, urlencode
 from workers import fetch
 
 SCHEMA = BUCKET = "botteghe"
+PAGE = 1000
 
 
 class ArchiveError(Exception):
@@ -53,7 +54,12 @@ class Archive:
             "Accept-Profile": SCHEMA, "Content-Profile": SCHEMA, "Prefer": "return=representation"})
 
     async def rows(self, table: str, **filters) -> list[dict]:
-        return await self._table("GET", table, filters)
+        found = page = await self._table("GET", table, filters)
+        # Supabase never gives more than a thousand rows in one answer.
+        while len(page) == PAGE and "limit" not in filters:
+            page = await self._table("GET", table, {**filters, "offset": len(found)})
+            found = found + page
+        return found
 
     async def insert(self, table: str, row: dict) -> dict:
         return (await self._table("POST", table, {}, row))[0]

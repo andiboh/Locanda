@@ -6,9 +6,10 @@ They need a real Supabase in Docker, so they run only when asked:
 
 import os
 import re
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from datetime import date, datetime
 
 import httpx
 import pytest
@@ -18,7 +19,7 @@ if not os.environ.get("LOCANDA_ONLINE"):
     pytest.skip("LOCANDA_ONLINE=1 to run them: they need Docker", allow_module_level=True)
 
 import app.main as home
-from app import face_ideas, personal_ideas
+from app import face_ideas, personal_ideas, personal_shop
 from tests import cloudflare_local as cloudflare
 from tests import supabase_local as supabase
 from tests.cloudflare_local import CARD, Google, pass_of
@@ -441,3 +442,132 @@ def test_without_claude_the_shop_goes_on(browser, code):
 
 def test_the_qr_leads_to_the_evening(keeper, code):
     assert keeper.get(f"/api/botteghe/{code}/qr").headers["content-type"] == "image/svg+xml"
+
+
+# The tools of the keeper ----------------------------------------------------------------------------
+
+sys.path.insert(0, str(cloudflare.ONLINE / "tools"))
+import backup  # noqa: E402
+import desk  # noqa: E402
+import move_in  # noqa: E402
+
+
+@pytest.fixture
+def archive(monkeypatch):
+    real = httpx.request
+    monkeypatch.setattr(desk.httpx, "request", lambda method, url, **o: real(method, supabase.address(url), **o))
+    return desk.Desk({"SUPABASE_URL": "https://project.test", "SUPABASE_PUBLISHABLE_KEY": "publishable",
+                      "BOTTEGHE_KEY": supabase.token("botteghe_app")})
+
+
+def everything_in(archive) -> dict:
+    """Every row of the archive, without the numbers given by the database."""
+    return {table: [{k: v for k, v in row.items() if k != "id" or table not in backup.NUMBERED}
+                    for row in archive.rows(table, order)] for table, order in backup.TABLES.items()}
+
+
+def test_a_copy_comes_back_as_it_was(anna, browser, code, archive, tmp_path):
+    portrait = order(anna, style="olio")
+    drawn(anna, "/api/di/anna", portrait)
+    anna.post(f"/api/di/anna/ritratti/{portrait}", json={"verdict": "kept"})
+    anna.post("/api/di/anna/gusti", json={"text": "Mi piace il rosso"})
+    anna.post("/api/di/anna/desideri", json={"text": "Vorrei la neve"})
+    anna.post("/api/di/anna/aspetto", json={"palette": "notte"})
+    zia = guest(browser, code, "Zia")
+    face = ask_face(zia, code).json()["id"]
+    drawn(zia, f"/api/bottega/{code}", face)
+    supabase.sql("insert into botteghe.costs (place, what, amount) select 'anna', 'claude', 0.001 from generate_series(1, 1200)")
+    before = everything_in(archive)
+    assert len(before["costs"]) > 1200 and all(before.values())
+    path, lost = backup.backup(archive, tmp_path)
+    assert lost == []
+    with pytest.raises(SystemExit):
+        backup.restore(archive, path)   # never over living data
+    supabase.sql("truncate botteghe.places, botteghe.sessions, botteghe.people, botteghe.devices cascade")
+    archive.delete_images(sorted(backup.images_of(before)))
+    assert backup.restore(archive, path) == []
+    assert everything_in(archive) == before
+    assert anna.get(f"/api/di/anna/ritratti/{portrait}").content == Google.picture   # even the open door
+    assert zia.get(f"/api/bottega/{code}/ritratti/{face}").content == Google.picture
+    anna.post("/api/di/anna/gusti", json={"text": "Mi piace il blu"})   # new numbers do not collide
+
+
+def test_a_deleted_portrait_leaves_the_copies_too(anna, archive, tmp_path, monkeypatch):
+    monkeypatch.setattr(backup, "KEEP", 2)
+    portrait = order(anna)
+    drawn(anna, "/api/di/anna", portrait)
+    def pictures():
+        return [f.name for f in (tmp_path / "ritratti").rglob("*") if f.is_file()]
+    backup.backup(archive, tmp_path, date(2026, 1, 1))
+    assert pictures() == [f"{portrait}.png"]
+    anna.delete(f"/api/di/anna/ritratti/{portrait}")
+    backup.backup(archive, tmp_path, date(2026, 1, 2))
+    assert len(pictures()) == 1   # the copy of yesterday still needs it
+    backup.backup(archive, tmp_path, date(2026, 1, 3))
+    assert pictures() == [] and [c.name for c in backup.copies(tmp_path)] == [
+        "botteghe-2026-01-02.json", "botteghe-2026-01-03.json"]
+
+
+@pytest.fixture
+def shop_at_home():
+    """A place made by the Locanda itself, with something in every drawer."""
+    shop = personal_shop.create("Bea", "Luca", "old-password", 7, "bea.example.com", "atelier")
+    personal_shop.welcome(shop, True)
+    personal_shop.set_look(shop, {"palette": "notte", "name": "Da Bea"})
+    personal_shop.add_taste(shop, "Mi piace il rosso")
+    personal_shop.add_wish(shop, "Vorrei la neve")
+    os.environ["GEMINI_API_KEY"] = "x"
+    trail = [{"question": "role", "offered": ["Pirata", "Maga"], "chosen": "Maga", "how": "choice"}]
+    ready, waiting = (personal_shop.start(shop, "Zia", "zero", "olio", trail) for _ in range(2))
+    del os.environ["GEMINI_API_KEY"]
+    folder = personal_shop.folder(shop)
+    (folder / "ritratti" / f"{ready}.jpg").write_bytes(b"a face")
+    personal_shop.finish(shop, ready, "ready", card={"title": "Volpe", "line": "Ride.", "description": "a fox"}, memory=0)
+    personal_shop.judge(shop, ready, "kept")
+    (folder / "aspetto.css").write_text("body { color: red }", encoding="utf-8")
+    return folder, ready, waiting
+
+
+def test_a_shop_moves_online_with_everything(shop_at_home, archive, browser, keeper):
+    folder, ready, waiting = shop_at_home
+    untouched = (folder / "shop.db").read_bytes()
+    home_data = personal_shop.export("bea")
+    moved = move_in.move(archive, folder, PASSWORD)
+    assert (moved["portraits"], moved["images"], moved["choices"]) == (2, 1, 2)
+    assert (folder / "shop.db").read_bytes() == untouched
+    bea = browser()
+    assert bea.post("/api/di/bea/entra", json={"password": PASSWORD}).status_code == 200
+    status = bea.get("/api/di/bea").json()
+    assert (status["look"]["name"], status["kind"], status["welcomed"], status["learning"]) == ("Da Bea", "atelier", True, True)
+    assert {p["id"]: p["state"] for p in status["portraits"]} == {ready: "ready", waiting: "failed"}
+    image = bea.get(f"/api/di/bea/ritratti/{ready}")
+    assert (image.content, image.headers["content-type"]) == (b"a face", "image/jpeg")
+    assert bea.get("/api/di/bea/aspetto.css").text == "body { color: red }"
+    assert bea.get("/api/di/bea/gusti").json()["tastes"][0]["text"] == "Mi piace il rosso"
+    data = bea.get("/api/di/bea/dati").json()
+    assert data["choices"][0]["offered"] == ["Pirata", "Maga"] and data["portraits"][0]["description"] == "a fox"
+    assert abs(datetime.fromisoformat(data["wishes"][0]["created"]).timestamp() - home_data["wishes"][0]["created"]) < 1
+    shop = keeper.get("/api/personali").json()["shops"][0]
+    assert (shop["limit"], shop["address"], round(shop["spent"], 4)) == (7, "bea.example.com", 0.1608)
+    with pytest.raises(SystemExit):
+        move_in.move(archive, folder, PASSWORD)   # never twice
+
+
+def test_a_move_that_fails_leaves_nothing_behind(shop_at_home, archive, monkeypatch):
+    folder, ready, _ = shop_at_home
+    insert = archive.insert
+    def broken(table, rows):
+        if table == "wishes":
+            raise RuntimeError("the line dropped")
+        insert(table, rows)
+    monkeypatch.setattr(archive, "insert", broken)
+    with pytest.raises(RuntimeError):
+        move_in.move(archive, folder, PASSWORD)
+    assert archive.rows("places", "id") == []
+    assert supabase.sql(f"select count(*) from storage.objects where name like '%/{ready}.%'").strip() == "0"
+    monkeypatch.undo()
+
+
+def test_the_counts_are_right_beyond_a_thousand_rows(anna, keeper):
+    supabase.sql("insert into botteghe.portraits (place, id, name, state) select 'anna', n, 'x', 'ready' from generate_series(1, 1500) n")
+    assert keeper.get("/api/personali").json()["shops"][0]["ready"] == 1500

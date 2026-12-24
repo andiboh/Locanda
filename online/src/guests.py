@@ -119,7 +119,7 @@ async def host_page():
 
 
 async def hosted(session: Session) -> dict:
-    ready = await session.archive.rows("guest_portraits", select="id", session=f"eq.{session.code}", state="eq.ready")
+    ready = await session.archive.rows("guest_portraits", select="id", session=f"eq.{session.code}", state="eq.ready", order="id")
     return session.for_host(len(ready))
 
 
@@ -128,7 +128,7 @@ async def sessions(request: Request):
     env = request.scope["env"]
     archive = Archive(env)
     found, ready = await asyncio.gather(archive.rows("sessions", order="created.desc"),
-                                        archive.rows("guest_portraits", select="session", state="eq.ready"))
+                                        archive.rows("guest_portraits", select="session", state="eq.ready", order="session,id"))
     return {"theme": seasons.default_theme(), "possible": bool(setting(env, "DRAW_SECRET")),
             "claude": bool(setting(env, "ANTHROPIC_API_KEY")),
             "default_limit": ideas.DEFAULT_LIMIT, "max_limit": ideas.MAX_LIMIT,

@@ -124,6 +124,14 @@ Cloudflare Workers e dati e ritratti su Supabase. Per prepararla:
    Cloudflare Access davanti alle pagine di gestione (l'elenco è `MANAGEMENT` in `online/src/worker.py`);
 3. si pubblica da GitHub: scheda Actions, "Pubblica le botteghe", Run workflow.
 
+Due strumenti si usano dal PC, con le stesse impostazioni in `online/.dev.vars` (mai su Git):
+
+```
+python online/tools/backup.py                  una copia di dati e ritratti in campagne/_copie-botteghe
+python online/tools/backup.py --restore FILE   la rimette, solo in un archivio vuoto
+python online/tools/move_in.py NOME            porta online la bottega di campagne/_personali/NOME
+```
+
 La chiave di Gemini serve anche al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
