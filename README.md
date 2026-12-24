@@ -97,7 +97,10 @@ un videogioco: PNG piccoli e trasparenti, a 24 colori, separati dalle campagne.
 La stessa chiave apre la **Bottega dei Volti** (`http://localhost:8000/bottega`, oppure
 `lanciatori/bottega-dei-volti.bat`): si apre una sessione con un limite di spesa comune e il
 suo QR porta telefoni e tablet a farsi il ritratto, da una foto, da un disegno o da zero. Il
-QR apre solo quella sessione, anche quando la Locanda ha la parola d'ordine.
+QR apre solo quella sessione, anche quando la Locanda ha la parola d'ordine. Ognuno dice il
+suo nome e ha il suo muro, che ritrova dallo stesso dispositivo anche nelle sessioni dopo; sul
+tablet di tutti si passa da una persona all'altra con "Cambia persona". Di ogni ritratto si
+salva la cartolina con nome e descrizione, o il ritratto da solo.
 Una **bottega personale** (`http://localhost:8000/personali`) è la stessa cosa per una persona
 sola: parola segreta sua, limite di spesa al mese, aspetto da personalizzare e una memoria dei
 gusti che lei può leggere, correggere e cancellare. Può avere un indirizzo internet tutto suo:
@@ -182,7 +185,7 @@ app/
   seasons.py     i temi stagionali
   events.py      gli eventi speciali
   personal_shop.py, personal_routes.py   le botteghe personali, con la memoria dei gusti
-  face_shop.py   la Bottega dei Volti: ritratti per tutti da telefono e tablet
+  face_shop.py, face_people.py   la Bottega dei Volti: ritratti per tutti, e il muro di ognuno
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in

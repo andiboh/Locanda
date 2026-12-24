@@ -54,10 +54,10 @@
     };
 
     async function manage(session, where) {
-      const wall = await call(`/api/bottega/${session.code}`);
+      const wall = await call(`/api/botteghe/${session.code}/ritratti`);
       const ready = wall.portraits.filter((p) => p.state === "ready");
       where.replaceChildren(...ready.map((p) => make("div", { className: "cartolina" },
-        make("img", { src: `/api/bottega/${session.code}/ritratti/${p.id}`, alt: `Ritratto di ${p.name}` }),
+        make("img", { src: `/api/botteghe/${session.code}/ritratti/${p.id}`, alt: `Ritratto di ${p.name}` }),
         make("strong", { textContent: p.name }),
         make("button", { type: "button", textContent: "Togli", style: "color: var(--rosso); padding: 0.6em", onclick: action(async () => {
           if (!window.confirm(`Togliere dal muro il ritratto di ${p.name}? L'immagine viene cancellata.`)) return;

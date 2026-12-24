@@ -27,6 +27,13 @@
   .scelte-volto button { flex-direction: column; justify-content: center; text-align: center; min-height: 9em; }
   .scelte-volto .emoji { font-size: 3em; }
 }
+/* Who is using the device, under the name of the shop, and the names to choose from. */
+.chi-bottega { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; margin-top: 0.6em; }
+.chi-bottega[hidden] { display: none; }
+.chi-bottega button { font-size: 0.85em; padding: 0.4em 1.1em; }
+.nomi-bottega { margin-bottom: 0.8em; }
+.nomi-bottega button { flex: 0 1 auto; min-width: 7em; padding: 0.6em 1.1em; overflow-wrap: anywhere; }
+
 .passi-volto { display: flex; gap: 0.4em; margin-bottom: 0.8em; }
 .passi-volto span { height: 0.4em; flex: 1; border-radius: 1em; background: var(--bordo); }
 .passi-volto span.fatto { background: var(--accento); }
@@ -54,7 +61,14 @@
 /* .bottega sets a display, and that beats the browser's rule that hides a closed dialog. */
 .volto-aperto:not([open]) { display: none; }
 .volto-aperto::backdrop { background: rgba(0,0,0,.75); }
+/* On the dark veil the page shows through: these buttons need a ground of their own. */
+.volto-aperto button.secondario { background: var(--pannello); }
 
 .sessione-bottega { display: grid; gap: 0.8em; }
 .sessione-bottega .qr { width: min(100%, 320px); margin: 0 auto; }
 .sessione-bottega .indirizzo { overflow-wrap: anywhere; font-size: 0.8em; text-align: center; }
+.bottega .errore:empty { display: none; }
+.volto-aperto.bottega { gap: 0.6em; }
+.volto-aperto .cartolina.grande { margin-bottom: 0.2em; }
+/* On a low screen the picture gives way, so the buttons stay in sight. */
+.volto-aperto .cartolina.grande { width: min(100%, 440px, 96dvh - 19em); }
