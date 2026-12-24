@@ -17,6 +17,14 @@ const tabs = document.getElementById("tabs");
 const REASONS = ["Lo stile", "I colori", "L'espressione", "I vestiti", "Il personaggio", "Non somiglia"];
 const ROOMS = [["draw", "🖌️", "Disegna"], ["gallery", "🖼️", "Galleria"], ["look", "🎀", "Aspetto"], ["memory", "🧠", "Memoria"]];
 
+// What this place is called (KINDS in personal_shop.py), in the forms Italian needs.
+const WORDS = {
+  bottega: { the: "la bottega", yours: "nella tua bottega", dressed: "vestita", kept: "La cura" },
+  atelier: { the: "l'atelier", yours: "nel tuo atelier", dressed: "vestito", kept: "Lo cura" },
+};
+const words = () => WORDS[status?.kind] || WORDS.bottega;
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+
 const blank = () => ({ name: "", source: "zero", image: null, style: "", trail: [], questions: [] });
 let order = blank();   // the portrait being made; the photo lives only here until it is sent
 let status = null;     // the last answer of the server
@@ -66,7 +74,7 @@ async function call(path, method = "GET", data) {
     answer = await fetch(api + path, { method, headers: { "Content-Type": "application/json" },
       body: data === undefined ? undefined : JSON.stringify(data) });
   } catch {
-    throw new Error("Non riesco a raggiungere la bottega. Controlla la connessione e riprova.");
+    throw new Error("Non riesco a collegarmi. Controlla la connessione e riprova.");
   }
   const body = await answer.json().catch(() => ({}));
   if (!answer.ok) {
@@ -149,7 +157,7 @@ function door() {
     event.preventDefault();
     action(line, async () => { await call("/entra", "POST", { password: word.value }); await open(); })();
   });
-  show(panel(make("h2", { textContent: "Questa bottega è di una persona sola" }), form));
+  show(panel(make("h2", { textContent: "Qui si entra con una parola segreta" }), form));
 }
 
 function welcome() {
@@ -157,10 +165,10 @@ function welcome() {
   const line = alertLine();
   const begin = (learning) => action(line, async () => { await call("/benvenuto", "POST", { on: learning }); await refresh(); enterRoom("draw"); });
   show(panel(
-    make("h2", { textContent: `Eccoti nella tua bottega, ${status.owner}!` }),
+    make("h2", { textContent: `Eccoti ${words().yours}, ${status.owner}!` }),
     make("p", { textContent: "Qui ogni foto, disegno o idea diventa un ritratto. Puoi cambiare nome, insegna, colori e cornici come vuoi tu." }),
-    make("p", { textContent: "La bottega può anche imparare i tuoi gusti: ricorda le scelte che fai, i ritratti che tieni e quelli che scarti, e li usa per proporti idee più tue. Una proposta su tre resta sempre fuori dal solito, per sorprenderti." }),
-    make("p", { textContent: `Questi ricordi stanno sul computer dove vive la bottega. La cura ${status.keeper}, che può leggerli e usarli anche per altri suoi progetti personali. Per creare idee e ritratti, le scelte e le foto passano da Claude e da Google; le foto non vengono conservate.` }),
+    make("p", { textContent: `${capital(words().the)} può anche imparare i tuoi gusti: ricorda le scelte che fai, i ritratti che tieni e quelli che scarti, e li usa per proporti idee più tue. Una proposta su tre resta sempre fuori dal solito, per sorprenderti.` }),
+    make("p", { textContent: `Questi ricordi stanno sul computer dove vive ${words().the}. ${words().kept} ${status.keeper}, che può leggerli e usarli anche per altri suoi progetti personali. Per creare idee e ritratti, le scelte e le foto passano da Claude e da Google; le foto non vengono conservate.` }),
     make("p", { textContent: "Nella stanza Memoria vedi tutto quello che ha capito, lo correggi, lo spegni o lo cancelli quando vuoi." }),
     row(button("Impara i miei gusti", begin(true)), button("No, senza memoria", begin(false), true)), line));
 }
@@ -293,7 +301,7 @@ async function styleQuestion() {
 function waiting() {
   return show(panel(make("div", { className: "attesa-volto" }, make("span", { className: "pennello", textContent: "🖌️" }),
     make("h2", { textContent: "Il pittore è al lavoro" }),
-    make("p", { textContent: "Ci vuole meno di un minuto. Intanto puoi girare per la bottega." }))));
+    make("p", { textContent: "Ci vuole meno di un minuto. Intanto puoi girare per le altre stanze." }))));
 }
 
 async function draw() {
@@ -363,7 +371,7 @@ function openPortrait(p) {
   const act = (work) => action(line, async () => { await work(); await refresh(); viewer.close(); });
   const verdict = (v) => act(() => call(`/ritratti/${p.id}`, "POST", { verdict: v }));
   const erase = button("Cancella", act(async () => {
-    if (!window.confirm("Cancellare per sempre questo ritratto? Sparisce anche quello che la bottega ne ha ricordato.")) return;
+    if (!window.confirm(`Cancellare per sempre questo ritratto? Sparisce anche quello che ${words().the} ne ha ricordato.`)) return;
     await call(`/ritratti/${p.id}`, "DELETE");
   }), true);
   erase.classList.add("pericolo");
@@ -418,10 +426,10 @@ async function lookRoom() {
   const saved = action(line, async () => {
     status.look = await call("/aspetto", "POST", look);
     dress(status.look);
-    line.textContent = "Fatto: la bottega è vestita così.";
+    line.textContent = `Fatto: ${words().the} è ${words().dressed} così.`;
   });
   const wishBox = make("section", { className: "pannello" });
-  const here = show(panel(make("h2", { textContent: "Vesti la bottega" }),
+  const here = show(panel(make("h2", { textContent: `Vesti ${words().the}` }),
     make("p", { className: "tenue", textContent: "Tocca e guarda: cambia tutto subito, ma resta solo se salvi." }),
     make("div", { className: "campi-aspetto" }, ...field("name", "Il nome", 50), ...field("motto", "Il motto", 90), ...field("sign", "L'insegna (un'emoji)", 8)),
     ...chooser("palette", "Colori"),
@@ -463,7 +471,7 @@ function drawMemory(memory) {
   const form = make("form", { className: "altro-volto" }, own, make("button", { textContent: "Aggiungi" }));
   form.addEventListener("submit", (event) => { event.preventDefault(); change("/gusti", "POST", { text: own.value })(); });
   const wipe = button("Dimentica tutto", action(line, async () => {
-    if (!window.confirm("Cancellare tutto quello che la bottega ha imparato? I ritratti restano, i ricordi no.")) return;
+    if (!window.confirm(`Cancellare tutto quello che ${words().the} ha imparato? I ritratti restano, i ricordi no.`)) return;
     drawMemory(await call("/memoria", "DELETE"));
   }), true);
   wipe.classList.add("pericolo");
@@ -517,8 +525,13 @@ async function loop() {
 }
 viewer.addEventListener("close", () => { if (room === "gallery" && status) gallery(); });
 
-document.head.append(make("link", { rel: "manifest", href: `/di/${shop}/manifest.webmanifest` }));
+const manifest = `/di/${shop}/manifest.webmanifest`;
+document.head.append(make("link", { rel: "manifest", href: manifest }));
+// Before the door opens the page knows only this: whether it is a shop or an atelier.
+fetch(manifest).then((answer) => answer.json()).then((m) => {
+  if (!status && m.name) dress({ ...m.first_look, name: m.name });
+}).catch(() => {});
 open().catch((error) => {
   if (error.code === 401) door();
-  else show(panel(make("h2", { textContent: "La bottega non risponde" }), make("p", { textContent: error.message }), row(button("Riprova", () => window.location.reload()))));
+  else show(panel(make("h2", { textContent: "Qui non risponde nessuno" }), make("p", { textContent: error.message }), row(button("Riprova", () => window.location.reload()))));
 }).then(loop);

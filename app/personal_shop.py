@@ -105,6 +105,7 @@ STYLES = {
     "olio": ("🖼️", "Olio antico", "a classical oil portrait: dramatic side light, rich deep colours, visible brush strokes, a museum painting"),
     "vetrata": ("⛪", "Vetrata", "a stained glass window: thick dark lead lines, jewel-coloured glass, light glowing through"),
     "matita": ("✏️", "Matita", "a fine graphite pencil drawing on cream paper, soft shading, with one single accent colour"),
+    "figurino": ("👗", "Figurino", "a fashion designer's sketch: confident elongated ink lines, loose marker and watercolour fills, the fabric and the cut of the clothes in the foreground, much paper left white"),
     "liberty": ("🌿", "Liberty", "an art nouveau poster: flowing decorative lines, stylised flowers around the hair, flat elegant colours"),
 }
 
@@ -121,11 +122,41 @@ RULES = (
 # The decoration. Every value the browser may send is one of these; the colours
 # and shapes behind each name are in static/personale.css.
 PALETTES = {"locanda": "Locanda", "rosa": "Rosa antico", "lavanda": "Lavanda", "salvia": "Salvia",
-            "cielo": "Cielo", "pesca": "Pesca", "notte": "Notte", "bosco": "Bosco"}
-LETTERINGS = {"classico": "Classico", "taccuino": "Taccuino", "mano": "A mano", "tondo": "Tondo", "epico": "Epico"}
-FRAMES = {"cartolina": "Cartolina", "polaroid": "Polaroid", "ovale": "Ovale", "oro": "Cornice d'oro", "semplice": "Semplice"}
-PATTERNS = {"niente": "Niente", "stelle": "Stelle", "fiori": "Fiori", "foglie": "Foglie", "onde": "Onde"}
+            "cielo": "Cielo", "pesca": "Pesca", "notte": "Notte", "bosco": "Bosco", "avorio": "Avorio e nero"}
+LETTERINGS = {"classico": "Classico", "taccuino": "Taccuino", "mano": "A mano", "tondo": "Tondo", "epico": "Epico", "sartoria": "Sartoria"}
+FRAMES = {"cartolina": "Cartolina", "polaroid": "Polaroid", "ovale": "Ovale", "oro": "Cornice d'oro", "semplice": "Semplice",
+          "passepartout": "Passepartout"}
+PATTERNS = {"niente": "Niente", "stelle": "Stelle", "fiori": "Fiori", "foglie": "Foglie", "onde": "Onde", "cuciture": "Cuciture"}
 LOOK_CHOICES = {"palette": PALETTES, "lettering": LETTERINGS, "frame": FRAMES, "pattern": PATTERNS}
+
+# What the place is. Everything works the same; the words, the first decoration and
+# the ideas about clothes change. The words of the page are in static/personale.js.
+KINDS = {
+    "bottega": {"label": "Bottega dei ritratti", "name": "La bottega di {owner}", "look": {
+        "motto": "Dove ogni volto trova la sua storia.", "sign": "🎨", "accent": "", "palette": "locanda",
+        "lettering": "classico", "frame": "cartolina", "pattern": "niente"}},
+    "atelier": {"label": "Atelier di moda", "name": "L'atelier di {owner}", "look": {
+        "motto": "Ritratti su misura, cuciti a mano.", "sign": "🪡", "accent": "", "palette": "avorio",
+        "lettering": "sartoria", "frame": "passepartout", "pattern": "cuciture"}},
+}
+# In an atelier the signature detail is something to wear, and the lot draws the cloth.
+GARMENTS = [
+    ("🧥", "Un cappotto con la fodera segreta"), ("👗", "Un abito fatto di petali"), ("🧣", "Uno scialle che cambia colore"),
+    ("🎀", "Un fiocco grande come una nuvola"), ("🧤", "Guanti ricamati di stelle"), ("👒", "Un cappello con un giardino sopra"),
+    ("🪡", "Un mantello cucito con la luce"), ("💎", "Bottoni tutti diversi"), ("👘", "Maniche lunghe come ali"),
+    ("🧵", "Una gorgiera di carta e merletto"), ("🪶", "Un colletto di piume"), ("🌙", "Una spilla che segna le ore"),
+]
+FABRICS = ["heavy silk velvet", "crisp linen with visible topstitching", "layers of sheer organza", "hand-embroidered brocade",
+           "soft wool in a houndstooth weave", "pleated satin", "delicate lace over a dark lining", "quilted cotton patchwork"]
+
+
+def first_look(kind: str, owner: str) -> dict:
+    return {"name": KINDS[kind]["name"].format(owner=owner), **KINDS[kind]["look"]}
+
+
+def kind_of(shop: str) -> str:
+    with database(shop) as db:
+        return get(db, "kind", "bottega")
 
 
 # The folder and the database --------------------------------------------------
@@ -196,16 +227,18 @@ def clean_address(text: str) -> str:
     return address
 
 
-def create(owner: str, keeper: str, password: str, limit: float, address: str = "") -> str:
+def create(owner: str, keeper: str, password: str, limit: float, address: str = "",
+           kind: str = "bottega") -> str:
     owner = " ".join(owner.split())[:40]
     shop = campagne.da_nome_a_id(owner)
     if not shop:
         raise ValueError("Serve il nome di chi avrà la bottega.")
     check_password(password)
+    check_kind(kind)
     address = clean_address(address)
     where = folder(shop)
     if (where / "shop.db").exists():
-        raise ValueError(f"La bottega di {owner} esiste già.")
+        raise ValueError(f"{KINDS[kind]['name'].format(owner=owner)}: c'è già un posto con questo nome.")
     (where / "ritratti").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(where / "shop.db")
     try:
@@ -215,9 +248,8 @@ def create(owner: str, keeper: str, password: str, limit: float, address: str = 
     with database(shop) as db:
         put(db, "owner", owner)
         put(db, "keeper", " ".join(keeper.split())[:40] or "chi l'ha costruita")
-        put(db, "look", {"name": f"La bottega di {owner}", "motto": "Dove ogni volto trova la sua storia.",
-                         "sign": "🎨", "accent": "", "palette": "locanda", "lettering": "classico",
-                         "frame": "cartolina", "pattern": "niente"})
+        put(db, "kind", kind)
+        put(db, "look", first_look(kind, owner))
         put(db, "learning", False)   # until the owner has read what it means
         put(db, "welcomed", False)
         put(db, "memory", 0)         # grows every time the memory is wiped
@@ -226,10 +258,13 @@ def create(owner: str, keeper: str, password: str, limit: float, address: str = 
     return shop
 
 
-def update(shop: str, password: str | None = None, limit: float | None = None, address: str | None = None) -> None:
+def update(shop: str, password: str | None = None, limit: float | None = None, address: str | None = None,
+           kind: str | None = None) -> None:
     """What the keeper can change from outside."""
     if password is not None:
         check_password(password)
+    if kind is not None:
+        check_kind(kind)
     if address is not None:
         address = clean_address(address)
         if address and addresses.get(address, shop) != shop:
@@ -239,6 +274,12 @@ def update(shop: str, password: str | None = None, limit: float | None = None, a
             salt = secrets.token_bytes(16)
             put(db, "password", {"salt": salt.hex(), "hash": _hash(password, salt)})
             put(db, "token", secrets.token_hex(32))  # a new password closes every open door
+        if kind is not None and kind != (before := get(db, "kind", "bottega")):
+            owner, look = get(db, "owner"), get(db, "look")
+            # Only what is still as it was at the start: the owner's own choices stay.
+            old, new = first_look(before, owner), first_look(kind, owner)
+            put(db, "look", {key: new[key] if value == old[key] else value for key, value in look.items()})
+            put(db, "kind", kind)
         if limit is not None:
             put(db, "limit", max(0.5, min(limit, MAX_LIMIT)))
         if address is not None:
@@ -253,7 +294,7 @@ def recover() -> None:
     for shop in shops():
         with database(shop) as db:
             db.execute("UPDATE portraits SET state = ?, error = ? WHERE state = ?",
-                       (FAILED, "La bottega si è riavviata: chiedilo di nuovo.", WAITING))
+                       (FAILED, "Il pittore è stato interrotto: chiedilo di nuovo.", WAITING))
 
 
 # The key ------------------------------------------------------------------------
@@ -261,6 +302,11 @@ def recover() -> None:
 def check_password(password: str) -> None:
     if len(password) < MIN_PASSWORD:
         raise ValueError(f"La parola segreta deve avere almeno {MIN_PASSWORD} caratteri.")
+
+
+def check_kind(kind: str) -> None:
+    if kind not in KINDS:
+        raise ValueError("Non so che posto sia.")
 
 
 def _hash(password: str, salt: bytes) -> str:
@@ -326,7 +372,7 @@ def add_cost(shop: str, what: str, amount: float) -> None:
 def for_owner(shop: str) -> dict:
     with database(shop) as db:
         rows = db.execute("SELECT id, name, title, line, state, error, verdict FROM portraits ORDER BY id DESC")
-        return {"owner": get(db, "owner"), "keeper": get(db, "keeper"), "look": get(db, "look"),
+        return {"owner": get(db, "owner"), "kind": get(db, "kind", "bottega"), "keeper": get(db, "keeper"), "look": get(db, "look"),
                 "welcomed": get(db, "welcomed"), "learning": get(db, "learning"),
                 "left": _left(db), "possible": portraits.api_key() is not None,
                 # As text: the numbers are too long to be trusted to every reader of JSON.
@@ -337,7 +383,8 @@ def for_keeper(shop: str) -> dict:
     """The practical side only: the portraits and the taste are the owner's business."""
     with database(shop) as db:
         ready = db.execute("SELECT COUNT(*) FROM portraits WHERE state = ?", (READY,)).fetchone()[0]
-        return {"shop": shop, "owner": get(db, "owner"), "address": get(db, "address", ""), "limit": get(db, "limit"),
+        return {"shop": shop, "owner": get(db, "owner"), "kind": get(db, "kind", "bottega"),
+                "title": get(db, "look")["name"], "address": get(db, "address", ""), "limit": get(db, "limit"),
                 "spent": round(spent(db), 4), "ready": ready, "wishes": _wishes(db)}
 
 
@@ -588,15 +635,19 @@ QUESTION_INSTRUCTIONS = (
     "una direzione lontana, per far scoprire qualcosa di nuovo. Ogni scelta è in italiano, da due a sei parole, senza "
     "punto finale, con una sola emoji. Usa parole che vanno bene per chiunque, uomo o donna. " + TONE)
 
+ATELIER_QUESTION = (" Questo è un atelier di moda: le tre scelte di 'detail' sono sempre capi o accessori da indossare, "
+                    "con un taglio, un tessuto o una lavorazione che si riconoscono, mai animali o oggetti in mano.")
+
 
 async def next_questions(shop: str, role: str, ask: Ask | None) -> list[dict]:
-    known = _known_tastes(shop)
+    known, atelier = _known_tastes(shop), kind_of(shop) == "atelier"
     sparks = random.sample([text for _, text in face_shop.MOODS + face_shop.DETAILS], 3)
-    answer = await face_shop.ask_claude(ask, QUESTION_INSTRUCTIONS, {
+    answer = await face_shop.ask_claude(ask, QUESTION_INSTRUCTIONS + (ATELIER_QUESTION if atelier else ""), {
         "personaggio": role, "gusti": known, "spunti_a_caso_da_non_copiare": sparks}, face_shop.QUESTION_SCHEMA) or {}
     questions = []
     for key, pool, text in (("mood", face_shop.MOODS, "Che carattere ha?"),
-                            ("detail", face_shop.DETAILS, "Qual è il dettaglio che lo rende unico?")):
+                            ("detail", GARMENTS if atelier else face_shop.DETAILS,
+                             "Che cosa indossa di unico?" if atelier else "Qual è il dettaglio che lo rende unico?")):
         options = [{"emoji": o["emoji"].strip()[:8], "text": o["text"].strip()[:60]}
                    for o in answer.get(key, []) if o["text"].strip()][:3]
         if len(options) < 3:
@@ -645,17 +696,21 @@ DESCRIPTION_INSTRUCTIONS = (
     "tratti estratti a sorte e lascia fuori quelli che stonano. Se da_foto è vero, non descrivere viso, capelli, "
     "età, corpo, pelle o genere: li decide la foto. " + TONE)
 
+ATELIER_DESCRIPTION = (" Questo è un atelier di moda: dedica almeno metà di 'description' al vestito, con taglio, tessuto, "
+                       "lavorazione e un accessorio, usando i termini giusti della sartoria.")
 
-async def describe(answers: dict[str, str], source: str, style: str, known: list[str], ask: Ask | None) -> dict:
+
+async def describe(answers: dict[str, str], source: str, style: str, known: list[str], ask: Ask | None,
+                   atelier: bool = False) -> dict:
     """The title, the line for the wall and the description for Google."""
     chosen = {key: answers.get(key) or random.choice(pool)[1] for key, pool in (
-        ("role", face_shop.ROLES), ("mood", face_shop.MOODS), ("detail", face_shop.DETAILS))}
-    traits = [random.choice(face_shop.TOUCHES)]
+        ("role", face_shop.ROLES), ("mood", face_shop.MOODS), ("detail", GARMENTS if atelier else face_shop.DETAILS))}
+    traits = [f"fabric: {random.choice(FABRICS)}" if atelier else random.choice(face_shop.TOUCHES)]
     if not known:  # who has a taste in colours should not get them by lot
         traits.append(f"colours: {random.choice(face_shop.COLOURS)}")
     if source == "zero":
         traits += [random.choice(face_shop.AGES), random.choice(face_shop.LOOKS)]
-    written = await face_shop.ask_claude(ask, DESCRIPTION_INSTRUCTIONS, {
+    written = await face_shop.ask_claude(ask, DESCRIPTION_INSTRUCTIONS + (ATELIER_DESCRIPTION if atelier else ""), {
         "personaggio": chosen["role"], "carattere": chosen["mood"], "dettaglio": chosen["detail"],
         "stile": STYLES[style][1], "gusti": known, "tratti_estratti_a_sorte": traits, "da_foto": source == "foto"},
         face_shop.DESCRIPTION_SCHEMA)
@@ -731,7 +786,7 @@ async def draw(shop: str, key: str, name: str, source: str, style: str, answers:
             # The drawing already says who the character is: no questions, no Claude.
             card = {"title": "Dal tuo disegno", "line": "", "description": ""}
         else:
-            card = await describe(answers, source, style, _known_tastes(shop), ask)
+            card = await describe(answers, source, style, _known_tastes(shop), ask, kind_of(shop) == "atelier")
         parts = [{"text": prompt(name, card["description"], source, style)}]
         if image is not None:
             parts.append({"inline_data": {"mime_type": image_type, "data": base64.b64encode(image).decode()}})

@@ -57,12 +57,14 @@ class ShopRequest(BaseModel):
     password: str
     limit: float = personal_shop.DEFAULT_LIMIT
     address: str = ""
+    kind: str = "bottega"
 
 
 class ShopChange(BaseModel):
     password: str | None = None
     limit: float | None = None
     address: str | None = None
+    kind: str | None = None
 
 
 class WishAnswer(BaseModel):
@@ -176,8 +178,12 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
     @router.get("/di/{shop}/manifest.webmanifest")
     async def manifest(shop: str):
         """What a phone needs to keep the shop among its apps. Open: it says nothing private."""
+        kind = await attempt(personal_shop.kind_of, shop)
         icon = "/static/icone/bottega-personale.png"
-        return JSONResponse({"name": "La mia bottega", "short_name": "Bottega", "lang": "it",
+        return JSONResponse({"name": "Il mio atelier" if kind == "atelier" else "La mia bottega", "short_name": kind.capitalize(),
+                             # Not for the phone but for our own door: the look every place of
+                             # this kind starts from, never the one its owner has chosen.
+                             "first_look": personal_shop.KINDS[kind]["look"], "lang": "it",
                              "start_url": f"/di/{shop}", "scope": f"/di/{shop}", "display": "standalone",
                              "background_color": "#1d1712", "theme_color": "#1d1712",
                              "icons": [{"src": icon, "sizes": "512x512", "type": "image/png"}]},
@@ -303,7 +309,7 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
     @router.get("/api/di/{shop}/dati")
     async def export(shop: str = Depends(owner)):
         return Response(json.dumps(personal_shop.export(shop), ensure_ascii=False, indent=2), media_type="application/json",
-                        headers={"Content-Disposition": 'attachment; filename="la-mia-bottega.json"'})
+                        headers={"Content-Disposition": 'attachment; filename="i-miei-ricordi.json"'})
 
     @router.get("/api/di/{shop}/desideri")
     async def wishes(shop: str = Depends(owner)):
@@ -323,6 +329,7 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
     def everything() -> dict:
         return {"possible": portraits.api_key() is not None, "claude": claude() is not None,
                 "default_limit": personal_shop.DEFAULT_LIMIT, "max_limit": personal_shop.MAX_LIMIT,
+                "kinds": {kind: k["label"] for kind, k in personal_shop.KINDS.items()},
                 "shops": [personal_shop.for_keeper(shop) for shop in personal_shop.shops()]}
 
     @router.get("/api/personali")
@@ -331,12 +338,14 @@ def build(claude: Callable[[], object | None], background: Callable[[Awaitable],
 
     @router.post("/api/personali")
     async def create(request: ShopRequest):
-        await attempt(personal_shop.create, request.owner, request.keeper, request.password, request.limit, request.address)
+        await attempt(personal_shop.create, request.owner, request.keeper, request.password, request.limit,
+                      request.address, request.kind)
         return everything()
 
     @router.post("/api/personali/{shop}")
     async def change(shop: str, request: ShopChange):
-        await attempt(personal_shop.update, shop, request.password or None, request.limit, request.address)
+        await attempt(personal_shop.update, shop, request.password or None, request.limit, request.address,
+                      request.kind)
         return everything()
 
     @router.post("/api/personali/{shop}/desideri/{wish}")
