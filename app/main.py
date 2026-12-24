@@ -8,6 +8,8 @@ Indirizzi:
     /tv/CODICE             la vista per la TV
     /telefono/CODICE       la vista per il telefono di un giocatore
     /ws/CODICE             il canale WebSocket in tempo reale della stanza
+    /bottega               la Bottega dei Volti: apre e chiude le sessioni dei ritratti
+    /bottega/CODICE        una sessione della bottega, per telefoni e tablet
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
@@ -41,7 +43,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, innkeeper, listening, mappa, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_shop, innkeeper, listening, mappa, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -105,6 +107,11 @@ locanda = Locanda()
 master = crea_master()
 turni_in_corso: set[asyncio.Task] = set()
 log = logging.getLogger("locanda")
+try:
+    face_shop.recover()
+except (OSError, ValueError, LookupError):
+    # A damaged file of the shop must never stop the Locanda from starting.
+    log.exception("Bottega: una sessione salvata non si legge")
 
 
 # Pagine HTML ---------------------------------------------------------------
@@ -168,6 +175,18 @@ def event_page(event_id: str):
 def pixel_page():
     """The pixel laboratory (see app/pixel_lab.py): a tool apart from the game."""
     return FileResponse(CARTELLA_STATIC / "pixel.html")
+
+
+@app.get("/bottega")
+def face_shop_host_page():
+    """The Bottega dei Volti (see app/face_shop.py), for whoever runs the evening."""
+    return FileResponse(CARTELLA_STATIC / "bottega.html")
+
+
+@app.get("/bottega/{code}")
+def face_shop_page(code: str):
+    """One session of the shop, for the guests: its code is the only key."""
+    return FileResponse(CARTELLA_STATIC / "bottega-ritratto.html", headers={"Referrer-Policy": "no-referrer"})
 
 
 # API -----------------------------------------------------------------------
@@ -429,6 +448,21 @@ def portrait_key_or_404(key: str) -> str:
     raise HTTPException(status_code=404, detail="Ritratto non trovato")
 
 
+def image_given(file: FileCaricato | None) -> bytes | None:
+    """The bytes of an image sent by a page, checked, or None if there is none."""
+    if file is None:
+        return None
+    if file.tipo not in portraits.EXTENSIONS:
+        raise HTTPException(status_code=400, detail="L'immagine deve essere PNG, JPEG o WebP.")
+    try:
+        image = base64.b64decode(file.dati.split(",")[-1], validate=True)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="L'immagine non si legge.")
+    if len(image) > portraits.MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=400, detail="L'immagine è troppo grande: al massimo sei megabyte.")
+    return image
+
+
 @app.post("/api/stanze/{codice}/ritratti")
 async def make_portrait(codice: str, richiesta: PortraitRequest):
     """Makes a draft portrait: drawn by Google (a few cents) or the image given, as it is.
@@ -439,16 +473,7 @@ async def make_portrait(codice: str, richiesta: PortraitRequest):
     if not stanza.ai and richiesta.modo != "carica":
         raise HTTPException(409, "Partita senza AI: usate un'immagine vostra, oppure il volto disegnato dalla Locanda.")
     name = richiesta.nome.strip()[:60]
-    photo = None
-    if richiesta.foto is not None:
-        if richiesta.foto.tipo not in portraits.EXTENSIONS:
-            raise HTTPException(status_code=400, detail="L'immagine deve essere PNG, JPEG o WebP.")
-        try:
-            photo = base64.b64decode(richiesta.foto.dati.split(",")[-1], validate=True)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="L'immagine non si legge.")
-        if len(photo) > portraits.MAX_PHOTO_BYTES:
-            raise HTTPException(status_code=400, detail="L'immagine è troppo grande: al massimo sei megabyte.")
+    photo = image_given(richiesta.foto)
     try:
         if richiesta.modo == "carica":
             if photo is None:
@@ -563,6 +588,144 @@ def pixel_choose_base(key: str, version: str):
     except portraits.PortraitError as error:
         raise HTTPException(422, str(error))
     return {"base": version}
+
+
+# The Bottega dei Volti (see app/face_shop.py) ---------------------------------
+#
+# /api/botteghe is for the host, behind the password; /api/bottega/CODE is for the
+# guests, who only need the code. All of them are "async def" on purpose: they run
+# one at a time in the event loop, so they never write a session together.
+
+class NewFaceShop(BaseModel):
+    name: str = ""
+    limit: float = face_shop.DEFAULT_LIMIT
+
+
+class FaceShopState(BaseModel):
+    open: bool
+
+
+class FaceAnswers(BaseModel):
+    role: str = ""
+    mood: str = ""
+    detail: str = ""
+
+
+class FaceRequest(BaseModel):
+    name: str = ""
+    source: str = "zero"
+    image: FileCaricato | None = None
+    answers: FaceAnswers = FaceAnswers()
+
+
+def face_shop_or_404(code: str) -> dict:
+    try:
+        return face_shop.read(code)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+def claude_for_shop(code: str):
+    """Claude's small jobs for the shop, with the economic model, on the bill of the session."""
+    if master is None:
+        return None
+
+    async def ask(instructions: str, request: str, schema: dict) -> dict:
+        bill = SimpleNamespace(costi=costi_vuoti(), codice="bottega")
+        try:
+            return await master.risposta_json(bill, MODELLI["economico"], instructions, request, schema,
+                                              max_tokens=4000, effort="low")
+        finally:
+            face_shop.add_cost(code, bill.costi["dollari"])
+    return ask
+
+
+@app.get("/api/botteghe")
+async def face_shops():
+    return {"theme": seasons.default_theme(),
+            "possible": portraits.api_key() is not None, "claude": master is not None,
+            "default_limit": face_shop.DEFAULT_LIMIT, "max_limit": face_shop.MAX_LIMIT,
+            "sessions": [face_shop.for_host(s) for s in face_shop.sessions()]}
+
+
+@app.post("/api/botteghe")
+async def new_face_shop(request: NewFaceShop):
+    return face_shop.for_host(face_shop.create(request.name, request.limit))
+
+
+@app.post("/api/botteghe/{code}")
+async def open_or_close_face_shop(code: str, request: FaceShopState):
+    face_shop_or_404(code)
+    return face_shop.for_host(face_shop.set_open(code, request.open))
+
+
+@app.get("/api/botteghe/{code}/qr")
+async def face_shop_qr(code: str, request: Request):
+    """The QR of one session. Unlike the one of the TV, it has no key of the Locanda in it."""
+    face_shop_or_404(code)
+    return immagine_qr(rete.indirizzo_per_telefono(request.url.hostname, request.url.port,
+                                                   f"/bottega/{code}", request.url.scheme))
+
+
+@app.delete("/api/botteghe/{code}/{portrait}")
+async def remove_face(code: str, portrait: str):
+    try:
+        face_shop.remove(code, portrait)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    return {"removed": portrait}
+
+
+@app.get("/api/bottega/{code}")
+async def face_shop_status(code: str):
+    return {"theme": seasons.default_theme(), **face_shop.for_guests(face_shop_or_404(code))}
+
+
+@app.get("/api/bottega/{code}/domanda")
+async def first_face_question(code: str):
+    face_shop_or_404(code)
+    return face_shop.first_question()
+
+
+@app.post("/api/bottega/{code}/domande")
+async def next_face_questions(code: str, answers: FaceAnswers):
+    session = face_shop_or_404(code)
+    # Claude costs too, if little: closed or out of money, only the ready-made ideas.
+    ask = claude_for_shop(code) if session["open"] and face_shop.portraits_left(session) else None
+    return {"questions": await face_shop.next_questions(answers.role.strip()[:120], ask)}
+
+
+@app.post("/api/bottega/{code}/ritratti")
+async def ask_for_face(code: str, request: FaceRequest):
+    """Starts a portrait and answers at once: the phone then looks at the wall until it is ready.
+
+    Drawing takes up to a minute: a request open that long would be lost whenever a
+    phone goes dark, while the wall is still there when it wakes up."""
+    face_shop_or_404(code)
+    if request.source not in face_shop.SOURCES:
+        raise HTTPException(422, "Partenza sconosciuta.")
+    image = image_given(request.image) if request.source != "zero" else None
+    if request.source != "zero" and image is None:
+        raise HTTPException(422, "Manca l'immagine da cui partire.")
+    name = " ".join(request.name.split())[:40] or "Viandante"
+    try:
+        key = face_shop.start(code, name, request.source)
+    except portraits.PortraitError as error:
+        raise HTTPException(409, str(error)) from error
+    answers = {k: " ".join(v.split())[:120] for k, v in request.answers.model_dump().items()}
+    avvia_in_sottofondo(face_shop.draw(code, key, name, request.source, answers, image,
+                                       request.image.tipo if image else "", claude_for_shop(code)))
+    return {"id": key}
+
+
+@app.get("/api/bottega/{code}/ritratti/{portrait}")
+async def face_image(code: str, portrait: str):
+    face_shop_or_404(code)
+    found = face_shop.image_file(code, portrait)
+    if found is None:
+        raise HTTPException(404, "Ritratto non trovato")
+    # A portrait never changes: the browser can keep it.
+    return FileResponse(found, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/api/stanze/{codice}/momenti/{nome}")

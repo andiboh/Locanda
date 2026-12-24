@@ -664,6 +664,26 @@ Le altre espressioni si generano partendo da quell'immagine e usano la sua palet
 versione ricorda da quale base viene. Pillow si carica solo qui: se manca, la Locanda parte
 lo stesso.
 
+### La Bottega dei Volti
+
+La pagina `/bottega` (`app/face_shop.py`) fa ritratti nello stile della Locanda per chi non
+sta giocando: un ospite parte da una foto, da un disegno o da zero, risponde a tre domande
+toccando una scelta, e il ritratto finisce sul muro della sessione.
+
+- **Claude suggerisce, il programma garantisce.** La prima domanda viene da una lista, subito.
+  Le scelte delle altre due e la descrizione per Gemini le scrive il modello economico, in
+  JSON con schema. Se manca, tarda più di dodici secondi o rifiuta, subentrano liste pronte.
+- **Varietà estratta a sorte.** Colori, particolari, età e aspetto li sorteggia il codice:
+  un modello lasciato solo tende a ripetere gli stessi personaggi.
+- **Un limite per tutti.** Il costo di ogni ritratto si mette da parte prima di chiamare
+  Google e torna indietro solo se non è stato disegnato niente. Così dieci telefoni insieme
+  non superano il limite. La stima ha un margine del 20% e conta un dollaro come un euro.
+- **Lavoro in sottofondo.** La richiesta risponde subito e il telefono guarda il muro: se lo
+  schermo si spegne, il ritratto non si perde.
+- **Un codice, una porta.** L'indirizzo contiene un codice casuale di 64 bit che apre quella
+  sessione e nient'altro; creare e chiudere sessioni resta dietro la parola d'ordine.
+- **Foto mai su disco**: rimpicciolite nel browser, restano in memoria fino al ritratto.
+
 ## La voce
 
 Il racconto può essere letto ad alta voce in quattro modi, scelti per campagna: senza
@@ -792,6 +812,8 @@ La Locanda nasce per la rete di casa, ma è pensata per poter uscire su internet
   costante e ritorno dopo l'accesso solo verso pagine dello stesso sito.
 - **Il QR apre la porta**: contiene il gettone, così i telefoni al tavolo entrano senza
   scrivere niente.
+- **La bottega ha una porta sua**: il QR della Bottega dei Volti contiene il codice di una
+  sessione, non il gettone, e apre solo quella.
 - **Chiavi solo sul server**: le chiavi di Anthropic e di Google stanno nel file `.env`,
   escluso da Git, e non arrivano mai al browser.
 - **Il server non si fida del client**: controlla le mosse sulla mappa, le dimensioni dei
@@ -872,6 +894,7 @@ app/
   ranges.py        gittate del manuale 2024 e carte della pagina di battaglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
+  face_shop.py     la Bottega dei Volti: ritratti per gli ospiti, con sessioni e limite di spesa
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
   prologue.py      la storia raccontata prima dei personaggi
   innkeeper.py     Pieraldo, il locandiere che fa da master: nome e identità

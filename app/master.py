@@ -968,7 +968,7 @@ class Master:
         return join_text(held, "Il master si e' perso tra i dadi. Ripetete l'ultima azione, per favore.")
 
     async def risposta_json(self, stanza: Stanza, modello: str, istruzioni: str,
-                            contenuto, schema: dict, max_tokens: int = 16000) -> dict:
+                            contenuto, schema: dict, max_tokens: int = 16000, effort: str = EFFORT) -> dict:
         """Una chiamata fuori dalla partita che deve restituire un JSON preciso.
 
         Usiamo gli "output strutturati" (output_config.format): l'API garantisce
@@ -982,7 +982,7 @@ class Master:
             system=istruzioni,
             messages=[{"role": "user", "content": contenuto}],
             thinking={"type": "adaptive"},
-            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": schema}},
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
         )
         if max_tokens > 16000:
             # Risposte lunghe (un'avventura intera): in streaming, cosi' la

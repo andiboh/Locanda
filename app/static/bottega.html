@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La Bottega dei Volti: sessioni</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/bottega.css">
+</head>
+<body>
+  <main class="bottega">
+    <header>
+      <h1>La Bottega dei Volti</h1>
+      <p class="tenue">Aprite una sessione e fate inquadrare il suo QR: apre solo i ritratti, non il resto della Locanda.</p>
+    </header>
+    <p id="warning" class="errore" role="alert" hidden></p>
+    <section class="pannello">
+      <h2>Nuova sessione</h2>
+      <form id="new" class="altro-volto">
+        <label for="name">Nome</label>
+        <input id="name" maxlength="60" autocomplete="off" placeholder="Per esempio: Pranzo in famiglia">
+        <label for="limit">Limite di spesa per tutti insieme, in euro</label>
+        <input id="limit" type="number" inputmode="decimal" min="0.5" step="0.5" required>
+        <button>Apri la bottega</button>
+      </form>
+    </section>
+    <div id="sessions" class="bottega" style="padding: 0; width: 100%"></div>
+  </main>
+  <script src="/static/comune.js"></script>
+  <script>
+    const list = document.getElementById("sessions");
+    const warning = document.getElementById("warning");
+    const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+    function make(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+    function warn(text) {
+      warning.textContent = text;
+      warning.hidden = !text;
+    }
+    async function call(path, method = "GET", data) {
+      const answer = await fetch(path, { method, headers: { "Content-Type": "application/json" },
+        body: data === undefined ? undefined : JSON.stringify(data) });
+      const body = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Qualcosa non ha funzionato: riprovate.");
+      return body;
+    }
+    // Every button goes through here: a problem is always shown.
+    const action = (work) => async () => {
+      try { warn(""); await work(); } catch (error) { warn(error.message); }
+    };
+
+    async function manage(session, where) {
+      const wall = await call(`/api/bottega/${session.code}`);
+      const ready = wall.portraits.filter((p) => p.state === "ready");
+      where.replaceChildren(...ready.map((p) => make("div", { className: "cartolina" },
+        make("img", { src: `/api/bottega/${session.code}/ritratti/${p.id}`, alt: `Ritratto di ${p.name}` }),
+        make("strong", { textContent: p.name }),
+        make("button", { type: "button", textContent: "Togli", style: "color: var(--rosso); padding: 0.6em", onclick: action(async () => {
+          if (!window.confirm(`Togliere dal muro il ritratto di ${p.name}? L'immagine viene cancellata.`)) return;
+          await call(`/api/botteghe/${session.code}/${p.id}`, "DELETE");
+          await manage(session, where);
+        }) }))));
+      if (!ready.length) where.replaceChildren(make("p", { textContent: "Ancora nessun ritratto." }));
+    }
+
+    function draw(session) {
+      const wall = make("div", { className: "muro" });
+      const box = make("section", { className: "pannello sessione-bottega" },
+        make("h2", { textContent: session.name + (session.open ? "" : " (chiusa)") }),
+        make("p", { textContent: `${session.ready} ritratti fatti, circa ${euro.format(session.spent)} su ${euro.format(session.limit)}. Ne restano circa ${session.left}.` }));
+      if (session.open) {
+        const qr = make("img", { className: "qr", src: `/api/botteghe/${session.code}/qr`, alt: "Codice QR della sessione" });
+        box.append(qr, make("a", { className: "link-pulsante", href: `/bottega/${session.code}`, textContent: "Usa questo dispositivo" }));
+      }
+      box.append(make("div", { className: "riga-volto" },
+        make("button", { type: "button", className: "secondario", textContent: "Gestisci i ritratti", onclick: action(() => manage(session, wall)) }),
+        make("button", { type: "button", className: "secondario", textContent: session.open ? "Chiudi la sessione" : "Riapri",
+          onclick: action(async () => { await call(`/api/botteghe/${session.code}`, "POST", { open: !session.open }); await load(); }) })), wall);
+      return box;
+    }
+
+    async function load() {
+      const state = await call("/api/botteghe");
+      applicaTema(state.theme);
+      const limit = document.getElementById("limit");
+      limit.max = state.max_limit;
+      if (!limit.value) limit.value = state.default_limit;
+      if (!state.possible) warn("Manca GEMINI_API_KEY nel file .env: senza, i ritratti non si possono fare.");
+      else if (!state.claude) warn("Manca la chiave di Claude: la bottega funziona lo stesso, con le idee di riserva.");
+      list.replaceChildren(...state.sessions.map(draw));
+    }
+    document.getElementById("new").addEventListener("submit", (event) => {
+      event.preventDefault();
+      action(async () => {
+        await call("/api/botteghe", "POST", { name: document.getElementById("name").value, limit: Number(document.getElementById("limit").value) });
+        document.getElementById("name").value = "";
+        await load();
+        list.scrollIntoView({ block: "start" });
+      })();
+    });
+    action(load)();
+  </script>
+</body>
+</html>
