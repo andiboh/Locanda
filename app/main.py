@@ -45,7 +45,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_shop, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_people, face_shop, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
@@ -628,6 +628,27 @@ class FaceRequest(BaseModel):
     answers: FaceAnswers = FaceAnswers()
 
 
+class FacePerson(BaseModel):
+    """Who uses the device now: a name to say, or the id of somebody already known there."""
+    name: str = ""
+    id: str = ""
+
+
+class NewName(BaseModel):
+    name: str
+
+
+FACE_COOKIE = "bottega_dispositivo"
+
+
+def face_person(request: Request) -> dict:
+    """The person on this device: without a name there is no wall to put a portrait on."""
+    person = face_people.current(request.cookies.get(FACE_COOKIE))
+    if person is None:
+        raise HTTPException(409, "Prima diteci come vi chiamate.")
+    return person
+
+
 def face_shop_or_404(code: str) -> dict:
     try:
         return face_shop.read(code)
@@ -677,6 +698,17 @@ async def face_shop_qr(code: str, request: Request):
                                                    f"/bottega/{code}", request.url.scheme))
 
 
+@app.get("/api/botteghe/{code}/ritratti")
+async def whole_face_wall(code: str):
+    return {"portraits": face_shop.whole_wall(face_shop_or_404(code))}
+
+
+@app.get("/api/botteghe/{code}/ritratti/{portrait}")
+async def face_image_for_host(code: str, portrait: str):
+    face_shop_or_404(code)
+    return face_file(code, portrait)
+
+
 @app.delete("/api/botteghe/{code}/{portrait}")
 async def remove_face(code: str, portrait: str):
     try:
@@ -687,8 +719,45 @@ async def remove_face(code: str, portrait: str):
 
 
 @app.get("/api/bottega/{code}")
-async def face_shop_status(code: str):
-    return {"theme": seasons.default_theme(), **face_shop.for_guests(face_shop_or_404(code))}
+async def face_shop_status(code: str, request: Request):
+    session = face_shop_or_404(code)
+    device = request.cookies.get(FACE_COOKIE)
+    person = face_people.current(device)
+    return {"theme": seasons.default_theme(), "person": person, "people": face_people.on_device(device),
+            **face_shop.for_guests(session, person and person["id"])}
+
+
+@app.post("/api/bottega/{code}/persona")
+async def who_is_here(code: str, person: FacePerson, request: Request, response: Response):
+    """Somebody says their name, or takes the device back. The device is known by its cookie."""
+    face_shop_or_404(code)
+    device = request.cookies.get(FACE_COOKIE)
+    try:
+        if person.id:
+            face_people.choose(device, person.id)
+        else:
+            device = face_people.enter(device, person.name)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    # Set by the server and not by the page: Safari forgets after a week what a page
+    # writes by itself. Renewed at every choice; 400 days is the most a browser allows.
+    response.set_cookie(FACE_COOKIE, device, max_age=400 * 24 * 3600, path="/api/bottega/", httponly=True,
+                        samesite="lax", secure=request.url.scheme == "https")
+    return face_people.current(device)
+
+
+@app.post("/api/bottega/{code}/persona/nome")
+async def rename_face_person(code: str, new: NewName, request: Request):
+    face_shop_or_404(code)
+    person = face_person(request)
+    try:
+        old = face_people.rename(person["id"], new.name)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    face_shop.rename_person(person["id"], old, face_people.clean(new.name))
+    return face_person(request)
 
 
 @app.get("/api/bottega/{code}/domanda")
@@ -706,20 +775,21 @@ async def next_face_questions(code: str, answers: FaceAnswers):
 
 
 @app.post("/api/bottega/{code}/ritratti")
-async def ask_for_face(code: str, request: FaceRequest):
+async def ask_for_face(code: str, request: FaceRequest, http: Request):
     """Starts a portrait and answers at once: the phone then looks at the wall until it is ready.
 
     Drawing takes up to a minute: a request open that long would be lost whenever a
     phone goes dark, while the wall is still there when it wakes up."""
     face_shop_or_404(code)
+    person = face_person(http)
     if request.source not in face_shop.SOURCES:
         raise HTTPException(422, "Partenza sconosciuta.")
     image = image_given(request.image) if request.source != "zero" else None
     if request.source != "zero" and image is None:
         raise HTTPException(422, "Manca l'immagine da cui partire.")
-    name = " ".join(request.name.split())[:40] or "Viandante"
+    name = face_people.clean(request.name) or person["name"]
     try:
-        key = face_shop.start(code, name, request.source)
+        key = face_shop.start(code, name, request.source, person["id"])
     except portraits.PortraitError as error:
         raise HTTPException(409, str(error)) from error
     answers = {k: " ".join(v.split())[:120] for k, v in request.answers.model_dump().items()}
@@ -729,8 +799,40 @@ async def ask_for_face(code: str, request: FaceRequest):
 
 
 @app.get("/api/bottega/{code}/ritratti/{portrait}")
-async def face_image(code: str, portrait: str):
+async def face_image(code: str, portrait: str, request: Request):
+    """A portrait, for its owner only."""
     face_shop_or_404(code)
+    person = face_people.current(request.cookies.get(FACE_COOKIE))
+    try:
+        return face_file(face_shop.find(code, portrait, person and person["id"]), portrait)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@app.post("/api/bottega/{code}/ritratti/{portrait}/nome")
+async def rename_face(code: str, portrait: str, new: NewName, request: Request):
+    face_shop_or_404(code)
+    name = face_people.clean(new.name)
+    if not name:
+        raise HTTPException(422, "Scrivete un nome.")
+    try:
+        face_shop.rename_portrait(code, portrait, face_person(request)["id"], name)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    return {"name": name}
+
+
+@app.post("/api/bottega/{code}/ritratti/{portrait}/mio")
+async def claim_face(code: str, portrait: str, request: Request):
+    face_shop_or_404(code)
+    try:
+        face_shop.claim(code, portrait, face_person(request)["id"])
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    return {"claimed": portrait}
+
+
+def face_file(code: str, portrait: str) -> FileResponse:
     found = face_shop.image_file(code, portrait)
     if found is None:
         raise HTTPException(404, "Ritratto non trovato")

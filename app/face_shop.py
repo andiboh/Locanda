@@ -8,9 +8,11 @@ first, and turns the answers into the description of the picture. If Claude is
 missing, slow or refuses, the lists in this file take its place: the shop never
 stops for it.
 
-Each evening is a session with its own secret code, its own wall of portraits
-and one spending limit for everybody. The code opens the shop and nothing else
-of the Locanda (see LIBERI in app/accesso.py).
+Each evening is a session with its own secret code and one spending limit for
+everybody. The code opens the shop and nothing else of the Locanda (see LIBERI in
+app/accesso.py). Every portrait belongs to a person (app/face_people.py), who
+finds all of theirs on their own wall, whatever the session; the host sees all
+the portraits of a session.
 
 Files, outside Git: campagne/_bottega/<code>/session.json and
 campagne/_bottega/<code>/<portrait>.<png|jpg|webp>. The photos people give are
@@ -165,13 +167,63 @@ def add_cost(code: str, amount: float) -> None:
     write(session)
 
 
-def for_guests(session: dict) -> dict:
-    """What every phone sees: the wall and whether one can still draw, not the bill."""
-    left = portraits_left(session)
-    wall = [{"id": key, **{k: p.get(k, "") for k in ("name", "title", "line", "state", "error")}}
-            for key, p in sorted(session["portraits"].items(), key=lambda item: int(item[0]), reverse=True)]
-    return {"name": session["name"], "open": session["open"], "left": left,
-            "possible": portraits.api_key() is not None, "portraits": wall}
+def _wall(portraits_found: list[tuple[str, dict]]) -> list[dict]:
+    """The portraits as the pages need them, newest first."""
+    return [{"id": key, **{k: p.get(k, "") for k in ("name", "title", "line", "state", "error")}}
+            for key, p in sorted(portraits_found, key=lambda item: int(item[0]), reverse=True)]
+
+
+def whole_wall(session: dict) -> list[dict]:
+    """Every portrait of a session, for the host."""
+    return _wall(list(session["portraits"].items()))
+
+
+def for_guests(session: dict, person: str | None) -> dict:
+    """What a device sees: the wall of the person and whether one can still draw, not the bill."""
+    mine = [(key, p) for s in sessions() for key, p in s["portraits"].items() if person and p.get("person") == person]
+    # Portraits made before people had a wall belong to nobody: whoever recognises theirs takes it.
+    unclaimed = [(key, p) for key, p in session["portraits"].items() if "person" not in p and p["state"] == READY]
+    return {"name": session["name"], "open": session["open"], "left": portraits_left(session),
+            "possible": portraits.api_key() is not None, "portraits": _wall(mine), "unclaimed": _wall(unclaimed)}
+
+
+def find(code: str, portrait: str, person: str | None) -> str:
+    """The session where a portrait is, if this person may see it: their own, or nobody's in this session."""
+    here = read(code)
+    if "person" not in here["portraits"].get(portrait, {"person": ""}):
+        return code
+    for session in [here, *sessions()]:
+        if person and session["portraits"].get(portrait, {}).get("person") == person:
+            return session["code"]
+    raise LookupError("Ritratto non trovato.")
+
+
+def claim(code: str, portrait: str, person: str) -> None:
+    session = read(code)
+    if "person" in session["portraits"].get(portrait, {"person": ""}):
+        raise LookupError("Ritratto non trovato.")
+    session["portraits"][portrait]["person"] = person
+    write(session)
+
+
+def rename_portrait(code: str, portrait: str, person: str, name: str) -> None:
+    session = read(find(code, portrait, person))
+    if session["portraits"][portrait].get("person") != person:
+        raise LookupError("Ritratto non trovato.")
+    session["portraits"][portrait]["name"] = name
+    write(session)
+
+
+def rename_person(person: str, old: str, new: str) -> None:
+    """The portraits that carried the old name of the person take the new one.
+
+    The others keep theirs: it is the name of a character, chosen on purpose."""
+    for session in sessions():
+        theirs = [p for p in session["portraits"].values() if p.get("person") == person and p["name"] == old]
+        for portrait in theirs:
+            portrait["name"] = new
+        if theirs:
+            write(session)
 
 
 def for_host(session: dict) -> dict:
@@ -322,7 +374,7 @@ def _turn() -> asyncio.Semaphore:
     return _drawing[loop]
 
 
-def start(code: str, name: str, source: str) -> str:
+def start(code: str, name: str, source: str, person: str) -> str:
     """Takes a place on the wall and its cost, before anything is paid for.
 
     The cost is set aside first and given back if nothing was drawn: this way ten
@@ -339,7 +391,8 @@ def start(code: str, name: str, source: str) -> str:
     key = str(time.time_ns() // 1_000_000)
     while key in session["portraits"]:
         key = str(int(key) + 1)
-    session["portraits"][key] = {"name": name, "title": "", "line": "", "source": source, "state": WAITING, "error": ""}
+    session["portraits"][key] = {"name": name, "person": person, "title": "", "line": "", "source": source,
+                                 "state": WAITING, "error": ""}
     session["spent"] = round(session["spent"] + portrait_cost(), 6)
     write(session)
     return key

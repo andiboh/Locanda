@@ -12,17 +12,24 @@
   <main class="bottega">
     <header>
       <h1 id="title">La Bottega dei Volti</h1>
-      <p class="tenue">Dove ogni viandante trova il suo ritratto.</p>
+      <p class="tenue" id="subtitle">Dove ogni viandante trova il suo ritratto.</p>
+      <div id="who" class="chi-bottega" hidden></div>
     </header>
     <section class="pannello" id="stage" aria-live="polite"><p>Un momento...</p></section>
     <section id="wall-section" hidden>
-      <h2>Il muro dei volti</h2>
+      <h2>Il mio muro</h2>
       <div id="wall" class="muro"></div>
+    </section>
+    <section id="unclaimed-section" hidden>
+      <h2>Ritratti senza padrone</h2>
+      <p class="tenue">Sono stati fatti prima che ognuno avesse il suo muro. Se uno è vostro, toccatelo e prendetelo.</p>
+      <div id="unclaimed" class="muro"></div>
     </section>
   </main>
   <dialog id="viewer" class="volto-aperto bottega" aria-label="Ritratto"></dialog>
 
   <script src="/static/comune.js"></script>
+  <script src="/static/bottega-cartolina.js"></script>
   <script>
     const code = window.location.pathname.split("/").filter(Boolean).pop();
     const api = `/api/bottega/${code}`;
@@ -97,14 +104,74 @@
       }
     }
 
+    // Who is using this device ---------------------------------------------------
+    // The server knows the device by a cookie; here there are only names to choose from.
+    function nameForm(label, value, action, done) {
+      const name = make("input", { id: "who-name", maxLength: 40, autocomplete: "off", placeholder: "Il nome", value, required: true });
+      const problem = make("p", { className: "errore" });
+      problem.setAttribute("role", "alert");
+      const form = make("form", { className: "altro-volto" }, make("label", { htmlFor: "who-name", textContent: label }), name,
+        make("button", { textContent: action }), problem);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        problem.textContent = "";
+        try { await done(name.value); } catch (error) { problem.textContent = error.message; }
+      });
+      return form;
+    }
+
+    async function enter(who) {
+      await call("/persona", who);
+      order = blank();
+      mine = null;
+      await refresh();
+      start();
+    }
+
+    function askWho() {
+      mine = null;
+      const others = status.people.filter((p) => p.id !== status.person?.id);
+      const problem = make("p", { className: "errore" });
+      problem.setAttribute("role", "alert");
+      const names = others.map((p) => button(p.name, () => enter({ id: p.id }).catch((e) => { problem.textContent = e.message; }), true));
+      show(make("h2", { textContent: status.person ? "A chi tocca?" : "Come vi chiamate?" }),
+        status.person ? null : make("p", { textContent: "Con il vostro nome apriamo la vostra bottega: da questo dispositivo ritroverete sempre i vostri ritratti." }),
+        names.length ? make("div", { className: "riga-volto nomi-bottega" }, ...names) : null, problem,
+        nameForm(names.length ? "Oppure un nome nuovo" : "Il vostro nome", "", "Apri la mia bottega", (name) => enter({ name })),
+        status.person ? make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", start, true)) : null);
+    }
+
+    function changeName() {
+      const old = status.person.name;
+      show(make("h2", { textContent: "Cambiamo il nome" }),
+        make("p", { textContent: `Il muro resta vostro. Anche i ritratti che si chiamano ${old} prendono il nome nuovo.` }),
+        nameForm("Il nome nuovo", old, "Cambia nome", async (name) => {
+          await call("/persona/nome", { name });
+          if (order.name === old) order.name = "";
+          await refresh();
+          start();
+        }),
+        make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", start, true)));
+    }
+
+    function drawWho() {
+      const { person } = status;
+      document.getElementById("title").textContent = person ? `Bottega di ${person.name}` : status.name;
+      document.getElementById("subtitle").textContent = person ? status.name : "Dove ogni viandante trova il suo ritratto.";
+      const who = document.getElementById("who");
+      who.hidden = !person;
+      if (person && !who.childElementCount) who.append(button("Cambia persona", askWho, true), button("Cambia nome", changeName, true));
+    }
+
     // The screens --------------------------------------------------------------
     function start() {
       mine = null;
+      if (!status.person) return void askWho();
       if (!status.open) return void show(make("h2", { textContent: "La bottega è chiusa" }), make("p", { textContent: "I ritratti già fatti restano qui sotto: toccateli per salvarli." }));
       if (!status.possible) return void show(make("h2", { textContent: "Il pittore non è ancora arrivato" }), make("p", { textContent: "Manca la chiave di Google sul server." }));
       if (status.left < 1) return void show(make("h2", { textContent: "I colori sono finiti!" }), make("p", { textContent: "La bottega ha dipinto tutto quello che poteva. I ritratti restano qui sotto." }));
 
-      const name = make("input", { id: "name", maxLength: 40, autocomplete: "off", placeholder: "Il nome", value: order.name });
+      const name = make("input", { id: "name", maxLength: 40, autocomplete: "off", placeholder: "Il nome", value: order.name || status.person.name });
       name.addEventListener("input", () => { order.name = name.value; });
       const problem = make("p", { className: "errore" });
       problem.setAttribute("role", "alert");
@@ -122,7 +189,7 @@
       });
       const pickFile = (source) => () => { order.source = source; file.click(); };
       show(
-        make("label", { htmlFor: "name", textContent: "Di chi è il ritratto?" }), name,
+        make("label", { htmlFor: "name", textContent: "Che nome scriviamo sotto il ritratto?" }), name,
         make("h2", { textContent: "Da cosa partiamo?", style: "margin-top: 0.8em" }),
         make("div", { className: "scelte-volto" },
           choice("📷", "Da una foto", pickFile("foto"), "Il ritratto vi somiglierà"),
@@ -130,7 +197,7 @@
           choice("✨", "Da zero", () => { order.source = "zero"; order.image = null; firstQuestion(); }, "Lo inventiamo insieme")),
         file, problem,
         make("p", { className: "tenue", style: "font-size: 0.75em; margin: 0",
-          textContent: "La foto viene inviata a Google solo per disegnare il ritratto e la Locanda non la conserva. Il ritratto finito lo vede chi ha questo indirizzo." }));
+          textContent: "La foto viene inviata a Google solo per disegnare il ritratto e la Locanda non la conserva. Il ritratto finito lo vedete voi, da questo dispositivo, e chi tiene la bottega." }));
     }
 
     function confirmImage() {
@@ -227,55 +294,110 @@
       big && p.line ? make("span", { textContent: p.line, style: "font-style: italic; margin-top: 0.3em" }) : null);
 
     // On a phone the share sheet can put the picture among the photos; elsewhere it is downloaded.
-    async function save(p) {
-      const link = make("a", { href: imageOf(p), download: `ritratto-${p.name}` });
-      try {
-        const data = await (await fetch(imageOf(p))).blob();
-        const extension = { "image/jpeg": "jpg", "image/webp": "webp" }[data.type] || "png";
-        link.download = `ritratto-${p.name}.${extension}`;
-        const file = new File([data], link.download, { type: data.type });
-        if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    async function deliver(data, name) {
+      const extension = { "image/jpeg": "jpg", "image/webp": "webp" }[data.type] || "png";
+      const file = new File([data], `${name}.${extension}`, { type: data.type });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+        try {
           await navigator.share({ files: [file] });
           return;
+        } catch (error) {
+          if (error.name === "AbortError") return; // the person closed the share sheet
         }
-      } catch (error) {
-        if (error.name === "AbortError") return; // the person closed the share sheet
       }
-      link.click();
+      const address = URL.createObjectURL(data);
+      make("a", { href: address, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(address), 60000);
+    }
+
+    // The big card with its two ways to keep it. Both pictures are prepared at once:
+    // a phone opens the share sheet only right after a touch, with no work in between.
+    function openCard(p, ...others) {
+      const big = card(p, true);
+      const problem = make("p", { className: "errore" });
+      problem.setAttribute("role", "alert");
+      const pictures = {
+        cartolina: () => drawPostcard(imageOf(p), p, big),
+        ritratto: async () => {
+          const answer = await fetch(imageOf(p));
+          if (!answer.ok) throw new Error("Ritratto non trovato");
+          return answer.blob();
+        },
+      };
+      const ready = {};
+      const prepare = (kind) => {
+        ready[kind] = pictures[kind]();
+        ready[kind].catch(() => { delete ready[kind]; }); // the next touch tries again
+        return ready[kind];
+      };
+      const keep = (kind) => async () => {
+        problem.textContent = "";
+        try {
+          await deliver(await (ready[kind] ?? prepare(kind)), `${kind}-${p.name}`);
+        } catch {
+          problem.textContent = "Non riesco a preparare l'immagine: riprovate.";
+        }
+      };
+      // The card must be on the page before its colours and letters can be read.
+      setTimeout(() => Object.keys(pictures).forEach(prepare));
+      return [big, make("div", { className: "riga-volto" }, button("Salva la cartolina", keep("cartolina")),
+        button("Solo il ritratto", keep("ritratto"), true)), problem, make("div", { className: "riga-volto" }, ...others)];
     }
 
     function result(p) {
       mine = null;
-      show(card(p, true),
-        make("div", { className: "riga-volto" }, button("Salva", () => save(p), true),
-          button("Rifallo", draw, true),
-          button("Un altro ritratto", () => { order = blank(); start(); })));
+      show(...openCard(p, button("Rifallo", draw, true),
+        button("Un altro ritratto", () => { order = blank(); start(); }, true),
+        button("Tocca a un altro", askWho, true)));
+    }
+
+    function renamePortrait(p) {
+      viewer.replaceChildren(make("div", { className: "pannello" },
+        nameForm("Che nome scriviamo sotto il ritratto?", p.name, "Cambia nome", async (name) => {
+          p.name = (await call(`/ritratti/${p.id}/nome`, { name })).name;
+          await refresh();
+          view(p);
+        }),
+        make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", () => view(p), true))));
+    }
+
+    function view(p, isMine = true) {
+      const close = button("Chiudi", () => viewer.close(), true);
+      if (isMine) viewer.replaceChildren(...openCard(p, button("Cambia nome", () => renamePortrait(p), true), close));
+      else {
+        const problem = make("p", { className: "errore" });
+        problem.setAttribute("role", "alert");
+        viewer.replaceChildren(card(p, true), make("div", { className: "riga-volto" }, button("È mio!", async () => {
+          try {
+            await call(`/ritratti/${p.id}/mio`, {});
+            await refresh();
+            view(p);
+          } catch (error) { problem.textContent = error.message; }
+        }), close), problem);
+      }
+      if (!viewer.open) viewer.showModal();
     }
 
     function drawWall() {
-      const wall = JSON.stringify(status.portraits);
+      const wall = JSON.stringify([status.portraits, status.unclaimed, status.person]);
       if (wall === drawnWall) return;
       drawnWall = wall;
-      const items = status.portraits.filter((p) => p.state !== "failed").map((p) => {
-        if (p.state === "waiting") {
-          return make("div", { className: "cartolina" }, make("div", { className: "in-arrivo", textContent: "🖌️" }),
-            make("strong", { textContent: p.name }), make("span", { textContent: "in arrivo..." }));
-        }
-        return make("button", { type: "button", onclick: () => {
-          viewer.replaceChildren(card(p, true), make("div", { className: "riga-volto" },
-            button("Chiudi", () => viewer.close()), button("Salva", () => save(p))));
-          viewer.showModal();
-        } }, card(p));
-      });
+      const open = (p, isMine) => make("button", { type: "button", onclick: () => view(p, isMine) }, card(p));
+      const items = status.portraits.filter((p) => p.state !== "failed").map((p) => p.state !== "waiting" ? open(p, true)
+        : make("div", { className: "cartolina" }, make("div", { className: "in-arrivo", textContent: "🖌️" }),
+          make("strong", { textContent: p.name }), make("span", { textContent: "in arrivo..." })));
       document.getElementById("wall").replaceChildren(...items);
       document.getElementById("wall-section").hidden = !items.length;
+      const free = status.person ? status.unclaimed.map((p) => open(p, false)) : [];
+      document.getElementById("unclaimed").replaceChildren(...free);
+      document.getElementById("unclaimed-section").hidden = !free.length;
     }
     viewer.addEventListener("click", (event) => { if (event.target === viewer) viewer.close(); });
 
     async function refresh() {
       status = await call("");
       applicaTema(status.theme);
-      document.getElementById("title").textContent = status.name;
+      drawWho();
       drawWall();
       if (!mine) return;
       const p = status.portraits.find((one) => one.id === mine);

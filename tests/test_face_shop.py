@@ -54,8 +54,19 @@ class Claude:
         return answer
 
 
-def new(client, limit=10):
-    return client.post("/api/botteghe", json={"name": "Pranzo", "limit": limit}).json()["code"]
+def new(client, limit=10, person="Andrea"):
+    code = client.post("/api/botteghe", json={"name": "Pranzo", "limit": limit}).json()["code"]
+    if person:
+        assert say(client, code, person).status_code == 200
+    return code
+
+
+def say(client, code, name):
+    return client.post(f"/api/bottega/{code}/persona", json={"name": name})
+
+
+def shop(client, code):
+    return client.get(f"/api/bottega/{code}").json()
 
 
 def wait(client, code, key):
@@ -177,7 +188,7 @@ def test_closing_removing_and_restarting(client, google):
     assert client.get(f"/api/bottega/{code}/ritratti/{key}").status_code == 404
 
     face_shop.set_open(code, True)
-    left_behind = face_shop.start(code, "Miryam", "zero")
+    left_behind = face_shop.start(code, "Miryam", "zero", "someone")
     face_shop.recover()
     assert face_shop.read(code)["portraits"][left_behind]["state"] == "failed"
 
@@ -191,3 +202,73 @@ def test_qr_and_host_page(client, google, monkeypatch):
     assert addresses == [f"http://testserver/bottega/{code}"]
     assert client.get("/bottega").status_code == 200
     assert client.get("/api/botteghe").json()["sessions"][0]["left"] == 124
+
+
+def test_everybody_has_their_own_wall(client, google):
+    code = new(client, person=None)
+    assert shop(client, code)["person"] is None and order(client, code).status_code == 409
+    assert say(client, code, "   ").status_code == 422
+    assert "httponly" in say(client, code, "Pieraldo").headers["set-cookie"].lower()
+    pieraldo = shop(client, code)["person"]
+    first = order(client, code, name="").json()["id"]
+    assert wait(client, code, first)["name"] == "Pieraldo"
+
+    # The tablet goes to somebody else: an empty wall, and the image of the other is not theirs.
+    say(client, code, "Franco")
+    assert shop(client, code)["portraits"] == [] and len(shop(client, code)["people"]) == 2
+    assert client.get(f"/api/bottega/{code}/ritratti/{first}").status_code == 404
+    # Back again, by touching the name or by writing it: the same person, the same wall.
+    for who in ({"id": pieraldo["id"]}, {"name": "pieraldo"}):
+        client.post(f"/api/bottega/{code}/persona", json=who)
+        assert [p["id"] for p in shop(client, code)["portraits"]] == [first]
+    # The host sees everything.
+    assert [p["id"] for p in client.get(f"/api/botteghe/{code}/ritratti").json()["portraits"]] == [first]
+    assert client.get(f"/api/botteghe/{code}/ritratti/{first}").content == b"drawn"
+
+    # The same evening from another phone: same name, but another person.
+    phone = TestClient(server.app)
+    assert say(phone, code, "Pieraldo").json()["id"] != pieraldo["id"]
+    assert shop(phone, code)["portraits"] == []
+    assert phone.post(f"/api/bottega/{code}/persona", json={"id": pieraldo["id"]}).status_code == 404
+    assert phone.post(f"/api/bottega/{code}/ritratti/{first}/nome", json={"name": "Mio"}).status_code == 404
+    # A cookie made up by somebody opens nothing.
+    assert client.get(f"/api/bottega/{code}", headers={"cookie": "bottega_dispositivo=x"}).json()["person"] is None
+
+
+def test_the_wall_follows_the_person_to_the_next_session(client, google):
+    first = new(client)
+    key = order(client, first).json()["id"]
+    wait(client, first, key)
+    second = client.post("/api/botteghe", json={"name": "Cena"}).json()["code"]
+    assert [p["id"] for p in shop(client, second)["portraits"]] == [key]
+    assert client.get(f"/api/bottega/{second}/ritratti/{key}").content == b"drawn"
+
+
+def test_changing_name_keeps_the_wall(client, google):
+    code = new(client, person="test")
+    keys = [order(client, code, name=name).json()["id"] for name in ("test", "Capitan Biscotto")]
+    for key in keys:
+        wait(client, code, key)
+    assert client.post(f"/api/bottega/{code}/persona/nome", json={"name": " andiboh "}).json()["name"] == "andiboh"
+    names = {p["id"]: p["name"] for p in shop(client, code)["portraits"]}
+    assert names == {keys[0]: "andiboh", keys[1]: "Capitan Biscotto"}
+    client.post(f"/api/bottega/{code}/ritratti/{keys[1]}/nome", json={"name": "Capitan Torta"})
+    assert shop(client, code)["portraits"][0]["name"] == "Capitan Torta"
+
+
+def test_portraits_from_before_the_names_can_be_claimed_once(client, google):
+    code = new(client)
+    key = order(client, code).json()["id"]
+    wait(client, code, key)
+    session = face_shop.read(code)
+    del session["portraits"][key]["person"]
+    face_shop.write(session)
+    state = shop(client, code)
+    assert state["portraits"] == [] and [p["id"] for p in state["unclaimed"]] == [key]
+    assert client.get(f"/api/bottega/{code}/ritratti/{key}").status_code == 200
+    assert client.post(f"/api/bottega/{code}/ritratti/{key}/nome", json={"name": "Mio"}).status_code == 404
+    assert client.post(f"/api/bottega/{code}/ritratti/{key}/mio").status_code == 200
+    assert [p["id"] for p in shop(client, code)["portraits"]] == [key]
+    say(client, code, "Franco")
+    assert shop(client, code)["unclaimed"] == []
+    assert client.post(f"/api/bottega/{code}/ritratti/{key}/mio").status_code == 404

@@ -668,7 +668,7 @@ lo stesso.
 
 La pagina `/bottega` (`app/face_shop.py`) fa ritratti nello stile della Locanda per chi non
 sta giocando: un ospite parte da una foto, da un disegno o da zero, risponde a tre domande
-toccando una scelta, e il ritratto finisce sul muro della sessione.
+toccando una scelta, e il ritratto finisce sul suo muro.
 
 - **Claude suggerisce, il programma garantisce.** La prima domanda viene da una lista, subito.
   Le scelte delle altre due e la descrizione per Gemini le scrive il modello economico, in
@@ -683,6 +683,16 @@ toccando una scelta, e il ritratto finisce sul muro della sessione.
 - **Un codice, una porta.** L'indirizzo contiene un codice casuale di 64 bit che apre quella
   sessione e nient'altro; creare e chiudere sessioni resta dietro la parola d'ordine.
 - **Foto mai su disco**: rimpicciolite nel browser, restano in memoria fino al ritratto.
+- **Un nome, un muro** (`app/face_people.py`). Niente account: il server dà a ogni dispositivo
+  un codice casuale in un cookie `HttpOnly`, e dietro il codice tiene le persone che hanno detto
+  il loro nome lì. Un telefono ne ha una, il tablet di tutti ne ha molte e una è quella attuale.
+  Il ritratto porta l'identificativo della persona, non il nome: il nome si cambia e il muro
+  resta. Ognuno riceve solo i suoi ritratti, chi gestisce la bottega vede quelli della sessione.
+- **Limite noto:** lo stesso nome su due dispositivi sono due persone, e cancellando i cookie si
+  perde il collegamento con il muro (i ritratti restano sul server).
+- **La cartolina si disegna nel browser** (`static/bottega-cartolina.js`): un canvas legge colori
+  e caratteri dalla cartolina sulla pagina e ne fa un JPEG largo 1200 punti. L'immagine si prepara
+  prima del tocco, perché il foglio di condivisione si apre solo subito dopo un gesto.
 
 ### Le botteghe personali
 
@@ -917,6 +927,7 @@ app/
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
   face_shop.py     la Bottega dei Volti: ritratti per gli ospiti, con sessioni e limite di spesa
+  face_people.py   chi usa la Bottega dei Volti: persone, dispositivi e nomi
   personal_shop.py la bottega personale: archivio, gusti, aspetto, ritratti
   personal_routes.py  le sue pagine e API, e il filtro sul suo indirizzo internet
   listening.py     l'azione detta al microfono, trascritta da Gemini quando il browser non sa farlo
