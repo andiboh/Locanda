@@ -180,7 +180,7 @@ def _settle(game: dict, chapter: dict, rng: random.Random | None = None) -> None
              "last": game["turn"] >= scene["turns"]}   # last: this answer closes the scene
     if not success and scene.get("harm"):
         faces, plus = scene["harm"]
-        hurt = dadi.tira(faces, plus, rng=rng)["totale"]
+        hurt = (rng or random).randint(1, faces) + plus   # not a die of the manual: a scratch is 1 or 2
         # Only a fight can knock him down: a bramble leaves him standing.
         left = max(0 if scene.get("enemy") else 1, hero["pf"] - hurt)
         facts["hurt"], hero["pf"] = hero["pf"] - left, left
