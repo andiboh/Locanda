@@ -1,0 +1,5755 @@
+{
+ "xp_for_challenge": {
+  "0": 10,
+  "14": 11500,
+  "1/8": 25,
+  "15": 13000,
+  "1/4": 50,
+  "16": 15000,
+  "1/2": 100,
+  "17": 18000,
+  "1": 200,
+  "18": 20000,
+  "2": 450,
+  "19": 22000,
+  "3": 700,
+  "20": 25000,
+  "4": 1100,
+  "21": 33000,
+  "5": 1800,
+  "22": 41000,
+  "6": 2300,
+  "23": 50000,
+  "7": 2900,
+  "24": 62000,
+  "8": 3900,
+  "25": 75000,
+  "9": 5000,
+  "26": 90000,
+  "10": 5900,
+  "27": 105000,
+  "11": 7200,
+  "28": 120000,
+  "12": 8400,
+  "29": 135000,
+  "13": 10000,
+  "30": 155000
+ },
+ "xp_for_level": [
+  0,
+  300,
+  900,
+  2700,
+  6500,
+  14000,
+  23000,
+  34000,
+  48000,
+  64000,
+  85000,
+  100000,
+  120000,
+  140000,
+  165000,
+  195000,
+  225000,
+  265000,
+  305000,
+  355000
+ ],
+ "xp_budget": {
+  "1": {
+   "facile": 50,
+   "media": 75,
+   "difficile": 100
+  },
+  "2": {
+   "facile": 100,
+   "media": 150,
+   "difficile": 200
+  },
+  "3": {
+   "facile": 150,
+   "media": 225,
+   "difficile": 400
+  },
+  "4": {
+   "facile": 250,
+   "media": 375,
+   "difficile": 500
+  },
+  "5": {
+   "facile": 500,
+   "media": 750,
+   "difficile": 1100
+  },
+  "6": {
+   "facile": 600,
+   "media": 1000,
+   "difficile": 1400
+  },
+  "7": {
+   "facile": 750,
+   "media": 1300,
+   "difficile": 1700
+  },
+  "8": {
+   "facile": 1000,
+   "media": 1700,
+   "difficile": 2100
+  },
+  "9": {
+   "facile": 1300,
+   "media": 2000,
+   "difficile": 2600
+  },
+  "10": {
+   "facile": 1600,
+   "media": 2300,
+   "difficile": 3100
+  },
+  "11": {
+   "facile": 1900,
+   "media": 2900,
+   "difficile": 4100
+  },
+  "12": {
+   "facile": 2200,
+   "media": 3700,
+   "difficile": 4700
+  },
+  "13": {
+   "facile": 2600,
+   "media": 4200,
+   "difficile": 5400
+  },
+  "14": {
+   "facile": 2900,
+   "media": 4900,
+   "difficile": 6200
+  },
+  "15": {
+   "facile": 3300,
+   "media": 5400,
+   "difficile": 7800
+  },
+  "16": {
+   "facile": 3800,
+   "media": 6100,
+   "difficile": 9800
+  },
+  "17": {
+   "facile": 4500,
+   "media": 7200,
+   "difficile": 11700
+  },
+  "18": {
+   "facile": 5000,
+   "media": 8700,
+   "difficile": 14200
+  },
+  "19": {
+   "facile": 5500,
+   "media": 10700,
+   "difficile": 17200
+  },
+  "20": {
+   "facile": 6400,
+   "media": 13200,
+   "difficile": 22000
+  }
+ },
+ "classes": {
+  "barbaro": {
+   "name": "Barbaro",
+   "hit_die": 12,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "2",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "2"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "2",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "2"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "3",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "2"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "3",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "3",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "4",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "5",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "5",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "5",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "5",
+      "Danni dell'ira": "+3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "5",
+      "Danni dell'ira": "+4",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "6",
+      "Danni dell'ira": "+4",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "6",
+      "Danni dell'ira": "+4",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "6",
+      "Danni dell'ira": "+4",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Ire": "6",
+      "Danni dell'ira": "+4",
+      "Padronanza d'armi": "4"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Ira",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Difesa senza armatura",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Padronanza d'armi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Percezione del pericolo",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Attacco irruento",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del barbaro",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Conoscenza primordiale",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Attacco extra",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Movimento veloce",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Istinto ferino",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Balzo istintivo",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Colpo brutale",
+     "subclass": false
+    },
+    {
+     "level": 11,
+     "name": "Ira implacabile",
+     "subclass": false
+    },
+    {
+     "level": 13,
+     "name": "Colpo brutale migliorato",
+     "subclass": false
+    },
+    {
+     "level": 15,
+     "name": "Ira persistente",
+     "subclass": false
+    },
+    {
+     "level": 17,
+     "name": "Colpo brutale migliorato",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Potenza indomabile",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Campione primordiale",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Frenesia",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Ira incontenibile",
+     "subclass": true
+    },
+    {
+     "level": 10,
+     "name": "Ritorsione",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Presenza intimidatoria",
+     "subclass": true
+    }
+   ],
+   "subclass": "Cammino del berserker",
+   "spells": {}
+  },
+  "bardo": {
+   "name": "Bardo",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 4,
+     "slots": {
+      "1": 2
+     },
+     "extra": {
+      "Dado bardico": "D6"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Dado bardico": "D6"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Dado bardico": "D6"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Dado bardico": "D6"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Dado bardico": "D8"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Dado bardico": "D8"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Dado bardico": "D8"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Dado bardico": "D8"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 3,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Dado bardico": "D8"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Dado bardico": "D10"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Dado bardico": "D10"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Dado bardico": "D10"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Dado bardico": "D10"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Dado bardico": "D10"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 19,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 20,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 21,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 22,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 2,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Dado bardico": "D12"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Ispirazione bardica",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Maestria",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Factotum",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del bardo",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Fonte di ispirazione",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Controfascino",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Segreti magici",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Ispirazione superiore",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Parole della creazione",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Competenze bonus",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Parole taglienti",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Scoperte magiche",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Abilità impareggiabile",
+     "subclass": true
+    }
+   ],
+   "subclass": "Collegio della Sapienza",
+   "spells": {
+    "0": [
+     "Beffa crudele",
+     "Colpo accurato",
+     "Illusione minore",
+     "Luce splendente",
+     "Luce",
+     "Luci danzanti",
+     "Mano magica",
+     "Messaggio",
+     "Prestidigitazione",
+     "Riparare"
+    ],
+    "1": [
+     "Amicizia con gli animali",
+     "Anatema",
+     "Caduta morbida",
+     "Camuffare se stesso",
+     "Charme su persone",
+     "Comando",
+     "Comprensione dei linguaggi",
+     "Cura ferite",
+     "Eroismo",
+     "Identificare",
+     "Immagine silenziosa",
+     "Individuazione del magico",
+     "Luminescenza",
+     "Onda tonante",
+     "Parlare con gli animali",
+     "Parola guaritrice",
+     "Passo veloce",
+     "Risata incontenibile",
+     "Scritto illusorio",
+     "Servitore inosservato",
+     "Sonno",
+     "Spruzzo colorato",
+     "Sussurri dissonanti"
+    ],
+    "2": [
+     "Aiuto",
+     "Animale messaggero",
+     "Blocca persone",
+     "Bocca magica",
+     "Calmare emozioni",
+     "Caratteristica potenziata",
+     "Cecità/sordità",
+     "Estasiare",
+     "Frantumare",
+     "Immagine speculare",
+     "Individuazione dei pensieri",
+     "Ingrandire/Ridurre",
+     "Invisibilità",
+     "Localizza animali o vegetali",
+     "Localizza oggetto",
+     "Riscaldare il metallo",
+     "Ristorare inferiore",
+     "Scassinare",
+     "Silenzio",
+     "Suggestione",
+     "Vedere invisibilità",
+     "Zona di verità"
+    ],
+    "3": [
+     "Anti-individuazione",
+     "Capanna",
+     "Chiaroveggenza",
+     "Crescita vegetale",
+     "Dissolvi magie",
+     "Glifo di interdizione",
+     "Immagine maggiore",
+     "Inviare",
+     "Lentezza",
+     "Linguaggi",
+     "Nube maleodorante",
+     "Parlare con i morti",
+     "Parlare con i vegetali",
+     "Parola guaritrice di massa",
+     "Paura",
+     "Scagliare maledizione",
+     "Trama ipnotica"
+    ],
+    "4": [
+     "Allucinazione mortale",
+     "Charme sui mostri",
+     "Compulsione",
+     "Confusione",
+     "Invisibilità superiore",
+     "Libertà di movimento",
+     "Localizza creatura",
+     "Metamorfosi",
+     "Porta dimensionale",
+     "Terreno illusorio"
+    ],
+    "5": [
+     "Animare oggetti",
+     "Blocca mostri",
+     "Cerchio di teletrasporto",
+     "Conoscenza delle leggende",
+     "Costrizione",
+     "Cura ferite di massa",
+     "Dominare persone",
+     "Fuorviare",
+     "Legame planare",
+     "Legame telepatico",
+     "Modificare memoria",
+     "Rianimare morti",
+     "Ristorare superiore",
+     "Risveglio",
+     "Scrutare",
+     "Sembrare",
+     "Sogno"
+    ],
+    "6": [
+     "Banchetto degli eroi",
+     "Danza irresistibile",
+     "Illusione programmata",
+     "Scopri il percorso",
+     "Sguardo penetrante",
+     "Suggestione di massa",
+     "Vigilanza e interdizione",
+     "Visione del vero"
+    ],
+    "7": [
+     "Forma eterea",
+     "Gabbia di forza",
+     "Immagine proiettata",
+     "Miraggio arcano",
+     "Reggia meravigliosa",
+     "Resurrezione",
+     "Rigenerazione",
+     "Simbolo",
+     "Spada arcana",
+     "Spruzzo prismatico",
+     "Teletrasporto"
+    ],
+    "8": [
+     "Antipatia/Simpatia",
+     "Disorientare",
+     "Dominare mostri",
+     "Loquacità",
+     "Parola del potere stordire",
+     "Vuoto mentale"
+    ],
+    "9": [
+     "Metamorfosi pura",
+     "Muro prismatico",
+     "Parola del potere guarire",
+     "Parola del potere uccidere",
+     "Previsione"
+    ]
+   }
+  },
+  "chierico": {
+   "name": "Chierico",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 4,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 4,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 19,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 20,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Incanalare divinità": "4"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 21,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Incanalare divinità": "4"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 22,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 2,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Incanalare divinità": "4"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Ordine divino",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Incanalare divinità",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del chierico",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Bruciare i non morti",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Colpi benedetti",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Intervento divino",
+     "subclass": false
+    },
+    {
+     "level": 14,
+     "name": "Colpi benedetti migliorati",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Intervento divino superiore",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Discepolo della vita",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Incantesimi del Dominio della Vita",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Preservare vita",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Guaritore benedetto",
+     "subclass": true
+    },
+    {
+     "level": 17,
+     "name": "Guarigione suprema",
+     "subclass": true
+    }
+   ],
+   "subclass": "Dominio della Vita",
+   "spells": {
+    "0": [
+     "Fiamma sacra",
+     "Guida",
+     "Luce",
+     "Resistenza",
+     "Riparare",
+     "Salvare i morenti",
+     "Taumaturgia"
+    ],
+    "1": [
+     "Anatema",
+     "Benedizione",
+     "Comando",
+     "Creare o distruggere acqua",
+     "Cura ferite",
+     "Dardo tracciante",
+     "Individuazione del bene e del male",
+     "Individuazione del magico",
+     "Individuazione delle malattie e dei veleni",
+     "Infliggi ferite",
+     "Parola guaritrice",
+     "Protezione dal bene e dal male",
+     "Purificare cibo e bevande",
+     "Santuario",
+     "Scudo della fede"
+    ],
+    "2": [
+     "Aiuto",
+     "Arma spirituale",
+     "Blocca persone",
+     "Calmare emozioni",
+     "Caratteristica potenziata",
+     "Cecità/sordità",
+     "Fiamma perenne",
+     "Localizza oggetto",
+     "Preghiera di guarigione",
+     "Presagio",
+     "Protezione dai veleni",
+     "Riposo inviolato",
+     "Ristorare inferiore",
+     "Scopri trappole",
+     "Silenzio",
+     "Vincolo di interdizione",
+     "Zona di verità"
+    ],
+    "3": [
+     "Animare morti",
+     "Camminare sull'acqua",
+     "Cerchio magico",
+     "Chiaroveggenza",
+     "Creare cibo e acqua",
+     "Dissolvi magie",
+     "Faro di speranza",
+     "Fondersi nella pietra",
+     "Glifo di interdizione",
+     "Guardiani spirituali",
+     "Inviare",
+     "Linguaggi",
+     "Luce diurna",
+     "Parlare con i morti",
+     "Parola guaritrice di massa",
+     "Protezione dall'energia",
+     "Rimuovi maledizione",
+     "Rinascita",
+     "Scagliare maledizione"
+    ],
+    "4": [
+     "Aura di vita",
+     "Controllare acqua",
+     "Divinazione",
+     "Esilio",
+     "Guardiano della fede",
+     "Interdizione alla morte",
+     "Libertà di movimento",
+     "Localizza creatura",
+     "Scolpire pietra"
+    ],
+    "5": [
+     "Colpo infuocato",
+     "Comunione",
+     "Conoscenza delle leggende",
+     "Contagio",
+     "Costrizione",
+     "Cura ferite di massa",
+     "Dissolvi il bene e il male",
+     "Legame planare",
+     "Piaga degli insetti",
+     "Rianimare morti",
+     "Ristorare superiore",
+     "Santificare",
+     "Scrutare"
+    ],
+    "6": [
+     "Alleato planare",
+     "Bagliore solare",
+     "Banchetto degli eroi",
+     "Barriera di lame",
+     "Creare non morti",
+     "Ferire",
+     "Guarigione",
+     "Parola del ritiro",
+     "Proibizione",
+     "Scopri il percorso",
+     "Visione del vero"
+    ],
+    "7": [
+     "Evoca celestiale",
+     "Forma eterea",
+     "Parola divina",
+     "Resurrezione",
+     "Rigenerazione",
+     "Simbolo",
+     "Spostamento planare",
+     "Tempesta di fuoco"
+    ],
+    "8": [
+     "Aura sacra",
+     "Campo anti-magia",
+     "Controllare tempo atmosferico",
+     "Esplosione solare",
+     "Terremoto"
+    ],
+    "9": [
+     "Guarigione di massa",
+     "Parola del potere guarire",
+     "Portale",
+     "Proiezione astrale",
+     "Resurrezione pura"
+    ]
+   }
+  },
+  "druido": {
+   "name": "Druido",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 4,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Forma selvatica": "2"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Forma selvatica": "2"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Forma selvatica": "2"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Forma selvatica": "2"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 3,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Forma selvatica": "3"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 19,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Forma selvatica": "4"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 20,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Forma selvatica": "4"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 21,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Forma selvatica": "4"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 22,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 2,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Forma selvatica": "4"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Druidico",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Ordine primordiale",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Forma selvatica",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Compagno selvatico",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del druido",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Rinascita selvatica",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Furia elementale",
+     "subclass": false
+    },
+    {
+     "level": 15,
+     "name": "Furia elementale migliorata",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Incantesimi bestiali",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Arcidruido",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Incantesimi del Circolo della Terra",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Ausilio dalla terra",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Recupero naturale",
+     "subclass": true
+    },
+    {
+     "level": 10,
+     "name": "Interdizione della Natura",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Rifugio della Natura",
+     "subclass": true
+    }
+   ],
+   "subclass": "Circolo della Terra",
+   "spells": {
+    "0": [
+     "Artificio druidico",
+     "Elementalismo",
+     "Guida",
+     "Luce splendente",
+     "Messaggio",
+     "Produrre fiamma",
+     "Randello incantato",
+     "Resistenza",
+     "Riparare",
+     "Salvare i morenti",
+     "Spruzzo velenoso"
+    ],
+    "1": [
+     "Amicizia con gli animali",
+     "Bacche benefiche",
+     "Charme su persone",
+     "Coltello di ghiaccio",
+     "Creare o distruggere acqua",
+     "Cura ferite",
+     "Individuazione del magico",
+     "Individuazione delle malattie e dei veleni",
+     "Intralciare",
+     "Luminescenza",
+     "Nube di nebbia",
+     "Onda tonante",
+     "Parlare con gli animali",
+     "Parola guaritrice",
+     "Passo veloce",
+     "Protezione dal bene e dal male",
+     "Purificare cibo e bevande",
+     "Salto"
+    ],
+    "2": [
+     "Aiuto",
+     "Animale messaggero",
+     "Bagliore lunare",
+     "Blocca persone",
+     "Caratteristica potenziata",
+     "Crescita di spine",
+     "Fiamma perenne",
+     "Folata di vento",
+     "Ingrandire/Ridurre",
+     "Lama infuocata",
+     "Localizza animali o vegetali",
+     "Localizza oggetto",
+     "Passare senza tracce",
+     "Pelle coriacea",
+     "Presagio",
+     "Protezione dai veleni",
+     "Riscaldare il metallo",
+     "Ristorare inferiore",
+     "Scopri trappole",
+     "Scurovisione",
+     "Sfera infuocata"
+    ],
+    "3": [
+     "Camminare sull'acqua",
+     "Crescita vegetale",
+     "Dissolvi magie",
+     "Evoca animali",
+     "Fondersi nella pietra",
+     "Invocare il fulmine",
+     "Luce diurna",
+     "Muro di vento",
+     "Parlare con i vegetali",
+     "Protezione dall'energia",
+     "Respirare sott'acqua",
+     "Rinascita",
+     "Tempesta di nevischio"
+    ],
+    "4": [
+     "Charme sui mostri",
+     "Confusione",
+     "Controllare acqua",
+     "Divinazione",
+     "Dominare bestie",
+     "Evoca creature boschive",
+     "Evoca elementali minori",
+     "Inaridire",
+     "Insetto gigante",
+     "Libertà di movimento",
+     "Localizza creatura",
+     "Metamorfosi",
+     "Muro di fuoco",
+     "Pelle di pietra",
+     "Scolpire pietra",
+     "Scudo di fuoco",
+     "Tempesta di ghiaccio",
+     "Terreno illusorio"
+    ],
+    "5": [
+     "Comunione con la natura",
+     "Cono di freddo",
+     "Contagio",
+     "Costrizione",
+     "Cura ferite di massa",
+     "Evoca elementale",
+     "Guscio anti-vita",
+     "Legame planare",
+     "Muro di pietra",
+     "Piaga degli insetti",
+     "Reincarnazione",
+     "Ristorare superiore",
+     "Risveglio",
+     "Scrutare",
+     "Traslazione arborea"
+    ],
+    "6": [
+     "Bagliore solare",
+     "Banchetto degli eroi",
+     "Camminare nel vento",
+     "Carne in pietra",
+     "Evoca folletto",
+     "Guarigione",
+     "Muovere il terreno",
+     "Muro di spine",
+     "Scopri il percorso",
+     "Trasporto vegetale"
+    ],
+    "7": [
+     "Inversione della gravità",
+     "Miraggio arcano",
+     "Rigenerazione",
+     "Simbolo",
+     "Spostamento planare",
+     "Tempesta di fuoco"
+    ],
+    "8": [
+     "Antipatia/Simpatia",
+     "Controllare tempo atmosferico",
+     "Disorientare",
+     "Esplosione solare",
+     "Forme animali",
+     "Nube incendiaria",
+     "Terremoto",
+     "Tsunami"
+    ],
+    "9": [
+     "Previsione",
+     "Resurrezione pura",
+     "Tempesta di vendetta",
+     "Trasformazione"
+    ]
+   }
+  },
+  "guerriero": {
+   "name": "Guerriero",
+   "hit_die": 10,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "2",
+      "Padronanza d'armi": "3"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "3",
+      "Padronanza d'armi": "4"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "5"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "6"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "6"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "6"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "6"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Recuperare energie": "4",
+      "Padronanza d'armi": "6"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Stile di combattimento",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Recuperare energie",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Padronanza d'armi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Azione impetuosa",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Mente tattica",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del guerriero",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Attacco extra",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Spostamento tattico",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Indomabile",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Signore delle tattiche",
+     "subclass": false
+    },
+    {
+     "level": 11,
+     "name": "Due attacchi extra",
+     "subclass": false
+    },
+    {
+     "level": 13,
+     "name": "Attacchi studiati",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Tre attacchi extra",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Critico migliorato",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Atleta straordinario",
+     "subclass": true
+    },
+    {
+     "level": 7,
+     "name": "Stile di combattimento aggiuntivo",
+     "subclass": true
+    },
+    {
+     "level": 10,
+     "name": "Guerriero eroico",
+     "subclass": true
+    },
+    {
+     "level": 15,
+     "name": "Critico superiore",
+     "subclass": true
+    },
+    {
+     "level": 18,
+     "name": "Sopravvissuto",
+     "subclass": true
+    }
+   ],
+   "subclass": "Campione",
+   "spells": {}
+  },
+  "ladro": {
+   "name": "Ladro",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "1d6"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "1d6"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "2d6"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "2d6"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "3d6"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "3d6"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "4d6"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "4d6"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "5d6"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "5d6"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "6d6"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "6d6"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "7d6"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "7d6"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "8d6"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "8d6"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "9d6"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "9d6"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "10d6"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Attacco furtivo": "10d6"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Maestria",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Attacco furtivo",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Gergo ladresco",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Padronanza d'armi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Azione scaltra",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del ladro",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Mira ferma",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Colpo astuto",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Schivata prodigiosa",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Elusione",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Dote affidabile",
+     "subclass": false
+    },
+    {
+     "level": 11,
+     "name": "Colpo astuto migliorato",
+     "subclass": false
+    },
+    {
+     "level": 14,
+     "name": "Colpi infidi",
+     "subclass": false
+    },
+    {
+     "level": 15,
+     "name": "Mente sfuggente",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Inafferrabile",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Colpo di fortuna",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Mani veloci",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Lavoro al secondo piano",
+     "subclass": true
+    },
+    {
+     "level": 9,
+     "name": "Furtività suprema",
+     "subclass": true
+    },
+    {
+     "level": 13,
+     "name": "Usare oggetto magico",
+     "subclass": true
+    },
+    {
+     "level": 17,
+     "name": "Riflessi da furfante",
+     "subclass": true
+    }
+   ],
+   "subclass": "Furfante",
+   "spells": {}
+  },
+  "mago": {
+   "name": "Mago",
+   "hit_die": 6,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 4,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {}
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 4,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {}
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {}
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 4,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 19,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 5,
+     "prepared": 21,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 22,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 23,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 24,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {}
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 5,
+     "prepared": 25,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 2,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {}
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Adepto dei rituali",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Recupero arcano",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Studioso",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del mago",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Memorizzare incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Maestria negli incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Incantesimi personali",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Invocatore sapiente",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Trucchetto potente",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Plasmare incantesimi",
+     "subclass": true
+    },
+    {
+     "level": 10,
+     "name": "Invocazione potente",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Saturazione magica",
+     "subclass": true
+    }
+   ],
+   "subclass": "Invocatore",
+   "spells": {
+    "0": [
+     "Colpo accurato",
+     "Dardo di fuoco",
+     "Elementalismo",
+     "Fiotto acido",
+     "Illusione minore",
+     "Luce",
+     "Luci danzanti",
+     "Mano magica",
+     "Messaggio",
+     "Prestidigitazione",
+     "Raggio di gelo",
+     "Riparare",
+     "Spruzzo velenoso",
+     "Stretta folgorante",
+     "Tocco gelido"
+    ],
+    "1": [
+     "Allarme",
+     "Armatura magica",
+     "Caduta morbida",
+     "Camuffare se stesso",
+     "Charme su persone",
+     "Coltello di ghiaccio",
+     "Comprensione dei linguaggi",
+     "Dardo incantato",
+     "Disco fluttuante",
+     "Globo cromatico",
+     "Identificare",
+     "Immagine silenziosa",
+     "Individuazione del magico",
+     "Mani brucianti",
+     "Nube di nebbia",
+     "Onda tonante",
+     "Passo veloce",
+     "Protezione dal bene e dal male",
+     "Raggio di infermità",
+     "Risata incontenibile",
+     "Ritirata rapida",
+     "Salto",
+     "Scritto illusorio",
+     "Scudo",
+     "Servitore inosservato",
+     "Sonno",
+     "Spruzzo colorato",
+     "Trova famiglio",
+     "Unto",
+     "Vita falsata"
+    ],
+    "2": [
+     "Aculeo mentale",
+     "Alterare se stesso",
+     "Arma magica",
+     "Aura magica dell'arcanista",
+     "Blocca persone",
+     "Bocca magica",
+     "Caratteristica potenziata",
+     "Cecità/sordità",
+     "Fiamma perenne",
+     "Folata di vento",
+     "Frantumare",
+     "Freccia acida",
+     "Immagine speculare",
+     "Individuazione dei pensieri",
+     "Ingrandire/Ridurre",
+     "Invisibilità",
+     "Levitazione",
+     "Localizza oggetto",
+     "Movimenti del ragno",
+     "Oscurità",
+     "Passo velato",
+     "Presagio",
+     "Raggio di affaticamento",
+     "Raggio rovente",
+     "Ragnatela",
+     "Riposo inviolato",
+     "Scassinare",
+     "Scurovisione",
+     "Serratura arcana",
+     "Sfera infuocata",
+     "Sfocatura",
+     "Soffio del drago",
+     "Suggestione",
+     "Trucco della corda",
+     "Vedere invisibilità"
+    ],
+    "3": [
+     "Animare morti",
+     "Anti-individuazione",
+     "Capanna",
+     "Cerchio magico",
+     "Chiaroveggenza",
+     "Controincantesimo",
+     "Destriero fantomatico",
+     "Dissolvi magie",
+     "Forma gassosa",
+     "Fulmine",
+     "Glifo di interdizione",
+     "Immagine maggiore",
+     "Intermittenza",
+     "Inviare",
+     "Lentezza",
+     "Linguaggi",
+     "Nube maleodorante",
+     "Palla di fuoco",
+     "Parlare con i morti",
+     "Paura",
+     "Protezione dall'energia",
+     "Respirare sott'acqua",
+     "Rimuovi maledizione",
+     "Scagliare maledizione",
+     "Tempesta di nevischio",
+     "Tocco del vampiro",
+     "Trama ipnotica",
+     "Velocità",
+     "Volare"
+    ],
+    "4": [
+     "Allucinazione mortale",
+     "Charme sui mostri",
+     "Confusione",
+     "Controllare acqua",
+     "Divinazione",
+     "Esilio",
+     "Evoca elementali minori",
+     "Fabbricare",
+     "Inaridire",
+     "Invisibilità superiore",
+     "Localizza creatura",
+     "Metamorfosi",
+     "Muro di fuoco",
+     "Occhio arcano",
+     "Pelle di pietra",
+     "Porta dimensionale",
+     "Santuario privato",
+     "Scolpire pietra",
+     "Scrigno segreto",
+     "Scudo di fuoco",
+     "Segugio fedele",
+     "Sfera al vetriolo",
+     "Sfera elastica",
+     "Tempesta di ghiaccio",
+     "Tentacoli neri",
+     "Terreno illusorio"
+    ],
+    "5": [
+     "Animare oggetti",
+     "Blocca mostri",
+     "Cerchio di teletrasporto",
+     "Cono di freddo",
+     "Conoscenza delle leggende",
+     "Contattare altri piani",
+     "Costrizione",
+     "Creazione",
+     "Dominare persone",
+     "Evoca elementale",
+     "Fuorviare",
+     "Legame planare",
+     "Legame telepatico",
+     "Mano arcana",
+     "Modificare memoria",
+     "Muro di forza",
+     "Muro di pietra",
+     "Nube mortale",
+     "Passapareti",
+     "Richiama drago",
+     "Scrutare",
+     "Sembrare",
+     "Sogno",
+     "Telecinesi"
+    ],
+    "6": [
+     "Bagliore solare",
+     "Carne in pietra",
+     "Catena di fulmini",
+     "Cerchio di morte",
+     "Contingenza",
+     "Creare non morti",
+     "Danza irresistibile",
+     "Disintegrazione",
+     "Evocazioni istantanee",
+     "Giara magica",
+     "Globo di invulnerabilità",
+     "Illusione programmata",
+     "Muovere il terreno",
+     "Muro di ghiaccio",
+     "Sfera congelante",
+     "Sguardo penetrante",
+     "Suggestione di massa",
+     "Vigilanza e interdizione",
+     "Visione del vero"
+    ],
+    "7": [
+     "Celare",
+     "Dito della morte",
+     "Forma eterea",
+     "Gabbia di forza",
+     "Immagine proiettata",
+     "Inversione della gravità",
+     "Miraggio arcano",
+     "Palla di fuoco ritardata",
+     "Reggia meravigliosa",
+     "Simbolo",
+     "Simulacro",
+     "Spada arcana",
+     "Spostamento planare",
+     "Spruzzo prismatico",
+     "Teletrasporto"
+    ],
+    "8": [
+     "Antipatia/Simpatia",
+     "Campo anti-magia",
+     "Clone",
+     "Controllare tempo atmosferico",
+     "Disorientare",
+     "Dominare mostri",
+     "Esplosione solare",
+     "Labirinto",
+     "Nube incendiaria",
+     "Parola del potere stordire",
+     "Semipiano",
+     "Vuoto mentale"
+    ],
+    "9": [
+     "Desiderio",
+     "Fatale",
+     "Fermare il tempo",
+     "Imprigionare",
+     "Metamorfosi pura",
+     "Muro prismatico",
+     "Parola del potere uccidere",
+     "Portale",
+     "Previsione",
+     "Proiezione astrale",
+     "Sciame di meteore",
+     "Trasformazione"
+    ]
+   }
+  },
+  "monaco": {
+   "name": "Monaco",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d6"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d6",
+      "Punti concentrazione": "2",
+      "Movimento senza armatura": "+3 m"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d6",
+      "Punti concentrazione": "3",
+      "Movimento senza armatura": "+3 m"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d6",
+      "Punti concentrazione": "4",
+      "Movimento senza armatura": "+3 m"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "5",
+      "Movimento senza armatura": "+3 m"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "6",
+      "Movimento senza armatura": "+4,5 m"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "7",
+      "Movimento senza armatura": "+4,5 m"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "8",
+      "Movimento senza armatura": "+4,5 m"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "9",
+      "Movimento senza armatura": "+4,5 m"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d8",
+      "Punti concentrazione": "10",
+      "Movimento senza armatura": "+6 m"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "11",
+      "Movimento senza armatura": "+6 m"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "12",
+      "Movimento senza armatura": "+6 m"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "13",
+      "Movimento senza armatura": "+6 m"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "14",
+      "Movimento senza armatura": "+7,5 m"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "15",
+      "Movimento senza armatura": "+7,5 m"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d10",
+      "Punti concentrazione": "16",
+      "Movimento senza armatura": "+7,5 m"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d12",
+      "Punti concentrazione": "17",
+      "Movimento senza armatura": "+7,5 m"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d12",
+      "Punti concentrazione": "18",
+      "Movimento senza armatura": "+9 m"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d12",
+      "Punti concentrazione": "19",
+      "Movimento senza armatura": "+9 m"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 0,
+     "slots": {},
+     "extra": {
+      "Arti marziali": "1d12",
+      "Punti concentrazione": "20",
+      "Movimento senza armatura": "+9 m"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Arti marziali",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Difesa senza armatura",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Concentrazione da monaco",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Movimento senza armatura",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Metabolismo straordinario",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Devia attacchi",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del monaco",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Caduta lenta",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Attacco extra",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Colpo stordente",
+     "subclass": false
+    },
+    {
+     "level": 6,
+     "name": "Colpi potenziati",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Elusione",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Movimento acrobatico",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Concentrazione superiore",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Autorigenerazione",
+     "subclass": false
+    },
+    {
+     "level": 13,
+     "name": "Deviare energia",
+     "subclass": false
+    },
+    {
+     "level": 14,
+     "name": "Esperto di sopravvivenza disciplinato",
+     "subclass": false
+    },
+    {
+     "level": 15,
+     "name": "Concentrazione perfetta",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Difesa superiore",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Corpo e mente",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Tecnica della mano aperta",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Integrità del corpo",
+     "subclass": true
+    },
+    {
+     "level": 11,
+     "name": "Passo lesto",
+     "subclass": true
+    },
+    {
+     "level": 17,
+     "name": "Palmo tremante",
+     "subclass": true
+    }
+   ],
+   "subclass": "Guerriero della Mano Aperta",
+   "spells": {}
+  },
+  "paladino": {
+   "name": "Paladino",
+   "hit_die": 10,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 2,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 3,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 4,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Incanalare divinità": "2"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Incanalare divinità": "3"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Imposizione delle mani",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Padronanza d'armi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Stile di combattimento",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Punizione del paladino",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Incanalare divinità",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del paladino",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Attacco extra",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Fido destriero",
+     "subclass": false
+    },
+    {
+     "level": 6,
+     "name": "Aura di protezione",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Abiurare nemici",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Aura di coraggio",
+     "subclass": false
+    },
+    {
+     "level": 11,
+     "name": "Colpi radiosi",
+     "subclass": false
+    },
+    {
+     "level": 14,
+     "name": "Tocco rigenerante",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Ampliamento dell'aura",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Incantesimi del Giuramento di devozione",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Arma consacrata",
+     "subclass": true
+    },
+    {
+     "level": 7,
+     "name": "Aura di devozione",
+     "subclass": true
+    },
+    {
+     "level": 15,
+     "name": "Punizione protettiva",
+     "subclass": true
+    },
+    {
+     "level": 20,
+     "name": "Nube sacra",
+     "subclass": true
+    }
+   ],
+   "subclass": "Giuramento di devozione",
+   "spells": {
+    "1": [
+     "Benedizione",
+     "Comando",
+     "Cura ferite",
+     "Eroismo",
+     "Favore divino",
+     "Individuazione del bene e del male",
+     "Individuazione del magico",
+     "Individuazione delle malattie e dei veleni",
+     "Protezione dal bene e dal male",
+     "Punizione divina",
+     "Punizione incandescente",
+     "Purificare cibo e bevande",
+     "Scudo della fede"
+    ],
+    "2": [
+     "Aiuto",
+     "Arma magica",
+     "Localizza oggetto",
+     "Preghiera di guarigione",
+     "Protezione dai veleni",
+     "Punizione splendente",
+     "Riposo inviolato",
+     "Ristorare inferiore",
+     "Trova cavalcatura",
+     "Vincolo di interdizione",
+     "Zona di verità"
+    ],
+    "3": [
+     "Cerchio magico",
+     "Creare cibo e acqua",
+     "Dissolvi magie",
+     "Luce diurna",
+     "Rimuovi maledizione",
+     "Rinascita"
+    ],
+    "4": [
+     "Aura di vita",
+     "Esilio",
+     "Interdizione alla morte",
+     "Localizza creatura"
+    ],
+    "5": [
+     "Costrizione",
+     "Dissolvi il bene e il male",
+     "Rianimare morti",
+     "Ristorare superiore"
+    ]
+   }
+  },
+  "ranger": {
+   "name": "Ranger",
+   "hit_die": 10,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 2,
+     "slots": {
+      "1": 2
+     },
+     "extra": {
+      "Nemico prescelto": "2"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 3,
+     "slots": {
+      "1": 2
+     },
+     "extra": {
+      "Nemico prescelto": "2"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 4,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Nemico prescelto": "2"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 0,
+     "prepared": 5,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Nemico prescelto": "2"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Nemico prescelto": "3"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Nemico prescelto": "3"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Nemico prescelto": "3"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 0,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Nemico prescelto": "3"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Nemico prescelto": "4"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Nemico prescelto": "4"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Nemico prescelto": "4"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 0,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Nemico prescelto": "4"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Nemico prescelto": "5"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Nemico prescelto": "5"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Nemico prescelto": "5"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 0,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Nemico prescelto": "5"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Nemico prescelto": "6"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Nemico prescelto": "6"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Nemico prescelto": "6"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 0,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Nemico prescelto": "6"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Nemico prescelto",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Padronanza d'armi",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Esploratore esperto",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Stile di combattimento",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del ranger",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Attacco extra",
+     "subclass": false
+    },
+    {
+     "level": 6,
+     "name": "Girovago",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Maestria",
+     "subclass": false
+    },
+    {
+     "level": 10,
+     "name": "Instancabile",
+     "subclass": false
+    },
+    {
+     "level": 13,
+     "name": "Cacciatore implacabile",
+     "subclass": false
+    },
+    {
+     "level": 14,
+     "name": "Velo della natura",
+     "subclass": false
+    },
+    {
+     "level": 17,
+     "name": "Precisione del cacciatore",
+     "subclass": false
+    },
+    {
+     "level": 18,
+     "name": "Sensi ferini",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Sterminatore di nemici",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sapienza del cacciatore",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Preda del cacciatore",
+     "subclass": true
+    },
+    {
+     "level": 7,
+     "name": "Tattiche difensive",
+     "subclass": true
+    },
+    {
+     "level": 11,
+     "name": "Preda del cacciatore superiore",
+     "subclass": true
+    },
+    {
+     "level": 15,
+     "name": "Difesa del cacciatore superiore",
+     "subclass": true
+    }
+   ],
+   "subclass": "Cacciatore",
+   "spells": {
+    "1": [
+     "Allarme",
+     "Amicizia con gli animali",
+     "Bacche benefiche",
+     "Colpo intrappolante",
+     "Cura ferite",
+     "Individuazione del magico",
+     "Individuazione delle malattie e dei veleni",
+     "Intralciare",
+     "Marchio del cacciatore",
+     "Nube di nebbia",
+     "Parlare con gli animali",
+     "Passo veloce",
+     "Salto"
+    ],
+    "2": [
+     "Aiuto",
+     "Animale messaggero",
+     "Arma magica",
+     "Caratteristica potenziata",
+     "Crescita di spine",
+     "Folata di vento",
+     "Localizza animali o vegetali",
+     "Localizza oggetto",
+     "Passare senza tracce",
+     "Pelle coriacea",
+     "Protezione dai veleni",
+     "Ristorare inferiore",
+     "Scopri trappole",
+     "Scurovisione",
+     "Silenzio"
+    ],
+    "3": [
+     "Anti-individuazione",
+     "Camminare sull'acqua",
+     "Crescita vegetale",
+     "Dissolvi magie",
+     "Evoca animali",
+     "Fondersi nella pietra",
+     "Luce diurna",
+     "Muro di vento",
+     "Parlare con i vegetali",
+     "Protezione dall'energia",
+     "Respirare sott'acqua",
+     "Rinascita"
+    ],
+    "4": [
+     "Dominare bestie",
+     "Evoca creature boschive",
+     "Libertà di movimento",
+     "Localizza creatura",
+     "Pelle di pietra"
+    ],
+    "5": [
+     "Comunione con la natura",
+     "Ristorare superiore",
+     "Traslazione arborea"
+    ]
+   }
+  },
+  "stregone": {
+   "name": "Stregone",
+   "hit_die": 6,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 4,
+     "prepared": 2,
+     "slots": {
+      "1": 2
+     },
+     "extra": {}
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 4,
+     "prepared": 4,
+     "slots": {
+      "1": 3
+     },
+     "extra": {
+      "Punti stregoneria": "2"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 4,
+     "prepared": 6,
+     "slots": {
+      "1": 4,
+      "2": 2
+     },
+     "extra": {
+      "Punti stregoneria": "3"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 5,
+     "prepared": 7,
+     "slots": {
+      "1": 4,
+      "2": 3
+     },
+     "extra": {
+      "Punti stregoneria": "4"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 5,
+     "prepared": 9,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 2
+     },
+     "extra": {
+      "Punti stregoneria": "5"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 5,
+     "prepared": 10,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3
+     },
+     "extra": {
+      "Punti stregoneria": "6"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 5,
+     "prepared": 11,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 1
+     },
+     "extra": {
+      "Punti stregoneria": "7"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 5,
+     "prepared": 12,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 2
+     },
+     "extra": {
+      "Punti stregoneria": "8"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 5,
+     "prepared": 14,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 1
+     },
+     "extra": {
+      "Punti stregoneria": "9"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 6,
+     "prepared": 15,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2
+     },
+     "extra": {
+      "Punti stregoneria": "10"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 6,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Punti stregoneria": "11"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 6,
+     "prepared": 16,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1
+     },
+     "extra": {
+      "Punti stregoneria": "12"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 6,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Punti stregoneria": "13"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 6,
+     "prepared": 17,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1
+     },
+     "extra": {
+      "Punti stregoneria": "14"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 6,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Punti stregoneria": "15"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 6,
+     "prepared": 18,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1
+     },
+     "extra": {
+      "Punti stregoneria": "16"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 6,
+     "prepared": 19,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Punti stregoneria": "17"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 6,
+     "prepared": 20,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Punti stregoneria": "18"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 6,
+     "prepared": 21,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Punti stregoneria": "19"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 6,
+     "prepared": 22,
+     "slots": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 2,
+      "8": 1,
+      "9": 1
+     },
+     "extra": {
+      "Punti stregoneria": "20"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Incantesimi",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Stregoneria innata",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Fonte di magia",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Metamagia",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse dello stregone",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 5,
+     "name": "Ripristino stregonesco",
+     "subclass": false
+    },
+    {
+     "level": 7,
+     "name": "Stregoneria incarnata",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Apoteosi arcana",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Resilienza draconica",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Incantesimi draconici",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Affinità elementale",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Ali di drago",
+     "subclass": true
+    },
+    {
+     "level": 18,
+     "name": "Seguace draconico",
+     "subclass": true
+    }
+   ],
+   "subclass": "Stregoneria draconica",
+   "spells": {
+    "0": [
+     "Colpo accurato",
+     "Dardo di fuoco",
+     "Elementalismo",
+     "Fiotto acido",
+     "Illusione minore",
+     "Luce",
+     "Luci danzanti",
+     "Mano magica",
+     "Messaggio",
+     "Prestidigitazione",
+     "Raggio di gelo",
+     "Riparare",
+     "Spruzzo velenoso",
+     "Stregoneria esplosiva",
+     "Stretta folgorante",
+     "Tocco gelido"
+    ],
+    "1": [
+     "Armatura magica",
+     "Caduta morbida",
+     "Camuffare se stesso",
+     "Charme su persone",
+     "Coltello di ghiaccio",
+     "Comprensione dei linguaggi",
+     "Dardo incantato",
+     "Globo cromatico",
+     "Immagine silenziosa",
+     "Individuazione del magico",
+     "Mani brucianti",
+     "Nube di nebbia",
+     "Onda tonante",
+     "Raggio di infermità",
+     "Ritirata rapida",
+     "Salto",
+     "Scudo",
+     "Sonno",
+     "Spruzzo colorato",
+     "Unto",
+     "Vita falsata"
+    ],
+    "2": [
+     "Alterare se stesso",
+     "Arma magica",
+     "Blocca persone",
+     "Caratteristica potenziata",
+     "Cecità/sordità",
+     "Folata di vento",
+     "Frantumare",
+     "Immagine speculare",
+     "Individuazione dei pensieri",
+     "Ingrandire/Ridurre",
+     "Invisibilità",
+     "Lama infuocata",
+     "Levitazione",
+     "Movimenti del ragno",
+     "Oscurità",
+     "Passo velato",
+     "Raggio rovente",
+     "Ragnatela",
+     "Scassinare",
+     "Scurovisione",
+     "Sfera infuocata",
+     "Sfocatura",
+     "Soffio del drago",
+     "Suggestione",
+     "Vedere invisibilità"
+    ],
+    "3": [
+     "Camminare sull'acqua",
+     "Chiaroveggenza",
+     "Controincantesimo",
+     "Dissolvi magie",
+     "Forma gassosa",
+     "Fulmine",
+     "Immagine maggiore",
+     "Intermittenza",
+     "Lentezza",
+     "Linguaggi",
+     "Luce diurna",
+     "Nube maleodorante",
+     "Palla di fuoco",
+     "Paura",
+     "Protezione dall'energia",
+     "Respirare sott'acqua",
+     "Tempesta di nevischio",
+     "Tocco del vampiro",
+     "Trama ipnotica",
+     "Velocità",
+     "Volare"
+    ],
+    "4": [
+     "Charme sui mostri",
+     "Confusione",
+     "Dominare bestie",
+     "Esilio",
+     "Inaridire",
+     "Invisibilità superiore",
+     "Metamorfosi",
+     "Muro di fuoco",
+     "Pelle di pietra",
+     "Porta dimensionale",
+     "Scudo di fuoco",
+     "Sfera al vetriolo",
+     "Tempesta di ghiaccio"
+    ],
+    "5": [
+     "Animare oggetti",
+     "Blocca mostri",
+     "Cerchio di teletrasporto",
+     "Cono di freddo",
+     "Creazione",
+     "Dominare persone",
+     "Mano arcana",
+     "Muro di pietra",
+     "Nube mortale",
+     "Piaga degli insetti",
+     "Sembrare",
+     "Telecinesi"
+    ],
+    "6": [
+     "Bagliore solare",
+     "Carne in pietra",
+     "Catena di fulmini",
+     "Cerchio di morte",
+     "Disintegrazione",
+     "Globo di invulnerabilità",
+     "Muovere il terreno",
+     "Sfera congelante",
+     "Sguardo penetrante",
+     "Suggestione di massa",
+     "Visione del vero"
+    ],
+    "7": [
+     "Dito della morte",
+     "Forma eterea",
+     "Inversione della gravità",
+     "Palla di fuoco ritardata",
+     "Spostamento planare",
+     "Spruzzo prismatico",
+     "Teletrasporto",
+     "Tempesta di fuoco"
+    ],
+    "8": [
+     "Dominare mostri",
+     "Esplosione solare",
+     "Nube incendiaria",
+     "Parola del potere stordire",
+     "Semipiano",
+     "Terremoto"
+    ],
+    "9": [
+     "Desiderio",
+     "Fermare il tempo",
+     "Parola del potere uccidere",
+     "Portale",
+     "Sciame di meteore"
+    ]
+   }
+  },
+  "warlock": {
+   "name": "Warlock",
+   "hit_die": 8,
+   "levels": [
+    {
+     "level": 1,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 2,
+     "slots": {
+      "1": 1
+     },
+     "extra": {
+      "Suppliche occulte": "1"
+     }
+    },
+    {
+     "level": 2,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 3,
+     "slots": {
+      "1": 2
+     },
+     "extra": {
+      "Suppliche occulte": "3"
+     }
+    },
+    {
+     "level": 3,
+     "proficiency": 2,
+     "cantrips": 2,
+     "prepared": 4,
+     "slots": {
+      "2": 2
+     },
+     "extra": {
+      "Suppliche occulte": "3"
+     }
+    },
+    {
+     "level": 4,
+     "proficiency": 2,
+     "cantrips": 3,
+     "prepared": 5,
+     "slots": {
+      "2": 2
+     },
+     "extra": {
+      "Suppliche occulte": "3"
+     }
+    },
+    {
+     "level": 5,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 6,
+     "slots": {
+      "3": 2
+     },
+     "extra": {
+      "Suppliche occulte": "5"
+     }
+    },
+    {
+     "level": 6,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 7,
+     "slots": {
+      "3": 2
+     },
+     "extra": {
+      "Suppliche occulte": "5"
+     }
+    },
+    {
+     "level": 7,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 8,
+     "slots": {
+      "4": 2
+     },
+     "extra": {
+      "Suppliche occulte": "6"
+     }
+    },
+    {
+     "level": 8,
+     "proficiency": 3,
+     "cantrips": 3,
+     "prepared": 9,
+     "slots": {
+      "4": 2
+     },
+     "extra": {
+      "Suppliche occulte": "6"
+     }
+    },
+    {
+     "level": 9,
+     "proficiency": 4,
+     "cantrips": 3,
+     "prepared": 10,
+     "slots": {
+      "5": 2
+     },
+     "extra": {
+      "Suppliche occulte": "7"
+     }
+    },
+    {
+     "level": 10,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 10,
+     "slots": {
+      "5": 2
+     },
+     "extra": {
+      "Suppliche occulte": "7"
+     }
+    },
+    {
+     "level": 11,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 11,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "7"
+     }
+    },
+    {
+     "level": 12,
+     "proficiency": 4,
+     "cantrips": 4,
+     "prepared": 11,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "8"
+     }
+    },
+    {
+     "level": 13,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 12,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "8"
+     }
+    },
+    {
+     "level": 14,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 12,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "8"
+     }
+    },
+    {
+     "level": 15,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 13,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "9"
+     }
+    },
+    {
+     "level": 16,
+     "proficiency": 5,
+     "cantrips": 4,
+     "prepared": 13,
+     "slots": {
+      "5": 3
+     },
+     "extra": {
+      "Suppliche occulte": "9"
+     }
+    },
+    {
+     "level": 17,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 14,
+     "slots": {
+      "5": 4
+     },
+     "extra": {
+      "Suppliche occulte": "9"
+     }
+    },
+    {
+     "level": 18,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 14,
+     "slots": {
+      "5": 4
+     },
+     "extra": {
+      "Suppliche occulte": "10"
+     }
+    },
+    {
+     "level": 19,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 15,
+     "slots": {
+      "5": 4
+     },
+     "extra": {
+      "Suppliche occulte": "10"
+     }
+    },
+    {
+     "level": 20,
+     "proficiency": 6,
+     "cantrips": 4,
+     "prepared": 15,
+     "slots": {
+      "5": 4
+     },
+     "extra": {
+      "Suppliche occulte": "10"
+     }
+    }
+   ],
+   "features": [
+    {
+     "level": 1,
+     "name": "Suppliche occulte",
+     "subclass": false
+    },
+    {
+     "level": 1,
+     "name": "Magia del patto",
+     "subclass": false
+    },
+    {
+     "level": 2,
+     "name": "Scaltrezza magica",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Sottoclasse del warlock",
+     "subclass": false
+    },
+    {
+     "level": 4,
+     "name": "Aumento dei punteggi di caratteristica",
+     "subclass": false
+    },
+    {
+     "level": 9,
+     "name": "Contatta patrono",
+     "subclass": false
+    },
+    {
+     "level": 11,
+     "name": "Arcanum mistico",
+     "subclass": false
+    },
+    {
+     "level": 19,
+     "name": "Dono epico",
+     "subclass": false
+    },
+    {
+     "level": 20,
+     "name": "Maestro dell'occulto",
+     "subclass": false
+    },
+    {
+     "level": 3,
+     "name": "Benedizione dell'oscuro",
+     "subclass": true
+    },
+    {
+     "level": 3,
+     "name": "Incantesimi immondi",
+     "subclass": true
+    },
+    {
+     "level": 6,
+     "name": "Fortuna dell'Oscuro",
+     "subclass": true
+    },
+    {
+     "level": 10,
+     "name": "Resilienza immonda",
+     "subclass": true
+    },
+    {
+     "level": 14,
+     "name": "Scagliare all'Inferno",
+     "subclass": true
+    }
+   ],
+   "subclass": "Patrono immondo",
+   "spells": {
+    "0": [
+     "Colpo accurato",
+     "Deflagrazione occulta",
+     "Illusione minore",
+     "Mano magica",
+     "Prestidigitazione",
+     "Spruzzo velenoso",
+     "Tocco gelido"
+    ],
+    "1": [
+     "Anatema",
+     "Charme su persone",
+     "Comprensione dei linguaggi",
+     "Individuazione del magico",
+     "Intimorire infernale",
+     "Parlare con gli animali",
+     "Protezione dal bene e dal male",
+     "Risata incontenibile",
+     "Ritirata rapida",
+     "Scritto illusorio",
+     "Servitore inosservato",
+     "Sortilegio"
+    ],
+    "2": [
+     "Aculeo mentale",
+     "Blocca persone",
+     "Estasiare",
+     "Immagine speculare",
+     "Invisibilità",
+     "Movimenti del ragno",
+     "Oscurità",
+     "Passo velato",
+     "Raggio di affaticamento",
+     "Suggestione"
+    ],
+    "3": [
+     "Cerchio magico",
+     "Controincantesimo",
+     "Dissolvi magie",
+     "Forma gassosa",
+     "Immagine maggiore",
+     "Linguaggi",
+     "Paura",
+     "Rimuovi maledizione",
+     "Tocco del vampiro",
+     "Trama ipnotica",
+     "Volare"
+    ],
+    "4": [
+     "Charme sui mostri",
+     "Esilio",
+     "Inaridire",
+     "Porta dimensionale",
+     "Terreno illusorio"
+    ],
+    "5": [
+     "Blocca mostri",
+     "Cerchio di teletrasporto",
+     "Contattare altri piani",
+     "Fuorviare",
+     "Legame planare",
+     "Scrutare",
+     "Sogno"
+    ],
+    "6": [
+     "Cerchio di morte",
+     "Creare non morti",
+     "Sguardo penetrante",
+     "Visione del vero"
+    ],
+    "7": [
+     "Dito della morte",
+     "Forma eterea",
+     "Gabbia di forza",
+     "Spostamento planare"
+    ],
+    "8": [
+     "Disorientare",
+     "Dominare mostri",
+     "Loquacità",
+     "Parola del potere stordire",
+     "Semipiano"
+    ],
+    "9": [
+     "Fatale",
+     "Imprigionare",
+     "Metamorfosi pura",
+     "Parola del potere uccidere",
+     "Portale",
+     "Previsione",
+     "Proiezione astrale"
+    ]
+   }
+  }
+ }
+}

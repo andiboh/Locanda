@@ -13,7 +13,7 @@ import secrets
 from dataclasses import dataclass, field
 
 from app import ranges
-from app import bots as bot_players, campagne, evening_comic, gemini_voice, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
+from app import bots as bot_players, campagne, evening_comic, growth, gemini_voice, moments, scenes, shots, dadi, innkeeper, mappa as mappe, portraits, prologue, seasons, teams as squadre, voce as voce_google
 
 # Lettere senza ambiguita' (niente I, O, L, che si confondono con 1 e 0).
 ALFABETO_CODICI = "ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -230,6 +230,9 @@ class Stanza:
     # in storia. Not saved: they only live while the master is writing.
     turn_system: str | None = None
     master_turn_start: int | None = None
+    # Lines for the diary that wait for the end of the master's turn (the experience
+    # just gained): said before, they would give away what is still being told.
+    turn_news: list = field(default_factory=list)
     # A new place of this turn waits for the end of the turn to be painted (see cambia_scena).
     paint_after_turn: bool = False
     # A fight began in this turn of the master: no dice until the next turn.
@@ -572,6 +575,8 @@ class Stanza:
             "momento": self.momento,
             "weather": self.weather,
             "personaggi": self.personaggi,
+            # Level, experience, slots: worked out from the sheets (app/growth.py).
+            "crescita": {k: growth.view(p) for k, p in self.personaggi.items()},
             "al_tavolo": self.partecipanti,
             "giocatori_attesi": self.giocatori_attesi,
             "master": self.master,

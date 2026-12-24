@@ -167,6 +167,13 @@
           Punti ferita <strong id="pf"></strong>
           <div class="barra"><div id="barra-pf" class="riempimento"></div></div>
         </div>
+        <!-- Level, experience and spell slots: the sums are made by the server (app/growth.py) -->
+        <div id="crescita" class="crescita" hidden>
+          <p><strong id="livello"></strong> <span id="esperienza" class="tenue piccolo"></span></p>
+          <div class="barra barra-pe"><div id="barra-pe" class="riempimento"></div></div>
+          <ul id="slot" class="slot" aria-label="Slot incantesimo"></ul>
+          <button type="button" id="sali-livello" hidden>Sali di livello</button>
+        </div>
       </div>
 
       <div class="pannello numeri" id="numeri" data-schede="scheda"></div>
@@ -228,6 +235,9 @@
     </section>
   </main>
 
+  <!-- Growing a level: what arrives by itself, then the choices of the player (static/level_up.js) -->
+  <dialog id="finestra-livello" class="finestra-livello" aria-labelledby="titolo-livello"></dialog>
+
   <!-- The small TV: the scene 16:9 on the whole screen, the dialogue box at the bottom. -->
   <div id="piccola-tv" class="piccola-tv" hidden>
     <div id="sfondo-piccola-tv" class="sfondo-telefono" aria-hidden="true"></div>
@@ -272,6 +282,7 @@
   <script src="/static/dialogue_box.js"></script>
   <script src="/static/phone_screen.js"></script>
   <script src="/static/microphone.js"></script>
+  <script src="/static/level_up.js"></script>
   <script>
     const codice = codiceDallIndirizzo();
     const parametri = new URLSearchParams(window.location.search);
@@ -942,7 +953,7 @@
           Comic.update(stato, codice);
           phonePortraits = stato.portraits || {};
           if (teamId && !drawTeam(stato)) return;
-          disegnaScheda(stato.personaggi[attivo]);
+          disegnaScheda(stato, attivo);
           disegnaMomento(stato);
           disegnaRacconto(stato);
           disegnaTurno(stato);
@@ -1012,7 +1023,7 @@
       function ridisegna() {
         if (!ultimoStato) return;
         if (teamId && !drawTeam(ultimoStato)) return;
-        disegnaScheda(ultimoStato.personaggi[attivo]);
+        disegnaScheda(ultimoStato, attivo);
         disegnaMomento(ultimoStato);
         disegnaTurno(ultimoStato);
         drawHaltButton(ultimoStato);
@@ -1426,7 +1437,7 @@
           // The roll is for another member: the phone shows their sheet.
           attivo = tiro.personaggio;
           drawTeam(stato);
-          disegnaScheda(stato.personaggi[attivo]);
+          disegnaScheda(stato, attivo);
         }
         if (fase === "chiusa" && tiroRichiesto) mostraRichiesta(tiroRichiesto);
         else if (fase === "rotola" && tiroRichiesto && (tiroRichiesto.tiri_fatti || []).length > fattiAlLancio) {
@@ -1552,6 +1563,7 @@
       return { tipo: "image/jpeg", dati: await read(blob) };
     }
     let myDraft = null, myVersion = null;   // the image just uploaded, waiting for "Tieni"
+    let currentKey = null;
     let currentName = null;      // the character whose sheet is on screen (see disegnaScheda)
     let phonePortraits = {};     // the names that have a portrait image, from the room state
     document.getElementById("cambia-ritratto").addEventListener("click", () => {
@@ -1600,7 +1612,37 @@
       closePortraitUpload("");
     });
 
-    function disegnaScheda(p) {
+    const levelUp = LevelUp.create({ codice, dialog: document.getElementById("finestra-livello") });
+    document.getElementById("sali-livello").addEventListener("click", () => levelUp.open(currentKey));
+
+    // Level, experience bar and spell slots, a dot for each: full if it can still be used.
+    function drawGrowth(stato, key) {
+      const g = stato.crescita?.[key];
+      document.getElementById("crescita").hidden = !g;
+      if (!g) return;
+      document.getElementById("livello").textContent = `Livello ${g.livello}`;
+      document.getElementById("esperienza").textContent = g.pe_a && !g.pronto
+        ? `${g.pe} punti esperienza, il prossimo livello a ${g.pe_a}` : `${g.pe} punti esperienza`;
+      const share = g.pe_a ? (g.pe - g.pe_da) / (g.pe_a - g.pe_da) : 1;
+      document.getElementById("barra-pe").style.width = `${100 * Math.min(1, share)}%`;
+      document.getElementById("slot").replaceChildren(...Object.entries(g.slot).map(([level, s]) => {
+        const li = document.createElement("li");
+        const left = s.totali - s.usati;
+        li.textContent = `Slot di livello ${level} ${"●".repeat(left)}${"○".repeat(s.usati)}`;
+        li.setAttribute("aria-label", `Slot di livello ${level}: ${left} su ${s.totali}`);
+        return li;
+      }));
+      const button = document.getElementById("sali-livello");
+      const fighting = (stato.nemici || []).length > 0;
+      button.hidden = !g.pronto;
+      button.disabled = fighting;
+      button.textContent = fighting ? "Sali di livello (dopo il combattimento)" : "Sali di livello";
+    }
+
+    function disegnaScheda(stato, key) {
+      const p = stato.personaggi[key];
+      currentKey = key;
+      drawGrowth(stato, key);
       document.getElementById("nome").textContent = p.nome;
       // The portrait next to the name: redrawn only when it changes.
       const portraitBox = document.getElementById("mio-ritratto-immagine");

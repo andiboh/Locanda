@@ -25,14 +25,15 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from app import cues as stage, evening_comic, moments, scenes, shots
-from app import battle_maps, bots, campagne, creazione, dadi, innkeeper, mappa as mappe, prologue, teams as squadre
+from app import battle_maps, bots, campagne, creazione, dadi, growth, innkeeper, mappa as mappe, prologue, rulebook
+from app import teams as squadre
 from app.story_stream import LiveStory
 from app.stanze import Stanza, TiroAnnullato
 
 log = logging.getLogger("locanda.master")
 
 EFFORT = os.environ.get("LOCANDA_EFFORT", "medium")
-MAX_GIRI_STRUMENTI = 10
+MAX_GIRI_STRUMENTI = 14  # it was ten before the manual: looking a rule up is a call too
 
 # Le modalita' del master, scelte all'inizio della partita. "umano" non chiama
 # nessun modello: racconta uno di voi, e costa zero.
@@ -171,6 +172,27 @@ turno in cui chiami aggiungi_nemici non si tirano dadi: l'iniziativa arriva nel 
 immagine e una barra dei punti ferita. Quando un nemico subisce danni usa ferisci_nemico, \
 anche per il dardo incantato e gli altri incantesimi. Quando il combattimento finisce (nemici \
 sconfitti, in fuga o convinti) usa togli_nemici. I punti ferita dei nemici sono nello stato.
+- Il manuale: hai le regole ufficiali di D&D 2024 in schede, con consulta_manuale. Aprilo quando \
+un numero o un effetto conta e non ne sei certo: un incantesimo appena lanciato, una condizione, \
+una regola che cambia l'esito, un oggetto magico. Non aprirlo per quello che sai gia' o che non \
+cambia la scena, e non leggerlo mai ad alta voce: usalo e racconta. Se servono piu' schede \
+chiedile tutte insieme. Se il manuale e la storia di questa campagna non vanno d'accordo, vince \
+la storia.
+- I mostri: in aggiungi_nemici scrivi in scheda il nome del mostro del manuale piu' vicino (un \
+"ladro del porto" puo' usare Bandito): punti ferita, classe armatura, velocita' ed esperienza \
+arrivano da li', e la risposta ti da' i suoi attacchi veri. Il nome in scena resta quello della \
+tua storia. Se la storia da' gia' i numeri di un nemico valgono quelli: scrivili in pf.
+- Il programma tiene i conti, tu no: esperienza, livelli, slot incantesimo, oro e bottino. A fine \
+scontro togli_nemici da' l'esperienza dei nemici superati; per un traguardo senza combattere \
+(un mistero risolto, un nemico convinto, una promessa mantenuta) usa premia, al massimo uno o due \
+per capitolo; la fine dell'avventura la premia da sola. Quando un personaggio lancia un incantesimo \
+di primo livello o superiore usa usa_slot, prima di raccontarne l'effetto. Per un riposo usa riposo. \
+Per un tesoro trovato usa bottino, per comprare, vendere, consumare o ricevere usa \
+modifica_inventario. Racconta il risultato a parole, senza elencare i conti.
+- La salita di livello la fa il giocatore dal telefono, fuori dai combattimenti: quando lo stato \
+dice che qualcuno puo' salire, dagli un momento di calma nella storia e ricordaglielo. Le righe che \
+cominciano con [Crescita] ti dicono cosa ha imparato: se un privilegio chiede una scelta, chiedila \
+a lui.
 - Non inventare mai un risultato.
 - Nella narrazione non fare conti: di' solo il totale e cosa succede, per esempio "Sedici: la \
 freccia colpisce" oppure "Il topo subisce sette danni". Il dettaglio dei dadi compare gia' sulla TV.
@@ -488,10 +510,17 @@ def strumenti(stanza: Stanza) -> list[dict]:
                             "properties": {
                                 "nome": {"type": "string", "description": "Breve, per esempio: Topo gigante."},
                                 "tipo": {"type": "string", "enum": sorted(TIPI_NEMICO)},
-                                "pf": {"type": "integer", "description": "Punti ferita massimi."},
-                                "velocita": {"type": "integer", "description": "In metri, di solito nove."},
+                                "scheda": {"type": "string", "description": "Il nome del mostro nel manuale, per "
+                                           "esempio: Goblin guerriero. Vuoto se non somiglia a nessuno."},
+                                "pf": {"type": "integer", "description": "Punti ferita massimi. Zero per usare "
+                                       "quelli della scheda."},
+                                "velocita": {"type": "integer", "description": "In metri, di solito nove. Zero per "
+                                             "usare quella della scheda."},
+                                "sfida": {"type": "string", "enum": list(rulebook.progression()["xp_for_challenge"]),
+                                          "description": "Il grado di sfida, che da' l'esperienza. Con una scheda "
+                                          "vale quello della scheda."},
                             },
-                            "required": ["nome", "tipo", "pf", "velocita"],
+                            "required": ["nome", "tipo", "scheda", "pf", "velocita", "sfida"],
                             "additionalProperties": False,
                         },
                     },
@@ -533,9 +562,121 @@ def strumenti(stanza: Stanza) -> list[dict]:
         },
         {
             "name": "togli_nemici",
-            "description": "Toglie tutti i nemici dalla TV quando il combattimento e' finito.",
+            "description": "Toglie tutti i nemici dalla TV quando il combattimento e' finito, e da' "
+            "l'esperienza ai personaggi al tavolo.",
             "strict": True,
-            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "superati": {"type": "boolean",
+                                 "description": "Vero se il gruppo ha superato anche i nemici ancora in piedi "
+                                 "(messi in fuga, convinti, aggirati con astuzia). Falso se e' scappato il "
+                                 "gruppo: contano solo quelli sconfitti."},
+                },
+                "required": ["superati"],
+                "additionalProperties": False,
+            },
+        },
+        # The flat tools from here on are not strict: strict schemas are compiled together, and
+        # too many of them make the API refuse the whole request. A wrong value is only an error
+        # that goes back to the master (see _giri).
+        {
+            "name": "consulta_manuale",
+            "description": "Cerca nel manuale ufficiale (regole di D&D 2024) e restituisce la scheda giusta: "
+            "regole e condizioni, mostri, incantesimi, oggetti magici, equipaggiamento, classi, talenti.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "cerca": {"type": "string", "description": "Una o due parole, come nell'indice di un manuale: "
+                              "afferrato, palla di fuoco, attacchi di opportunita', lupo."},
+                    "tipo": {"type": "string", "enum": [rulebook.ANY, *rulebook.KINDS]},
+                },
+                "required": ["cerca", "tipo"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "premia",
+            "description": "Da' esperienza a tutti i personaggi al tavolo per un traguardo che non e' un "
+            "combattimento. La somma la calcola il programma.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "traguardo": {"type": "string", "enum": list(growth.STEPS)},
+                    "motivo": {"type": "string", "description": "Breve, per esempio: avete scoperto chi suona "
+                               "la campana."},
+                },
+                "required": ["traguardo", "motivo"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "usa_slot",
+            "description": "Segna uno slot incantesimo speso da un personaggio, o recuperato con una sua "
+            "capacita'. Se li ha finiti risponde con un errore: l'incantesimo non parte.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "personaggio": {"type": "string", "enum": chi},
+                    "livello": {"type": "integer", "description": "Il livello dello slot, da uno a nove."},
+                    "azione": {"type": "string", "enum": ["usa", "recupera"]},
+                },
+                "required": ["personaggio", "livello", "azione"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "riposo",
+            "description": "Il gruppo al tavolo riposa. Breve, un'ora: recupera un po' di punti ferita con i "
+            "dadi vita. Lungo, una notte: recupera punti ferita e slot incantesimo.",
+            "input_schema": {
+                "type": "object",
+                "properties": {"tipo": {"type": "string", "enum": ["breve", "lungo"]}},
+                "required": ["tipo"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "bottino",
+            "description": "Il gruppo trova un tesoro: il programma tira le monete d'oro, adatte al livello, e "
+            "le divide. Gli oggetti vanno nell'inventario di chi li prende; un oggetto magico troppo forte "
+            "per il livello viene rifiutato.",
+            "strict": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "monete": {"type": "string", "enum": ["nessuna", *growth.TREASURE]},
+                    "oggetti": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"personaggio": {"type": "string", "enum": chi},
+                                           "nome": {"type": "string"}},
+                            "required": ["personaggio", "nome"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["monete", "oggetti"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "modifica_inventario",
+            "description": "Cambia oro e oggetti di un personaggio quando compra, vende, consuma, regala o "
+            "riceve qualcosa.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "personaggio": {"type": "string", "enum": chi},
+                    "oro": {"type": "integer", "description": "Monete d'oro: negativo se paga, zero se non cambia."},
+                    "aggiungi": {"type": "array", "items": {"type": "string"}},
+                    "togli": {"type": "array", "items": {"type": "string"},
+                              "description": "I nomi come sono nell'inventario."},
+                },
+                "required": ["personaggio", "oro", "aggiungi", "togli"],
+                "additionalProperties": False,
+            },
         },
         {
             "name": "cambia_scena",
@@ -609,6 +750,31 @@ async def roll_or_time_out(stanza: Stanza, attesa, seconds: float, notifica: "No
         return await attesa
 
 
+async def give_xp(stanza: Stanza, amounts: dict[str, int], reason: str, notifica: "Notifica") -> dict:
+    """Gives experience, tells the table and returns what the master must know."""
+    amounts = {k: n for k, n in amounts.items() if n > 0 and k in stanza.personaggi}
+    ready = [stanza.personaggi[k]["nome"] for k, n in amounts.items() if growth.give(stanza.personaggi[k], n)]
+    if amounts:
+        # Usually the same for everybody; different when the levels are.
+        same = len(set(amounts.values())) == 1
+        text = (f"{next(iter(amounts.values()))} punti esperienza a testa" if same else "Punti esperienza: "
+                + ", ".join(f"{stanza.personaggi[k]['nome']} {n}" for k, n in amounts.items()))
+        text += f" ({reason})." if reason else "."
+        if ready:
+            text += f" {' e '.join(ready)}: {'potete' if len(ready) > 1 else 'puoi'} salire di livello dal telefono."
+        entry = {"tipo": "sistema", "autore": "Locanda", "testo": text}
+        if stanza.turn_system is not None:
+            stanza.turn_news.append(entry)  # after the story: see turno_master in app/main.py
+        else:
+            stanza.annota(entry)
+            await notifica({"tipo": "voce", "voce": entry})
+    await notifica({"tipo": "stato", "stato": stanza.stato()})
+    answer = {"esperienza": {stanza.personaggi[k]["nome"]: n for k, n in amounts.items()}}
+    if ready:
+        answer["possono_salire_di_livello"] = ready
+    return answer
+
+
 async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Notifica) -> str:
     """Esegue lo strumento chiesto da Claude e restituisce il risultato come testo."""
     if nome == "chiedi_tiro":
@@ -654,6 +820,7 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
 
     if nome == "aggiungi_nemici":
         presenti = {n["nome"] for n in stanza.nemici}
+        cards, unknown = {}, []
         for nuovo in dati["nemici"]:
             # "Topo gigante", "Topo gigante 2", "Topo gigante 3": nomi sempre diversi.
             base, numero, nome_nemico = nuovo["nome"].strip() or "Nemico", 1, nuovo["nome"].strip() or "Nemico"
@@ -661,11 +828,22 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
                 numero += 1
                 nome_nemico = f"{base} {numero}"
             presenti.add(nome_nemico)
-            pf = max(1, nuovo["pf"])
+            # The numbers of the manual, when the enemy has a card there (app/rulebook.py).
+            card = rulebook.monster(nuovo.get("scheda") or "")
+            if card:
+                cards[card["title"]] = card
+            elif nuovo.get("scheda"):
+                unknown.append(nuovo["scheda"])
+            pf = max(1, nuovo.get("pf") or (card["hp"] if card else 1))
             tipo = nuovo["tipo"] if nuovo["tipo"] in TIPI_NEMICO else "mostro"
-            speed = nuovo.get("velocita") or mappe.VELOCITA_BASE
-            stanza.nemici.append({"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf,
-                                  "velocita": max(0, min(36, int(speed)))})
+            speed = nuovo.get("velocita") or (card["speed"] if card else mappe.VELOCITA_BASE)
+            enemy = {"nome": nome_nemico, "tipo": tipo, "pf": pf, "pf_max": pf,
+                     "velocita": max(0, min(36, int(speed)))}
+            if worth := card["xp"] if card else growth.enemy_xp(nuovo.get("sfida", "")):
+                enemy["pe"] = worth
+            if card:
+                enemy["ca"] = card["ac"]
+            stanza.nemici.append(enemy)
         # Comincia un combattimento: arriva la mappa. Se il gruppo ha caricato le sue
         # mappe, si usano in ordine, una per combattimento; altrimenti si genera.
         if stanza.mappa is None:
@@ -684,6 +862,10 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
             stanza.map_hidden = stanza.turn_based() and stanza.iniziata
         await notifica({"tipo": "stato", "stato": stanza.stato()})
         answer = {"nemici_in_scena": [n["nome"] for n in stanza.nemici]}
+        if cards:
+            answer["schede"] = {title: card["text"] for title, card in cards.items()}
+        if unknown:
+            answer["schede_non_trovate"] = unknown
         if stanza.fight_began_this_turn:
             answer["adesso"] = FIGHT_FIRST_TOLD
         return json.dumps(answer, ensure_ascii=False)
@@ -699,11 +881,65 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
                            "sconfitto": nemico["pf"] == 0})
 
     if nome == "togli_nemici":
+        beaten = [n for n in stanza.nemici if n["pf"] == 0 or dati.get("superati")]
         stanza.nemici = []
         stanza.mappa = None
         stanza.new_fight()
+        table = stanza.chi_al_tavolo()
+        each = sum(n.get("pe", 0) for n in beaten) // max(1, len(table))
+        gained = await give_xp(stanza, {k: each for k in table}, "", notifica)
+        return json.dumps({"nemici_in_scena": [], **gained}, ensure_ascii=False)
+
+    if nome == "consulta_manuale":
+        return rulebook.consult(str(dati["cerca"]), str(dati.get("tipo", rulebook.ANY)))
+
+    if nome == "premia":
+        amounts = {k: growth.reward(stanza.personaggi[k], growth.STEPS[dati["traguardo"]])
+                   for k in stanza.chi_al_tavolo()}
+        return json.dumps(await give_xp(stanza, amounts, str(dati["motivo"]), notifica), ensure_ascii=False)
+
+    if nome == "usa_slot":
+        p = stanza.personaggi[dati["personaggio"]]
+        left = growth.use_slot(p, int(dati["livello"]), give_back=dati.get("azione") == "recupera")
         await notifica({"tipo": "stato", "stato": stanza.stato()})
-        return json.dumps({"nemici_in_scena": []})
+        return json.dumps({"personaggio": p["nome"], "slot_rimasti": {
+            f"livello {lv}": s["totali"] - s["usati"] for lv, s in left.items()}}, ensure_ascii=False)
+
+    if nome == "riposo":
+        if stanza.nemici:
+            raise ValueError("Con i nemici in scena non si riposa.")
+        rested = {stanza.personaggi[k]["nome"]: growth.rest(stanza.personaggi[k], dati["tipo"] == "lungo")
+                  for k in stanza.chi_al_tavolo()}
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps(rested, ensure_ascii=False)
+
+    if nome == "bottino":
+        table = [stanza.personaggi[k] for k in stanza.chi_al_tavolo()]
+        level = max(growth.level_of(p) for p in table)
+        for item in dati["oggetti"]:  # all of them before touching a sheet: one refused, none given
+            growth.check_item(item["nome"], level)
+        total = growth.gold(dati["monete"], level) if dati["monete"] in growth.TREASURE else 0
+        for i, p in enumerate(table):
+            p["oro"] = p.get("oro", 0) + total // len(table) + (1 if i < total % len(table) else 0)
+        for item in dati["oggetti"]:
+            p = stanza.personaggi[item["personaggio"]]
+            p["inventario"] = [*p.get("inventario", []), item["nome"].strip()[:80]]
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"monete_trovate": total, "oro": {p["nome"]: p["oro"] for p in table}}, ensure_ascii=False)
+
+    if nome == "modifica_inventario":
+        p = stanza.personaggi[dati["personaggio"]]
+        purse, bag = p.get("oro", 0) + int(dati["oro"]), list(p.get("inventario", []))
+        if purse < 0:
+            raise ValueError(f"{p['nome']} ha solo {p.get('oro', 0)} monete d'oro.")
+        for thing in dati["togli"]:
+            found = next((x for x in bag if x.lower() == thing.strip().lower()), None)
+            if found is None:
+                raise ValueError(f"{p['nome']} non ha «{thing}». Ha: {', '.join(bag) or 'niente'}.")
+            bag.remove(found)
+        p["oro"], p["inventario"] = purse, bag + [str(x).strip()[:80] for x in dati["aggiungi"] if str(x).strip()]
+        await notifica({"tipo": "stato", "stato": stanza.stato()})
+        return json.dumps({"personaggio": p["nome"], "oro": p["oro"], "inventario": p["inventario"]}, ensure_ascii=False)
 
     if nome == "muovi_nemico":
         if stanza.mappa is None:
@@ -774,8 +1010,11 @@ async def esegui_strumento(stanza: Stanza, nome: str, dati: dict, notifica: Noti
         stanza.fine_in_arrivo = dati.get("titolo") or "Avventura senza titolo"
         if stanza.campagna == campagne.ID_DEMO:
             return json.dumps({"partita_finita": True, "adesso": EPILOGUE_DEMO})
-        return json.dumps({"capitolo_concluso": stanza.fine_in_arrivo, "la_campagna_continua": True,
-                           "adesso": EPILOGUE_CHAPTER})
+        # The end of a chapter is worth experience by itself: the more adventures, the stronger.
+        amounts = {k: growth.reward(stanza.personaggi[k], growth.CHAPTER) for k in stanza.chi_al_tavolo()}
+        gained = await give_xp(stanza, amounts, stanza.fine_in_arrivo, notifica)
+        return json.dumps({"capitolo_concluso": stanza.fine_in_arrivo, "la_campagna_continua": True, **gained,
+                           "adesso": EPILOGUE_CHAPTER}, ensure_ascii=False)
 
     raise ValueError(f"Strumento sconosciuto: {nome}")
 
@@ -800,6 +1039,11 @@ STYLE_FOR_MASTER = {
 }
 
 
+# With more people than this (the big tables, in teams) slots, gold and bags stay out of
+# the state: twenty of them at every turn would cost more than they are worth.
+SHEETS_IN_STATE = 6
+
+
 def stato_per_il_master(stanza: Stanza) -> str:
     # Al tavolo ci sono i personaggi scelti dai telefoni; se ancora nessuno, tutti.
     al_tavolo = [stanza.personaggi[k] for k in stanza.partecipanti if k in stanza.personaggi]
@@ -808,9 +1052,12 @@ def stato_per_il_master(stanza: Stanza) -> str:
              STYLE_FOR_MASTER.get(stanza.story_style, STYLE_FOR_MASTER["variabile"])]
     for p in al_tavolo:
         righe.append(f"{p['nome']}: {p['pf']} punti ferita su {p['pf_max']}.")
+        if len(al_tavolo) <= SHEETS_IN_STATE:
+            righe.append(f"{p['nome']}, risorse: {growth.for_master(p)}")
     for n in stanza.nemici:
         stato = "sconfitto" if n["pf"] == 0 else f"{n['pf']} punti ferita su {n['pf_max']}"
-        righe.append(f"Nemico in scena, {n['nome']}: {stato}.")
+        armor = f", classe armatura {n['ca']}" if n.get("ca") else ""
+        righe.append(f"Nemico in scena, {n['nome']}: {stato}{armor}.")
     own = scenes.own_names(stanza.campagna)
     if own:
         righe.append("Immagini pronte dei luoghi di questa storia (usa questi titoli in cambia_scena "

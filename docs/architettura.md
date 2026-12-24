@@ -393,6 +393,46 @@ regole e ai limiti del livello. Per insegnare il formato di una campagna, le ist
 includono una campagna vera del catalogo come esempio. Le risposte lunghe usano lo
 streaming per tenere viva la connessione, e i lavori indipendenti partono in parallelo.
 
+## Il manuale e la crescita dei personaggi
+
+### Le regole ufficiali, in schede
+
+Il master consulta il **System Reference Document 5.2.1** in italiano, la parte delle regole
+di D&D 2024 pubblicata con licenza CC-BY-4.0 (attribuzione in `app/srd/LICENZA.md`).
+`tools/build_rulebook.py` lo divide una volta sola in 1.885 schede: regole, classi, origini,
+talenti, equipaggiamento, incantesimi, oggetti magici, mostri. Ogni scheda ha titolo, sezione,
+pagina e testo originale, e quando servono i numeri già separati (classe armatura, punti
+ferita, grado di sfida). Il PDF non sta nel repository: serve solo per rifare le schede.
+
+La lettura segue la struttura con cui il PDF è marcato (titoli, paragrafi, tabelle) e non la
+posizione delle parole sulla pagina, che con due colonne e tabelle a tutta pagina non basta.
+
+`app/rulebook.py` cerca per parole, con la radice (lupo, lupi) e una tolleranza agli errori di
+battitura. Non usa embedding: chi cerca conosce il nome di quello che cerca, l'archivio è
+piccolo e sta in memoria, e una ricerca costa pochi millesimi di secondo e nessuna chiamata.
+Il master ci arriva con lo strumento `consulta_manuale`; nelle istruzioni è scritto quando
+aprirlo e quando no, perché ogni consultazione è un giro in più.
+
+### I conti li fa il programma
+
+`app/growth.py` contiene esperienza, livelli, slot incantesimo, riposi e tesori.
+
+- **Nemici.** Il master indica la scheda del mostro più vicino: punti ferita, classe armatura,
+  velocità ed esperienza arrivano dal manuale. A fine scontro l'esperienza si divide tra chi è
+  al tavolo.
+- **Traguardi.** Un mistero risolto vale 1/20, 1/10 o 1/5 della strada verso il livello
+  successivo; la fine di un capitolo 1/3. Il master sceglie la misura, non la cifra. Sono
+  regole della Locanda, come le tabelle delle monete: l'SRD non ne ha.
+- **Salita di livello.** Compare sul telefono quando l'esperienza basta e non si combatte. Il
+  server manda le scelte possibili (caratteristiche, trucchetti, incantesimi) e le ricontrolla
+  quando tornano. La scheda cambia per **differenze**, non si ricalcola da zero: un'arma +1 o un
+  dono del master restano. Il master lo viene a sapere con una riga `[Crescita]`.
+- **Slot, riposi, bottino, inventario.** Ogni spesa passa da uno strumento che può rifiutare:
+  slot finiti, monete che non ci sono, oggetti magici troppo rari per il livello.
+
+Le schede nate prima di questa funzione non hanno campi nuovi: classe e livello si leggono
+dalla descrizione, e la scheda si riscrive solo quando qualcosa cambia davvero.
+
 ## I dati
 
 Ogni campagna è una cartella dentro `campagne/`, che resta sul computer che fa da server
@@ -954,6 +994,9 @@ app/
   seasons.py       i temi stagionali (Natale a dicembre)
   events.py        gli eventi speciali: pagina propria e impostazioni pronte
   gemini_voice.py  la voce di Gemini: narratore, cast dei personaggi, costo
+  rulebook.py      il manuale: ricerca nelle schede delle regole
+  growth.py        esperienza, livelli, slot, riposi, tesori
+  srd/             le schede del System Reference Document 5.2.1 (CC-BY-4.0)
   dadi.py          tiro dei dadi
   voce.py          voce Google Text-to-Speech
   accesso.py       parola d'ordine
@@ -964,6 +1007,7 @@ esempi/
   demo/            l'avventura dimostrativa
   eventi/          un evento di esempio
   pieraldo/        i due ritratti di base di Pieraldo, locandiere e master
+tools/             lo script che divide il manuale in schede (serve pdfplumber)
 lanciatori/        i file .bat e PowerShell che avviano tutto, e l'icona
 tests/             test automatici
 ```

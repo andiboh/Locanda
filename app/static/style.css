@@ -1327,3 +1327,30 @@ body:has(main.tv.con-mappa) .sfondo-scena { filter: blur(6px) brightness(0.45); 
 .tv.con-mappa.vista-riquadro > .mappa-tv, .tv.con-mappa.vista-cinema > .mappa-tv {
   justify-self: stretch; width: 100%; display: flex; align-items: center; justify-content: center; }
 .tv.con-mappa.vista-riquadro > .mappa-tv .svg-mappa, .tv.con-mappa.vista-cinema > .mappa-tv .svg-mappa { width: 100%; height: 100%; max-width: 100%; max-height: 100%; box-shadow: none; }
+
+/* Growing: level, experience and slots on the sheet, and the window with the choices */
+.crescita { display: grid; gap: 0.5em; margin-top: 0.8em; }
+.crescita p { margin: 0; }
+.barra-pe { height: 0.5em; background: var(--bordo); border-radius: 0.3em; overflow: hidden; }
+.barra-pe .riempimento { height: 100%; background: var(--accento); }
+.slot { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2em 1.2em; font-size: 0.85em; }
+.finestra-livello { width: min(34em, 94vw); max-height: 92dvh; overflow-y: auto; padding: 1.1em; box-sizing: border-box;
+  background: var(--pannello); color: var(--testo); border: 2px solid var(--accento); border-radius: 0.8em; }
+.finestra-livello::backdrop { background: rgb(0 0 0 / 0.7); }
+.finestra-livello h1 { margin: 0 0 0.3em; }
+.finestra-livello h2 { margin: 1.1em 0 0.4em; font-size: 1.15em; }
+.finestra-livello .pulsanti { position: sticky; bottom: -1.1em; padding: 0.7em 0; background: var(--pannello); }
+.conta-livello { font-size: 0.75em; opacity: 0.8; }
+.voce-livello { border-bottom: 1px solid var(--bordo); padding: 0.5em 0; }
+.punteggi-livello { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; }
+.punteggi-livello button { display: grid; justify-items: center; padding: 0.5em 0.2em; font-size: 0.9em; }
+.punteggi-livello strong { font-size: 1.5em; }
+.punteggi-livello small { min-height: 1.3em; }
+.punteggi-livello button[aria-pressed="true"] { background: var(--accento); color: var(--su-accento); }
+.scelte-livello { display: grid; gap: 0.4em; }
+.scelte-livello label { display: flex; gap: 0.7em; align-items: flex-start; padding: 0.6em; border: 1px solid var(--bordo); border-radius: 0.5em; }
+.scelte-livello label:has(:checked) { border-color: var(--accento); outline: 1px solid var(--accento); }
+.scelte-livello input { width: 1.3em; height: 1.3em; flex: none; margin-top: 0.1em; }
+.scelte-livello label span { display: grid; gap: 0.2em; }
+.scelte-livello small { opacity: 0.85; }
+.errore-livello:empty { display: none; }

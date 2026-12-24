@@ -225,3 +225,9 @@ Ogni campagna e' una cartella dentro `campagne/`:
 La cartella `campagne/` non va su GitHub: resta solo sul computer che fa da server.
 Contiene anche `fissate.json`, l'elenco delle campagne fissate in cima, e la cartella
 `demo/`, che viene ricopiata da `esempi/demo` ogni volta che la demo riparte.
+
+## Le regole
+
+Quest'opera include materiale tratto dal System Reference Document 5.2.1 ("SRD 5.2.1") di Wizards of the Coast LLC, disponibile all'indirizzo https://www.dndbeyond.com/srd. Il SRD 5.2.1 è concesso in licenza ai sensi della licenza di attribuzione 4.0 Internazionale di Creative Commons, disponibile all'indirizzo https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Il testo è diviso in schede nella cartella `app/srd/`, che il master consulta durante il gioco.
