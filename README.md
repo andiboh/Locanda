@@ -109,7 +109,13 @@ si scrive lo stesso nome in `/personali`. Da quell'indirizzo il resto della Loca
 La pagina `/gestione` raccoglie tutte queste porte: è quella da tenere sul telefono. Da
 `/personali` una bottega si può anche eliminare, scrivendo il nome per conferma.
 Tutto sta in `campagne/_personali/NOME`: per spostarla su un altro computer si copia la cartella.
-La stessa chiave serve al pulsante **Parla** del telefono quando il browser non sa
+
+Bottega dei Volti e botteghe personali possono anche vivere **su un server loro**, senza la
+Locanda: `uvicorn app.shops:app --host 0.0.0.0 --port 8080 --proxy-headers`. Senza
+`LOCANDA_PAROLA_DORDINE` questo server non parte, e `LOCANDA_CAMPAGNE` deve indicare un disco
+che resta dopo un riavvio. Mai tenerlo acceso insieme alla Locanda sulla stessa cartella dei dati.
+
+La chiave di Gemini serve anche al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
 ascolta Gemini per tutti; il modello si cambia con `LOCANDA_MODELLO_ASCOLTO`. Il
 microfono funziona solo da un indirizzo https (il tunnel), non da `http://192.168...`.
@@ -178,6 +184,8 @@ pytest
 ```
 app/
   main.py        server FastAPI: pagine, API e canale WebSocket
+  shops.py       il server con solo le due botteghe, senza la Locanda
+  web.py         cio' che i due server hanno in comune: parola d'ordine, file, immagini, QR
   stanze.py      stanze, stato del gioco e invio dei messaggi agli schermi
   dadi.py        tiro dei dadi, usato anche come strumento del master
   master.py      il master: agente Claude con strumenti e ciclo agentico
@@ -187,7 +195,7 @@ app/
   seasons.py     i temi stagionali
   events.py      gli eventi speciali
   personal_shop.py, personal_routes.py   le botteghe personali, con la memoria dei gusti
-  face_shop.py, face_people.py   la Bottega dei Volti: ritratti per tutti, e il muro di ognuno
+  face_shop.py, face_people.py, face_routes.py   la Bottega dei Volti: ritratti per tutti, e il muro di ognuno
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in

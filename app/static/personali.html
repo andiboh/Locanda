@@ -110,7 +110,7 @@
       if (!field("limit").value) field("limit").value = state.default_limit;
       field("shops").replaceChildren(...state.shops.map(shopBox));
       const missing = [state.possible ? "" : "GEMINI_API_KEY: senza, niente ritratti", state.claude ? "" : "la chiave di Claude: senza, si usano idee pronte e niente si impara"].filter(Boolean);
-      if (missing.length) { warning.textContent = `Nel file .env manca ${missing.join("; e ")}.`; warning.hidden = false; }
+      if (missing.length) { warning.textContent = `Manca ${missing.join("; e ")}: nel file .env, o tra i segreti del server online.`; warning.hidden = false; }
     }
     field("new").addEventListener("submit", (event) => {
       event.preventDefault();

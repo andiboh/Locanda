@@ -29,7 +29,6 @@ import asyncio
 import base64
 import binascii
 import hmac
-import io
 import logging
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,15 +39,14 @@ from dotenv import load_dotenv
 # impostazioni del master sono gia' disponibili quando servono.
 load_dotenv()
 
-import segno
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_people, face_shop, growth, innkeeper, listening, mappa, personal_routes, personal_shop, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce
+from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_routes, growth, innkeeper, listening, mappa, personal_routes, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce, web
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
+from app.web import FileCaricato, avvia_in_sottofondo, image_given, immagine_qr
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_STYLES, STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
 
@@ -59,100 +57,18 @@ MAX_GIOCATORI = 5
 DADI = {"virtuali": "dadi virtuali", "fisici": "dadi veri"}
 
 app = FastAPI(title="La Locanda dei Viandanti")
-app.mount("/static", StaticFiles(directory=CARTELLA_STATIC), name="static")
-
-
-@app.middleware("http")
-async def senza_copie_vecchie(richiesta, chiama):
-    """Il browser deve sempre chiedere al server se una pagina e' cambiata.
-
-    Senza questa intestazione alcuni browser del telefono riusano per giorni la
-    copia salvata di una pagina, e dopo un aggiornamento mostrano il codice vecchio.
-    Con "no-cache" la copia si puo' tenere, ma va ricontrollata ogni volta: se il
-    file non e' cambiato il server risponde in un attimo con "304, non modificato".
-    """
-    risposta = await chiama(richiesta)
-    risposta.headers.setdefault("Cache-Control", "no-cache")
-    return risposta
-@app.middleware("http")
-async def controlla_accesso(richiesta: Request, chiama):
-    """Con la parola d'ordine attiva, ogni richiesta deve avere il gettone.
-
-    Il gettone arriva nel cookie, oppure nell'indirizzo (?chiave=...) quando si
-    entra dal codice QR: in quel caso lo trasformiamo subito in cookie.
-    """
-    percorso = richiesta.url.path
-    if not accesso.attivo() or accesso.libero(percorso):
-        return await chiama(richiesta)
-    dal_qr = richiesta.query_params.get("chiave")
-    if accesso.gettone_valido(richiesta.cookies.get(accesso.NOME_COOKIE)):
-        return await chiama(richiesta)
-    if dal_qr and accesso.gettone_valido(dal_qr):
-        risposta = await chiama(richiesta)
-        imposta_cookie(risposta, richiesta)
-        return risposta
-    if percorso.startswith("/api/"):
-        return JSONResponse({"detail": "Serve la parola d'ordine"}, status_code=401)
-    return RedirectResponse(f"/accesso?dopo={percorso}", status_code=303)
-
-
-# Added last, so it is the first to see a request: before the password too.
-app.add_middleware(personal_routes.OwnAddress)
-
-
-def imposta_cookie(risposta: Response, richiesta: Request) -> None:
-    risposta.set_cookie(
-        accesso.NOME_COOKIE, accesso.gettone(),
-        max_age=365 * 24 * 3600,        # un anno: non si riscrive a ogni serata
-        httponly=True,                  # il JavaScript della pagina non lo puo' leggere
-        samesite="lax",                 # non parte da siti di altri
-        secure=richiesta.url.scheme == "https",
-    )
+web.install(app)
 
 
 locanda = Locanda()
 master = crea_master()
-turni_in_corso: set[asyncio.Task] = set()
 log = logging.getLogger("locanda")
-try:
-    face_shop.recover()
-except (OSError, ValueError, LookupError):
-    # A damaged file of the shop must never stop the Locanda from starting.
-    log.exception("Bottega: una sessione salvata non si legge")
-try:
-    personal_shop.recover()
-except Exception:
-    log.exception("Bottega personale: un archivio salvato non si legge")
-
-
+web.recover_shops()
 # Pagine HTML ---------------------------------------------------------------
 
 @app.get("/")
 def pagina_iniziale():
     return FileResponse(CARTELLA_STATIC / "home.html")
-
-
-@app.get("/accesso")
-def pagina_accesso():
-    return FileResponse(CARTELLA_STATIC / "accesso.html")
-
-
-class Accesso(BaseModel):
-    parola: str
-
-
-@app.post("/api/accesso")
-async def entra(richiesta_accesso: Accesso, richiesta: Request):
-    if not accesso.attivo():
-        return {"ok": True}
-    if not accesso.parola_giusta(richiesta_accesso.parola):
-        # Un secondo di attesa a ogni errore: provare migliaia di parole a caso
-        # diventa lentissimo.
-        await asyncio.sleep(1)
-        raise HTTPException(401, "Parola d'ordine sbagliata")
-    risposta = JSONResponse({"ok": True})
-    imposta_cookie(risposta, richiesta)
-    return risposta
 
 
 @app.get("/tv/{codice}")
@@ -188,25 +104,7 @@ def pixel_page():
     return FileResponse(CARTELLA_STATIC / "pixel.html")
 
 
-@app.get("/bottega")
-def face_shop_host_page():
-    """The Bottega dei Volti (see app/face_shop.py), for whoever runs the evening."""
-    return FileResponse(CARTELLA_STATIC / "bottega.html")
-
-
-@app.get("/bottega/{code}")
-def face_shop_page(code: str):
-    """One session of the shop, for the guests: its code is the only key."""
-    return FileResponse(CARTELLA_STATIC / "bottega-ritratto.html", headers={"Referrer-Policy": "no-referrer"})
-
-
 # API -----------------------------------------------------------------------
-
-class FileCaricato(BaseModel):
-    nome: str = ""
-    tipo: str
-    dati: str  # il contenuto in base64
-
 
 class NuovaCampagna(BaseModel):
     nome: str
@@ -459,21 +357,6 @@ def portrait_key_or_404(key: str) -> str:
     raise HTTPException(status_code=404, detail="Ritratto non trovato")
 
 
-def image_given(file: FileCaricato | None) -> bytes | None:
-    """The bytes of an image sent by a page, checked, or None if there is none."""
-    if file is None:
-        return None
-    if file.tipo not in portraits.EXTENSIONS:
-        raise HTTPException(status_code=400, detail="L'immagine deve essere PNG, JPEG o WebP.")
-    try:
-        image = base64.b64decode(file.dati.split(",")[-1], validate=True)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="L'immagine non si legge.")
-    if len(image) > portraits.MAX_PHOTO_BYTES:
-        raise HTTPException(status_code=400, detail="L'immagine è troppo grande: al massimo sei megabyte.")
-    return image
-
-
 @app.post("/api/stanze/{codice}/ritratti")
 async def make_portrait(codice: str, richiesta: PortraitRequest):
     """Makes a draft portrait: drawn by Google (a few cents) or the image given, as it is.
@@ -601,264 +484,12 @@ def pixel_choose_base(key: str, version: str):
     return {"base": version}
 
 
-# The Bottega dei Volti (see app/face_shop.py) ---------------------------------
-#
-# /api/botteghe is for the host, behind the password; /api/bottega/CODE is for the
-# guests, who only need the code. All of them are "async def" on purpose: they run
-# one at a time in the event loop, so they never write a session together.
-
-class NewFaceShop(BaseModel):
-    name: str = ""
-    limit: float = face_shop.DEFAULT_LIMIT
-
-
-class FaceShopState(BaseModel):
-    open: bool
-
-
-class FaceAnswers(BaseModel):
-    role: str = ""
-    mood: str = ""
-    detail: str = ""
-
-
-class FaceRequest(BaseModel):
-    name: str = ""
-    source: str = "zero"
-    image: FileCaricato | None = None
-    answers: FaceAnswers = FaceAnswers()
-    replaces: str = ""  # the portrait being made again: it goes to the drafts
-
-
-class FaceDraft(BaseModel):
-    draft: bool
-
-
-class FacePerson(BaseModel):
-    """Who uses the device now: a name to say, or the id of somebody already known there."""
-    name: str = ""
-    id: str = ""
-
-
-class NewName(BaseModel):
-    name: str
-
-
-FACE_COOKIE = "bottega_dispositivo"
-
-
-def face_person(request: Request) -> dict:
-    """The person on this device: without a name there is no wall to put a portrait on."""
-    person = face_people.current(request.cookies.get(FACE_COOKIE))
-    if person is None:
-        raise HTTPException(409, "Prima diteci come vi chiamate.")
-    return person
-
-
-def face_shop_or_404(code: str) -> dict:
-    try:
-        return face_shop.read(code)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-
-
-def claude_for_shop(code: str):
-    """Claude's small jobs for the shop, with the economic model, on the bill of the session."""
-    if master is None:
-        return None
-
-    async def ask(instructions: str, request: str, schema: dict) -> dict:
-        bill = SimpleNamespace(costi=costi_vuoti(), codice="bottega")
-        try:
-            return await master.risposta_json(bill, MODELLI["economico"], instructions, request, schema,
-                                              max_tokens=4000, effort="low")
-        finally:
-            face_shop.add_cost(code, bill.costi["dollari"])
-    return ask
-
-
-@app.get("/api/botteghe")
-async def face_shops():
-    return {"theme": seasons.default_theme(),
-            "possible": portraits.api_key() is not None, "claude": master is not None,
-            "default_limit": face_shop.DEFAULT_LIMIT, "max_limit": face_shop.MAX_LIMIT,
-            "sessions": [face_shop.for_host(s) for s in face_shop.sessions()]}
-
-
-@app.post("/api/botteghe")
-async def new_face_shop(request: NewFaceShop):
-    return face_shop.for_host(face_shop.create(request.name, request.limit))
-
-
-@app.post("/api/botteghe/{code}")
-async def open_or_close_face_shop(code: str, request: FaceShopState):
-    face_shop_or_404(code)
-    return face_shop.for_host(face_shop.set_open(code, request.open))
-
-
-@app.get("/api/botteghe/{code}/qr")
-async def face_shop_qr(code: str, request: Request):
-    """The QR of one session. Unlike the one of the TV, it has no key of the Locanda in it."""
-    face_shop_or_404(code)
-    return immagine_qr(rete.indirizzo_per_telefono(request.url.hostname, request.url.port,
-                                                   f"/bottega/{code}", request.url.scheme))
-
-
-@app.get("/api/botteghe/{code}/ritratti")
-async def whole_face_wall(code: str):
-    return {"portraits": face_shop.whole_wall(face_shop_or_404(code))}
-
-
-@app.get("/api/botteghe/{code}/ritratti/{portrait}")
-async def face_image_for_host(code: str, portrait: str):
-    face_shop_or_404(code)
-    return face_file(code, portrait)
-
-
-@app.delete("/api/botteghe/{code}/{portrait}")
-async def remove_face(code: str, portrait: str):
-    try:
-        face_shop.remove(code, portrait)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-    return {"removed": portrait}
-
-
-@app.get("/api/bottega/{code}")
-async def face_shop_status(code: str, request: Request):
-    session = face_shop_or_404(code)
-    device = request.cookies.get(FACE_COOKIE)
-    person = face_people.current(device)
-    return {"theme": seasons.default_theme(), "person": person, "people": face_people.on_device(device),
-            **face_shop.for_guests(session, person and person["id"])}
-
-
-@app.post("/api/bottega/{code}/persona")
-async def who_is_here(code: str, person: FacePerson, request: Request, response: Response):
-    """Somebody says their name, or takes the device back. The device is known by its cookie."""
-    face_shop_or_404(code)
-    device = request.cookies.get(FACE_COOKIE)
-    try:
-        if person.id:
-            face_people.choose(device, person.id)
-        else:
-            device = face_people.enter(device, person.name)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
-    # Set by the server and not by the page: Safari forgets after a week what a page
-    # writes by itself. Renewed at every choice; 400 days is the most a browser allows.
-    response.set_cookie(FACE_COOKIE, device, max_age=400 * 24 * 3600, path="/api/bottega/", httponly=True,
-                        samesite="lax", secure=request.url.scheme == "https")
-    return face_people.current(device)
-
-
-@app.post("/api/bottega/{code}/persona/nome")
-async def rename_face_person(code: str, new: NewName, request: Request):
-    face_shop_or_404(code)
-    person = face_person(request)
-    try:
-        old = face_people.rename(person["id"], new.name)
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
-    face_shop.rename_person(person["id"], old, face_people.clean(new.name))
-    return face_person(request)
-
-
-@app.get("/api/bottega/{code}/domanda")
-async def first_face_question(code: str):
-    face_shop_or_404(code)
-    return face_shop.first_question()
-
-
-@app.post("/api/bottega/{code}/domande")
-async def next_face_questions(code: str, answers: FaceAnswers):
-    session = face_shop_or_404(code)
-    # Claude costs too, if little: closed or out of money, only the ready-made ideas.
-    ask = claude_for_shop(code) if session["open"] and face_shop.portraits_left(session) else None
-    return {"questions": await face_shop.next_questions(answers.role.strip()[:120], ask)}
-
-
-@app.post("/api/bottega/{code}/ritratti")
-async def ask_for_face(code: str, request: FaceRequest, http: Request):
-    """Starts a portrait and answers at once: the phone then looks at the wall until it is ready.
-
-    Drawing takes up to a minute: a request open that long would be lost whenever a
-    phone goes dark, while the wall is still there when it wakes up."""
-    face_shop_or_404(code)
-    person = face_person(http)
-    if request.source not in face_shop.SOURCES:
-        raise HTTPException(422, "Partenza sconosciuta.")
-    image = image_given(request.image) if request.source != "zero" else None
-    if request.source != "zero" and image is None:
-        raise HTTPException(422, "Manca l'immagine da cui partire.")
-    name = face_people.clean(request.name) or person["name"]
-    try:
-        key = face_shop.start(code, name, request.source, person["id"], request.replaces)
-    except portraits.PortraitError as error:
-        raise HTTPException(409, str(error)) from error
-    answers = {k: " ".join(v.split())[:120] for k, v in request.answers.model_dump().items()}
-    avvia_in_sottofondo(face_shop.draw(code, key, name, request.source, answers, image,
-                                       request.image.tipo if image else "", claude_for_shop(code)))
-    return {"id": key}
-
-
-@app.get("/api/bottega/{code}/ritratti/{portrait}")
-async def face_image(code: str, portrait: str, request: Request):
-    """A portrait, for its owner only."""
-    face_shop_or_404(code)
-    person = face_people.current(request.cookies.get(FACE_COOKIE))
-    try:
-        return face_file(face_shop.find(code, portrait, person and person["id"]), portrait)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-
-
-@app.post("/api/bottega/{code}/ritratti/{portrait}/nome")
-async def rename_face(code: str, portrait: str, new: NewName, request: Request):
-    face_shop_or_404(code)
-    name = face_people.clean(new.name)
-    if not name:
-        raise HTTPException(422, "Scrivete un nome.")
-    try:
-        face_shop.change(code, portrait, face_person(request)["id"], name=name)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-    return {"name": name}
-
-
-@app.post("/api/bottega/{code}/ritratti/{portrait}/bozza")
-async def draft_face(code: str, portrait: str, where: FaceDraft, request: Request):
-    """Out of the gallery and into the drafts, or back."""
-    face_shop_or_404(code)
-    try:
-        face_shop.change(code, portrait, face_person(request)["id"], draft=where.draft)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-    return {"draft": where.draft}
-
-
-@app.post("/api/bottega/{code}/ritratti/{portrait}/mio")
-async def claim_face(code: str, portrait: str, request: Request):
-    face_shop_or_404(code)
-    try:
-        face_shop.claim(code, portrait, face_person(request)["id"])
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
-    return {"claimed": portrait}
-
-
-def face_file(code: str, portrait: str) -> FileResponse:
-    found = face_shop.image_file(code, portrait)
-    if found is None:
-        raise HTTPException(404, "Ritratto non trovato")
-    # A portrait never changes: the browser can keep it.
-    return FileResponse(found, headers={"Cache-Control": "private, max-age=86400"})
-
-
-# The personal shops (see app/personal_shop.py). The lambdas look the names up when a
+# The two portrait shops, which can also live on a server of their own (app/shops.py):
+# the Bottega dei Volti and the personal ones. The lambdas look the names up when a
 # request arrives: "master" can change, and the functions are defined further down.
+app.include_router(face_routes.build(
+    claude=lambda: master, background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
+    qr=lambda address: immagine_qr(address), empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
 app.include_router(personal_routes.build(
     claude=lambda: master, background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
     empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
@@ -1418,13 +1049,6 @@ def qr_master(codice: str, richiesta: Request):
     if stanza.master != "umano":
         raise HTTPException(404, "Stasera il master e' Claude.")
     return immagine_qr(indirizzo_telefono(richiesta, stanza, con_chiave=True, master=True))
-
-
-def immagine_qr(indirizzo: str) -> Response:
-    qr = segno.make(indirizzo, error="m")
-    immagine = io.BytesIO()
-    qr.save(immagine, kind="svg", scale=10, border=2, dark="#000", light="#fff", omitsize=True, xmldecl=False)
-    return Response(immagine.getvalue(), media_type="image/svg+xml")
 
 
 def chiave_master_giusta(stanza: Stanza, chiave: str | None) -> bool:
@@ -2273,17 +1897,6 @@ def descrivi(voce: dict) -> str:
 
 
 # Il master ---------------------------------------------------------------
-
-def avvia_in_sottofondo(lavoro) -> None:
-    """Fa partire un lavoro del master in sottofondo.
-
-    Cosi' il canale di chi l'ha chiesto resta libero mentre Claude pensa.
-    Teniamo un riferimento al task, altrimenti Python potrebbe cancellarlo.
-    """
-    task = asyncio.create_task(lavoro)
-    turni_in_corso.add(task)
-    task.add_done_callback(turni_in_corso.discard)
-
 
 async def turno_master(stanza: Stanza) -> None:
     # Un turno alla volta per stanza. Se nel frattempo arrivano altre azioni,
