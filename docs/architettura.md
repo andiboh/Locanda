@@ -783,6 +783,8 @@ stanze e WebSocket, pensato per restare online mentre la Locanda gira sul comput
 - **Una macchina sempre accesa** (`Dockerfile`, `fly.toml`): i ritratti si disegnano dopo aver
   risposto al telefono e restano su un disco permanente, quindi niente spegnimento automatico e
   niente seconda copia. Nell'immagine entra solo il codice: chiavi e dati restano fuori.
+- **Si pubblica da GitHub Actions, a mano e solo da `main`** (`publish-shops.yml`). Il workflow crea
+  l'app se manca, consegna i segreti, pubblica e poi controlla che ci siano una macchina e un disco.
 
 ## La voce
 

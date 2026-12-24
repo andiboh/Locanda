@@ -1,4 +1,4 @@
-# The portrait shops on Fly.io. First time: the app and its secrets, then
+# The portrait shops on Fly.io, published by .github/workflows/publish-shops.yml, or by hand:
 #   fly deploy --ha=false
 # --ha=false because the data are on one disk, which only one machine can use.
 # Secrets, never in this file: LOCANDA_PAROLA_DORDINE, LOCANDA_SEGRETO,
