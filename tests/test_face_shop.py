@@ -272,3 +272,29 @@ def test_portraits_from_before_the_names_can_be_claimed_once(client, google):
     say(client, code, "Franco")
     assert shop(client, code)["unclaimed"] == []
     assert client.post(f"/api/bottega/{code}/ritratti/{key}/mio").status_code == 404
+
+
+def test_drafts_and_new_attempts(client, google):
+    code = new(client)
+    drafts = lambda: {p["id"]: p["draft"] for p in shop(client, code)["portraits"]}
+    first = order(client, code).json()["id"]
+    wait(client, code, first)
+    assert drafts() == {first: False}
+    for draft in (True, False):
+        assert client.post(f"/api/bottega/{code}/ritratti/{first}/bozza", json={"draft": draft}).json() == {"draft": draft}
+        assert drafts() == {first: draft}
+
+    # Made again, but Google fails: the old one keeps its place. Then it works, and it steps aside.
+    google.answers.append(httpx.Response(500, json={}))
+    lost = order(client, code, replaces=first).json()["id"]
+    assert wait(client, code, lost)["state"] == "failed" and drafts()[first] is False
+    second = order(client, code, replaces=first).json()["id"]
+    wait(client, code, second)
+    assert drafts()[first] is True and drafts()[second] is False
+
+    # Nobody moves the portraits of somebody else, not even by "making them again".
+    say(client, code, "Franco")
+    assert client.post(f"/api/bottega/{code}/ritratti/{second}/bozza", json={"draft": True}).status_code == 404
+    assert wait(client, code, order(client, code, replaces=second).json()["id"])["state"] == "ready"
+    say(client, code, "Andrea")
+    assert drafts()[second] is False

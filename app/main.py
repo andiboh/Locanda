@@ -627,6 +627,11 @@ class FaceRequest(BaseModel):
     source: str = "zero"
     image: FileCaricato | None = None
     answers: FaceAnswers = FaceAnswers()
+    replaces: str = ""  # the portrait being made again: it goes to the drafts
+
+
+class FaceDraft(BaseModel):
+    draft: bool
 
 
 class FacePerson(BaseModel):
@@ -790,7 +795,7 @@ async def ask_for_face(code: str, request: FaceRequest, http: Request):
         raise HTTPException(422, "Manca l'immagine da cui partire.")
     name = face_people.clean(request.name) or person["name"]
     try:
-        key = face_shop.start(code, name, request.source, person["id"])
+        key = face_shop.start(code, name, request.source, person["id"], request.replaces)
     except portraits.PortraitError as error:
         raise HTTPException(409, str(error)) from error
     answers = {k: " ".join(v.split())[:120] for k, v in request.answers.model_dump().items()}
@@ -817,10 +822,21 @@ async def rename_face(code: str, portrait: str, new: NewName, request: Request):
     if not name:
         raise HTTPException(422, "Scrivete un nome.")
     try:
-        face_shop.rename_portrait(code, portrait, face_person(request)["id"], name)
+        face_shop.change(code, portrait, face_person(request)["id"], name=name)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     return {"name": name}
+
+
+@app.post("/api/bottega/{code}/ritratti/{portrait}/bozza")
+async def draft_face(code: str, portrait: str, where: FaceDraft, request: Request):
+    """Out of the gallery and into the drafts, or back."""
+    face_shop_or_404(code)
+    try:
+        face_shop.change(code, portrait, face_person(request)["id"], draft=where.draft)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    return {"draft": where.draft}
 
 
 @app.post("/api/bottega/{code}/ritratti/{portrait}/mio")

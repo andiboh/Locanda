@@ -44,7 +44,7 @@
 
     // One portrait being made on this phone. The photo lives only here, in the
     // memory of the page, until it is sent.
-    const blank = () => ({ name: "", source: "zero", image: null, answers: {}, questions: [] });
+    const blank = () => ({ name: "", source: "zero", image: null, answers: {}, questions: [], replaces: "" });
     let order = blank();
     let status = null;     // the last answer of the server: wall, money left
     let mine = null;       // the portrait this phone is waiting for
@@ -179,10 +179,12 @@
     function place() {
       const known = Boolean(status?.person);
       const canDraw = known && status.open && status.possible && status.left > 0;
+      const drafts = known ? inDrafts().length : 0;
       document.getElementById("entrance").replaceChildren(...(!known ? [] : walking
         ? [plain("Cambia persona", askWho), canDraw ? Object.assign(button("+ Nuovo ritratto", fresh), { className: "nuovo" }) : ""]
         : [Object.assign(plain("‹ Torna alla galleria", gallery), { style: "margin-left: 0" })]));
-      document.getElementById("who").replaceChildren(...(known && walking ? [plain("Cambia nome", changeName)] : []));
+      document.getElementById("who").replaceChildren(...(known && walking ? [plain("Cambia nome", changeName),
+        drafts ? Object.assign(plain(`Bozze (${drafts})`, showDrafts), { id: "drafts" }) : ""] : []));
       document.querySelector("header").classList.toggle("al-lavoro", known && !walking);
       stage.hidden = walking;
       document.getElementById("gallery").hidden = !walking;
@@ -205,11 +207,29 @@
       drawWall();
       steps();
     }
+    const inDrafts = () => status.portraits.filter((p) => p.draft && p.state === "ready");
+
+    // What is not good enough for the gallery, but too good to throw away.
+    function showDrafts() {
+      const found = inDrafts();
+      if (!found.length) return void gallery();
+      show(make("h2", { textContent: "Le bozze" }),
+        make("p", { className: "tenue", textContent: "Quello che non è in galleria. Toccate un ritratto per salvarlo o rimetterlo al suo posto." }),
+        make("div", { className: "muro" }, ...found.map((p) =>
+          make("button", { type: "button", onclick: () => view(p) }, card(p)))));
+    }
+
+    async function move(p, draft) {
+      p.draft = (await call(`/ritratti/${p.id}/bozza`, { draft })).draft;
+      await refresh();
+    }
+
     const fresh = () => { order = blank(); start(); };
 
     // The screens --------------------------------------------------------------
     function start() {
       mine = null;
+      order.replaces = ""; // from here on it is another character
       if (!status.person) return void askWho();
       if (obstacle()) return void gallery();
 
@@ -312,7 +332,7 @@
         make("h2", { textContent: "Il pittore è al lavoro" }),
         make("p", { textContent: "Ci vuole meno di un minuto, un po' di più se c'è fila." })));
       try {
-        const { id } = await call("/ritratti", { name: order.name, source: order.source, answers: order.answers,
+        const { id } = await call("/ritratti", { name: order.name, source: order.source, answers: order.answers, replaces: order.replaces,
           image: order.image ? { tipo: "image/jpeg", dati: order.image } : null });
         if (here !== screen) return;
         mine = id;
@@ -355,6 +375,7 @@
 
     // The big card with its two ways to keep it. Both pictures are prepared at once:
     // a phone opens the share sheet only right after a touch, with no work in between.
+    // `others` are the other buttons: [text, action], and an error of theirs is shown here.
     function openCard(p, ...others) {
       const big = card(p, true);
       const problem = make("p", { className: "errore" });
@@ -384,14 +405,18 @@
       // The card must be on the page before its colours and letters can be read.
       setTimeout(() => Object.keys(pictures).forEach(prepare));
       return [big, make("div", { className: "riga-volto" }, button("Salva la cartolina", keep("cartolina")),
-        button("Solo il ritratto", keep("ritratto"), true)), problem, make("div", { className: "riga-volto" }, ...others)];
+        button("Solo il ritratto", keep("ritratto"), true)), problem, make("div", { className: "riga-volto" }, ...others.map(([text, action]) => button(text, async () => {
+          problem.textContent = "";
+          try { await action(); } catch (error) { problem.textContent = error.message; }
+        }, true)))];
     }
 
     function result(p) {
       mine = null;
-      show(...openCard(p, button("Rifallo", draw, true),
-        button("Un altro ritratto", fresh, true),
-        button("Tocca a un altro", askWho, true)));
+      show(order.replaces ? make("p", { textContent: "La versione di prima è nelle bozze.", style: "text-align: center" }) : null,
+        ...openCard(p, ["Rifallo", () => { order.replaces = p.id; return draw(); }],
+          ["Nelle bozze", async () => { await move(p, true); gallery(); }],
+          ["Un altro ritratto", fresh], ["Tocca a un altro", askWho]));
     }
 
     function renamePortrait(p) {
@@ -399,14 +424,22 @@
         nameForm("Che nome scriviamo sotto il ritratto?", p.name, "Cambia nome", async (name) => {
           p.name = (await call(`/ritratti/${p.id}/nome`, { name })).name;
           await refresh();
+          if (p.draft) showDrafts();
           view(p);
         }),
         make("div", { className: "riga-volto", style: "margin-top: 0.7em" }, button("Indietro", () => view(p), true))));
     }
 
     function view(p, isMine = true) {
-      const close = button("Chiudi", () => viewer.close(), true);
-      if (isMine) viewer.replaceChildren(...openCard(p, button("Cambia nome", () => renamePortrait(p), true), close));
+      const close = Object.assign(button("×", () => viewer.close(), true), { className: "secondario chiudi" });
+      close.setAttribute("aria-label", "Chiudi");
+      if (isMine) viewer.replaceChildren(...openCard(p,
+        [p.draft ? "Rimetti in galleria" : "Nelle bozze", async () => {
+          await move(p, !p.draft);
+          viewer.close();
+          if (!walking) showDrafts();
+        }],
+        ["Cambia nome", () => renamePortrait(p)]), close);
       else {
         const problem = make("p", { className: "errore" });
         problem.setAttribute("role", "alert");
@@ -416,7 +449,7 @@
             await refresh();
             view(p);
           } catch (error) { problem.textContent = error.message; }
-        }), close), problem);
+        })), problem, close);
       }
       if (!viewer.open) viewer.showModal();
     }
@@ -439,12 +472,12 @@
       const now = JSON.stringify([status.portraits, status.unclaimed, status.person, obstacle()]);
       if (now === drawnWall) return;
       drawnWall = now;
-      const paintings = status.portraits.filter((p) => p.state !== "failed").map(painting);
+      const paintings = status.portraits.filter((p) => p.state !== "failed" && !p.draft).map(painting);
       if (!paintings.length && !obstacle()) {
         paintings.push(make("button", { type: "button", className: "opera", onclick: fresh },
           make("span", { className: "cornice" }, make("span", { className: "in-arrivo", textContent: "+" })),
-          make("span", { className: "targa" }, make("strong", { textContent: "La prima cornice è vuota" }),
-            make("span", { textContent: "Toccatela per il primo ritratto" }))));
+          make("span", { className: "targa" }, make("strong", { textContent: inDrafts().length ? "La galleria è vuota" : "La prima cornice è vuota" }),
+            make("span", { textContent: "Toccatela per un nuovo ritratto" }))));
       }
       const where = wall.scrollLeft; // a new name under a portrait must not send people back to the first
       wall.replaceChildren(...paintings);

@@ -169,7 +169,8 @@ def add_cost(code: str, amount: float) -> None:
 
 def _wall(portraits_found: list[tuple[str, dict]]) -> list[dict]:
     """The portraits as the pages need them, newest first."""
-    return [{"id": key, **{k: p.get(k, "") for k in ("name", "title", "line", "state", "error")}}
+    return [{"id": key, **{k: p.get(k, "") for k in ("name", "title", "line", "state", "error")},
+             "draft": p.get("draft", False)}
             for key, p in sorted(portraits_found, key=lambda item: int(item[0]), reverse=True)]
 
 
@@ -206,11 +207,12 @@ def claim(code: str, portrait: str, person: str) -> None:
     write(session)
 
 
-def rename_portrait(code: str, portrait: str, person: str, name: str) -> None:
+def change(code: str, portrait: str, person: str, **changes) -> None:
+    """A new name, or in and out of the drafts: only for the owner, whatever the session of the portrait."""
     session = read(find(code, portrait, person))
     if session["portraits"][portrait].get("person") != person:
         raise LookupError("Ritratto non trovato.")
-    session["portraits"][portrait]["name"] = name
+    session["portraits"][portrait].update(changes)
     write(session)
 
 
@@ -374,11 +376,12 @@ def _turn() -> asyncio.Semaphore:
     return _drawing[loop]
 
 
-def start(code: str, name: str, source: str, person: str) -> str:
+def start(code: str, name: str, source: str, person: str, replaces: str = "") -> str:
     """Takes a place on the wall and its cost, before anything is paid for.
 
     The cost is set aside first and given back if nothing was drawn: this way ten
-    phones pressing together cannot pass the limit, and neither can a restart."""
+    phones pressing together cannot pass the limit, and neither can a restart.
+    `replaces` is the portrait this one is a new attempt of: see set_aside."""
     session = read(code)
     if not session["open"]:
         raise PortraitError("La bottega è chiusa per stasera.")
@@ -392,7 +395,7 @@ def start(code: str, name: str, source: str, person: str) -> str:
     while key in session["portraits"]:
         key = str(int(key) + 1)
     session["portraits"][key] = {"name": name, "person": person, "title": "", "line": "", "source": source,
-                                 "state": WAITING, "error": ""}
+                                 "state": WAITING, "error": "", "replaces": replaces}
     session["spent"] = round(session["spent"] + portrait_cost(), 6)
     write(session)
     return key
@@ -405,6 +408,18 @@ def finish(code: str, key: str, changes: dict, refund: bool = False) -> None:
     if key in session["portraits"]:  # the host may have removed it in the meantime
         session["portraits"][key].update(changes)
     write(session)
+
+
+def set_aside(code: str, key: str) -> None:
+    """The version a new portrait takes the place of goes to the drafts, now that the new one is there.
+
+    Not before: if the new attempt fails, the old one is still in the gallery."""
+    portrait = read(code)["portraits"].get(key, {})
+    if portrait.get("replaces"):
+        try:
+            change(code, portrait["replaces"], portrait["person"], draft=True)
+        except LookupError:
+            pass  # removed by the host, or never theirs
 
 
 def may_be_billed(error: BaseException) -> bool:
@@ -438,6 +453,7 @@ async def draw(code: str, key: str, name: str, source: str, answers: dict[str, s
             return  # removed while it was being drawn: paid for, but not wanted
         (folder(code) / f"{key}{portraits.EXTENSIONS.get(mime, '.png')}").write_bytes(picture)
         finish(code, key, {"state": READY, "title": card["title"], "line": card["line"]})
+        set_aside(code, key)
     except PortraitError as error:
         finish(code, key, {"state": FAILED, "error": str(error)}, refund=not may_be_billed(error))
     except Exception:
