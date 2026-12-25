@@ -734,7 +734,9 @@ un test controlla che resti così.
   giorno cercherà immagini da riusare. `/api/viandante/pacchetto` ne fa uno ZIP.
 - **Niente si perde.** Gli originali restano intatti e le versioni si mettono da parte, non si
   cancellano: rifare il ritaglio non costa niente, rifare l'immagine sì.
-- **Limite di spesa mensile**, con l'accantonamento preventivo già usato nella Bottega.
+- **Limite di spesa mensile**, con l'accantonamento preventivo già usato nella Bottega. Quando
+  Google risponde senza immagine, il motivo si mostra e si salva con la versione (`reason`); se è
+  uno di quelli che Google fa pagare, il tentativo resta contato.
 - **Si inventa rispondendo a domande** (`questions.py`). Una domanda alla volta con una proposta già
   scritta: si accetta, se ne chiede un'altra o si risponde a parole proprie. Le domande pronte
   (`static/questions.json`) compaiono subito; intanto il modello economico di Claude ne prepara

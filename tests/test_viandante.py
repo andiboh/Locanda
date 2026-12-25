@@ -264,6 +264,26 @@ def test_the_money_comes_back_only_if_nothing_was_painted(client, google):
     assert archive.left() < archive.DEFAULT_LIMIT
 
 
+@pytest.mark.parametrize("payload,shown,counted", [
+    ({"candidates": [{"finishReason": "MAX_TOKENS"}]}, "finito lo spazio", True),
+    ({"candidates": [{"finishReason": "IMAGE_SAFETY", "finishMessage": "Unable to show"}]}, "filtro di sicurezza", False),
+    ({"promptFeedback": {"blockReason": "OTHER"}}, "filtro di sicurezza", False),
+    ({"candidates": [{"finishReason": "IMAGE_RECITATION"}]}, "somigliava troppo", False),
+    ({"candidates": [{"finishReason": "NO_IMAGE", "content": {"parts": [{"text": "Mi dispiace"}]}}]}, "Riprova", False),
+    ({}, "nessun motivo", False)])
+def test_the_page_says_why_there_is_no_picture(client, google, payload, shown, counted):
+    key = client.post("/api/viandante/pronti", json={"name": "Andiboh"}).json()["key"]
+    before = archive.left()
+    google.answers.append(httpx.Response(200, json=payload))
+    made = next(iter(paint(client, key, ["riposo"])["versions"].values()))
+    assert made["state"] == "failed" and shown in made["error"]
+    assert (archive.left() < before) == counted == ("è contato" in made["error"] and "non è contato" not in made["error"])
+    if "finishMessage" in str(payload):
+        assert made["reason"] == "IMAGE_SAFETY Unable to show"
+    if "Mi dispiace" in str(payload):
+        assert made["reason"] == "NO_IMAGE Mi dispiace"
+
+
 def test_a_picture_that_cannot_be_cut_is_kept(client, google):
     key = client.post("/api/viandante/pronti", json={"name": "Andiboh"}).json()["key"]
     noisy = encoded(Image.effect_noise((600, 600), 90).convert("RGB"))
