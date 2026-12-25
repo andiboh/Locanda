@@ -397,7 +397,7 @@ function actions(s, id) {
   const inUse = s.in_use[info.part] === id;
   if (view.fixing) {
     const note = el("textarea", { id: "note", maxLength: 600, required: true, value: view.note, oninput: (event) => { view.note = event.target.value; },
-      placeholder: isBase || s.kind === "ambiente" ? "Per esempio: il mantello più chiaro e la spada più corta" : "Per esempio: spada davanti a sé, bastone in alto, ginocchia piegate" });
+      placeholder: isBase || s.kind === "ambiente" ? "Per esempio: il mantello più chiaro e la spada più corta" : "Che cosa tocca terra, dove sono busto, mani e oggetti, quanto è alta la figura rispetto a quando è in piedi" });
     const pose = !isBase && s.kind !== "ambiente";
     // Two different jobs: retouching this picture, or drawing the figure again in another position.
     return el("form", { onsubmit: (event) => {

@@ -5,7 +5,7 @@ import base64
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.viandante import archive, bridge, cutout, mannequin, rules
+from app.viandante import archive, bridge, cutout, rules, sheet
 from app.viandante.bridge import FactoryError
 
 log = logging.getLogger("locanda.viandante")
@@ -114,12 +114,8 @@ def request(subject: dict, version: str) -> list[dict]:
                         info["note"], size)
     parts = [{"text": text}]
     if new_pose:
-        guide = rules.guide_of(subject, part)
-        if guide:  # before the sheet: it is the picture to paint over
-            colour = tuple(bytes.fromhex(rules.KEYS[subject["key_colour"]][-6:]))
-            parts.append(_drawn(mannequin.guide(guide, colour, size)))
         ready = archive.ready(subject["key"], first).read_bytes()
-        parts.append(_drawn(mannequin.sheet(ready, lying=guide == "a-terra")))
+        parts.append(_drawn(sheet.character_sheet(ready)))
     elif first:
         parts.append(_attached(subject["key"], first))
     if model:

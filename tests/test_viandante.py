@@ -11,11 +11,11 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 import app.main as server
 from app import portraits
-from app.viandante import archive, cutout, mannequin, questions, rules
+from app.viandante import archive, cutout, questions, rules
 from app.viandante.bridge import FactoryError
 
 MAGENTA, GREEN = (246, 8, 238), (12, 240, 20)
@@ -161,13 +161,9 @@ def test_a_pose_starts_from_the_chosen_picture(client, google):
     key, base = with_base(client)
     assert len(google.sent[0]["contents"][0]["parts"]) == 1
     subject = paint(client, key, ["attacco"])
-    words, guide, sheet = google.sent[1]["contents"][0]["parts"]
-    assert "Turn that mannequin into" in words["text"] and "attacking, caught" in words["text"]
-    # Nothing says how tall it stands or lets it keep the stance of the first picture.
-    assert "#FF00FF" in words["text"] and "upright" not in words["text"]
-    # The mannequin comes first, already on the flat colour: that is the picture to paint over.
-    size = round(archive.read(key)["versions"][base]["height"] * 100 / 1024)
-    assert base64.b64decode(guide["inline_data"]["data"]) == mannequin.guide("attacco", (255, 0, 255), size)
+    words, sheet = google.sent[1]["contents"][0]["parts"]
+    assert "in this body position: In a deep lunge" in words["text"] and "#FF00FF" in words["text"]
+    # Not the picture itself, which would come back retouched: a sheet of another shape.
     assert Image.open(io.BytesIO(base64.b64decode(sheet["inline_data"]["data"]))).size == (1536, 1024)
     made = subject["versions"][subject["in_use"]["attacco"]]
     assert made["base"] == base and not made["outdated"]
@@ -190,7 +186,7 @@ def test_the_model_of_the_style_goes_with_every_picture_but_itself(client, googl
     assert "The first attached picture is only the model of the style" in words["text"]
     assert base64.b64decode(model["inline_data"]["data"]) == archive.original(key, base).read_bytes()
     paint(client, key, ["magia"])
-    assert len(google.sent[-1]["contents"][0]["parts"]) == 3  # the sheet of the base, which is the model already, and the mannequin
+    assert len(google.sent[-1]["contents"][0]["parts"]) == 2  # the sheet of the base, which is the model already
     # Going back to an old style does not make another one.
     assert client.put("/api/viandante/stile", json={"text": rules.FIRST_STYLE}).json()["style"] == "1"
 
@@ -208,7 +204,7 @@ def test_a_gesture_in_ones_own_words_draws_the_pose_again(client, google):
     first = paint(client, key, ["difesa"])["in_use"]["difesa"]
     subject = paint(client, key, [], correct=first, note="spada davanti a sé, bastone in alto", gesture=True)
     parts = google.sent[-1]["contents"][0]["parts"]
-    assert "new body position: spada davanti a sé, bastone in alto." in parts[0]["text"] and len(parts) == 2  # no mannequin
+    assert "in this body position: spada davanti a sé, bastone in alto." in parts[0]["text"] and len(parts) == 2
     made = subject["versions"][subject["in_use"]["difesa"]]
     assert made["base"] == base and "corrects" not in made
     paint(client, key, ["difesa"])  # it is remembered
@@ -217,35 +213,13 @@ def test_a_gesture_in_ones_own_words_draws_the_pose_again(client, google):
     assert client.post(f"/api/viandante/soggetti/{key}/dipingi", json=refused).status_code == 409
 
 
-def test_subjects_of_the_first_version_get_the_better_words():
+def test_subjects_of_earlier_versions_get_the_better_words():
     subject = archive.start_with("Andiboh")
-    subject["parts"]["a-terra"]["words"] = "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood"
-    assert "lying flat" in rules.pose_words(subject, "a-terra") and rules.guide_of(subject, "a-terra") == "a-terra"
+    for old in ("defeated and exhausted: down on the ground, eyes closed", "defeated, lying on the ground on one side: "):
+        subject["parts"]["a-terra"]["words"] = old
+        assert rules.pose_words(subject, "a-terra").startswith("Kneeling")
     subject["parts"]["a-terra"]["words"] = "sleeping in a hammock"  # someone's own words are not touched
-    assert rules.pose_words(subject, "a-terra") == "sleeping in a hammock" and rules.guide_of(subject, "a-terra") is None
-
-
-def test_there_is_a_mannequin_for_every_pose():
-    assert set(mannequin.POSES) >= set(rules.parts_of("personaggio")) - {"riposo"}
-    for pose in mannequin.POSES:
-        for size in (50, 90):  # whole, with some room around, whatever the size of the figure
-            seen = ImageChops.difference(Image.open(io.BytesIO(mannequin.guide(pose, MAGENTA, size))),
-                                         Image.new("RGB", (1024, 1024), MAGENTA)).getbbox()
-            assert min(seen[0], seen[1], 1024 - seen[2], 1024 - seen[3]) > 8
-
-
-@pytest.mark.parametrize("gesture,guide", [
-    ("In ginocchio, stanco", "in-ginocchio"), ("seduto su un sasso", "seduto"), ("ginocchia piegate, spada in alto", None)])
-def test_some_gestures_in_words_have_a_mannequin_too(gesture, guide):
-    subject = archive.start_with("Andiboh")
-    subject["parts"]["a-terra"]["gesture"] = gesture
-    assert rules.guide_of(subject, "a-terra") == guide
-
-
-def test_the_figure_lies_down_on_the_sheet_too():
-    image = Image.new("RGBA", (100, 400), SKIN + (255,))
-    standing, lying = (Image.open(io.BytesIO(mannequin.sheet(encoded(image, "WEBP"), lying))) for lying in (False, True))
-    assert standing.getpixel((370, 60)) != standing.getpixel((5, 5)) and lying.getpixel((370, 60)) == lying.getpixel((5, 5))
+    assert rules.pose_words(subject, "a-terra") == "sleeping in a hammock"
 
 
 def test_a_model_that_cannot_think_harder_is_asked_again(client, google):
