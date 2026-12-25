@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.viandante import archive, bridge, painter, rules
+from app.viandante import archive, bridge, painter, questions, rules
 from app.viandante.bridge import FactoryError
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -75,6 +75,24 @@ class Limit(BaseModel):
     limit: float
 
 
+class Answer(BaseModel):
+    topic: str
+    question: str
+    answer: str
+
+
+class Question(BaseModel):
+    topic: str
+    question: str
+
+
+class Inventing(BaseModel):
+    kind: str
+    answers: list[Answer] = Field(default=[], max_length=questions.MAX_ANSWERS)
+    seen: list[str] = Field(default=[], max_length=300)
+    again: Question | None = None  # only new ideas for this question
+
+
 async def _answer_errors():
     """What goes wrong on purpose in the factory, as an answer the page can show."""
     try:
@@ -85,13 +103,17 @@ async def _answer_errors():
         raise HTTPException(404, str(error)) from error
 
 
-def build(background: Callable[[Awaitable], None], read_image: Callable[[Picture | None], bytes | None]) -> APIRouter:
+def build(background: Callable[[Awaitable], None], read_image: Callable[[Picture | None], bytes | None],
+          claude: Callable[[], object | None], empty_bill: Callable[[], dict], economic_model: str) -> APIRouter:
     router = APIRouter()
     api = APIRouter(prefix="/api/viandante", dependencies=[Depends(_answer_errors)])
 
+    # The browser asks each time if the page changed: after an update a phone sees the new one.
+    fresh = {"Cache-Control": "no-cache"}
+
     @router.get("/viandante")
     def factory_page():
-        return FileResponse(STATIC / "factory.html")
+        return FileResponse(STATIC / "factory.html", headers=fresh)
 
     @router.get("/viandante/static/{name}")
     def factory_static(name: str):
@@ -99,7 +121,11 @@ def build(background: Callable[[Awaitable], None], read_image: Callable[[Picture
         # A name with no path in it, and a file that is there: nothing else leaves the folder.
         if found.parent != STATIC or not found.is_file():
             raise HTTPException(404, "File non trovato")
-        return FileResponse(found)
+        return FileResponse(found, headers=fresh)
+
+    def words() -> questions.Ask | None:
+        """Claude for the small jobs of writing, if there is one, on the bill of the factory."""
+        return bridge.writer(claude(), empty_bill, economic_model, lambda dollars: archive.spend(dollars * archive.MARGIN))
 
     def state() -> dict:
         data = archive.factory()
@@ -131,6 +157,16 @@ def build(background: Callable[[Awaitable], None], read_image: Callable[[Picture
     async def change_limit(limit: Limit):
         archive.set_limit(limit.limit)
         return state()
+
+    @api.post("/domande")
+    async def more_questions(wanted: Inventing):
+        """Questions that fit the answers so far. Empty without Claude: the page has its own."""
+        data = wanted.model_dump()
+        return {"questions": await questions.more(data["kind"], data["answers"], data["seen"], data["again"], words())}
+
+    @api.post("/descrizione")
+    async def describe(wanted: Inventing):
+        return await questions.describe(wanted.kind, wanted.model_dump()["answers"], words())
 
     @api.post("/soggetti")
     async def new_subject(subject: Subject):

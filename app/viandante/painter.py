@@ -61,7 +61,7 @@ def ask(key: str, parts: list[str], count: int, background: Callable[[Awaitable]
     total = archive.cost(subject["kind"]) * len(wanted)
     if total > archive.left() + 1e-9:
         raise FactoryError(f"Servono circa {_euros(total)} e questo mese ne restano {_euros(archive.left())}. "
-                           "Il limite si cambia nella scheda Stile e spesa.")
+                           "Il limite si cambia toccando la spesa, in alto.")
     archive.spend(total)
     month, started = archive.month(), []
     for part in wanted:

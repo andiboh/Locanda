@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import app.main as server
 from app import portraits
-from app.viandante import archive, cutout, rules
+from app.viandante import archive, cutout, questions, rules
 from app.viandante.bridge import FactoryError
 
 MAGENTA, GREEN = (246, 8, 238), (12, 240, 20)
@@ -317,3 +317,86 @@ def test_only_the_bridge_knows_the_locanda():
     for file in Path(archive.__file__).parent.glob("*.py"):
         borrowed = re.findall(r"^\s*(?:from|import) app(?!\.viandante)\b.*", file.read_text(encoding="utf-8"), re.M)
         assert not borrowed or file.name == "bridge.py", f"{file.name}: {borrowed}"
+
+
+# Inventing by answering questions ---------------------------------------------------
+
+ANSWERS = [{"topic": "chi", "question": "Chi incontriamo?", "answer": "Una volpe mercante"},
+           {"topic": "testa", "question": "E in testa?", "answer": "un cappello di carta."}]
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """A Claude that gives back what the test wrote, and costs something."""
+    class Fake:
+        answers, asked = [], []
+
+        async def risposta_json(self, bill, model, instructions, request, schema, **more):
+            self.asked.append(json.loads(request))
+            bill.costi["dollari"] += 0.01
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    fake = Fake()
+    fake.answers, fake.asked = [], []
+    monkeypatch.setattr(server, "master", fake)
+    return fake
+
+
+def test_the_ready_made_questions_cover_every_kind():
+    for kind in rules.KINDS:
+        mine = questions.BANK[kind]
+        assert mine[0]["topic"] == "chi" and len({q["topic"] for q in mine}) == len(mine) >= 6
+        assert all(q["question"] and len(set(q["ideas"])) == len(q["ideas"]) >= 5 for q in mine)
+
+
+def test_claude_asks_only_what_is_not_decided(client, claude):
+    claude.answers.append({"questions": [
+        {"topic": "testa", "question": "Ancora la testa?", "ideas": ["Un elmo"]},
+        {"topic": "colori", "question": "Quali colori?", "ideas": ["Già vista", " Blu  e oro ", "Blu e oro"]}]})
+    found = client.post("/api/viandante/domande", json={"kind": "personaggio", "answers": ANSWERS, "seen": ["Già vista"]}).json()
+    assert found["questions"] == [{"topic": "colori", "question": "Quali colori?", "ideas": ["Blu e oro"]}]
+    assert "testa" not in claude.asked[0]["argomenti"] and claude.asked[0]["già_deciso"][0]["risposta"] == "Una volpe mercante"
+    assert archive.left() == pytest.approx(3 - 0.01 * archive.MARGIN)
+
+
+def test_other_ideas_for_the_same_question(client, claude):
+    claude.answers.append({"questions": [{"topic": "chi", "question": "Chi?", "ideas": ["Un tasso", "Un riccio"]}]})
+    found = client.post("/api/viandante/domande", json={"kind": "personaggio", "answers": ANSWERS, "again": {
+        "topic": "chi", "question": "Chi?"}}).json()["questions"]
+    assert found[0]["ideas"] == ["Un tasso", "Un riccio"] and claude.asked[0]["domanda"]["topic"] == "chi"
+
+
+def test_the_answers_become_a_description(client, claude):
+    wanted = {"kind": "personaggio", "answers": ANSWERS}
+    claude.answers += [{"name": "Tilla", "description": "Una volpe con un cappello di carta.", "tags": ["volpe"]}, RuntimeError("giù")]
+    assert client.post("/api/viandante/descrizione", json=wanted).json()["name"] == "Tilla"
+    # Claude down: the answers one after the other.
+    assert client.post("/api/viandante/descrizione", json=wanted).json() == {
+        "name": "", "description": "Una volpe mercante. Un cappello di carta.", "tags": []}
+
+
+def test_without_claude_or_money_the_page_goes_on(client, claude, monkeypatch):
+    wanted = {"kind": "nemico", "answers": ANSWERS}
+    client.put("/api/viandante/limite", json={"limit": 0})
+    assert client.post("/api/viandante/domande", json=wanted).json() == {"questions": []}
+    monkeypatch.setattr(server, "master", None)
+    client.put("/api/viandante/limite", json={"limit": 3})
+    assert client.post("/api/viandante/domande", json=wanted).json() == {"questions": []}
+    assert claude.asked == []
+    assert client.post("/api/viandante/descrizione", json={"kind": "nemico"}).status_code == 409
+    assert client.post("/api/viandante/domande", json={"kind": "drago"}).status_code == 409
+
+
+def test_a_pose_painted_again_takes_the_place_of_the_old_one(client, google):
+    key, base = with_base(client)
+    first = paint(client, key, ["attacco"])["in_use"]["attacco"]
+    subject = paint(client, key, ["attacco"])
+    second = subject["in_use"]["attacco"]
+    assert second > first and first in subject["versions"]
+    client.post(f"/api/viandante/soggetti/{key}/{first}/usa")
+    assert archive.read(key)["in_use"]["attacco"] == first
+    # The first picture of all changes only when a person says so.
+    assert paint(client, key, ["riposo"])["in_use"]["riposo"] == base

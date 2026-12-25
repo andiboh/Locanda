@@ -1,0 +1,103 @@
+{
+  "personaggio": [
+    {"topic": "chi", "question": "Chi incontriamo?", "ideas": [
+      "Una vecchia cartografa che disegna strade che non esistono ancora",
+      "Un ragazzo che consegna lettere tra villaggi lontani",
+      "Una volpe che cammina su due zampe e fa la mercante",
+      "Un gigante gentile che ripara i ponti",
+      "Una lampionaia che accende le stelle basse",
+      "Un pescatore che pesca nella nebbia invece che nel mare",
+      "Una bambina che parla con le porte chiuse",
+      "Un fornaio ambulante con il forno sulle spalle",
+      "Un cavaliere in pensione che non toglie mai l'elmo",
+      "Una strega delle tisane, più stanca che cattiva"]},
+    {"topic": "corporatura", "question": "Che corporatura ha?", "ideas": [
+      "Alta e sottile, come un ramo d'inverno", "Piccola e tonda, con passi corti e veloci",
+      "Spalle larghe e mani enormi, ma movimenti delicati", "Un po' curva, come chi ha camminato tanto",
+      "Minuta, quasi sparisce dentro i propri vestiti", "Robusta e ben piantata, difficile da spostare"]},
+    {"topic": "volto", "question": "Che cosa si nota subito nel volto?", "ideas": [
+      "Occhi chiarissimi, di due colori diversi", "Un sorriso storto, sempre un po' ironico",
+      "Lentiggini che sembrano una costellazione", "Un naso importante e guance rosse di freddo",
+      "Sopracciglia folte che dicono tutto prima delle parole", "Uno sguardo assonnato ma attentissimo"]},
+    {"topic": "testa", "question": "E in testa?", "ideas": [
+      "Un cappello di paglia con un nido vero sopra", "Un cappuccio a punta, troppo lungo, che ricade di lato",
+      "Una treccia lunghissima con piccole chiavi legate dentro", "Un paio di occhiali da vento tirati sulla fronte",
+      "Un fazzoletto rosso annodato sotto il mento", "Niente: tutto è spettinato dal vento, sempre dallo stesso lato"]},
+    {"topic": "vestiti", "question": "Come si veste?", "ideas": [
+      "Un mantello a toppe, ogni toppa di un colore diverso", "Un cappotto pieno di tasche, tutte gonfie",
+      "Una tunica verde salvia con le maniche arrotolate", "Un grembiule di cuoio con gli attrezzi in fila",
+      "Vestiti eleganti ma consumati, con un bottone mancante", "Una mantella da pioggia gialla e stivali alti"]},
+    {"topic": "oggetto", "question": "Che cosa tiene in mano?", "ideas": [
+      "Una lanterna con dentro una lucciola sola", "Un bastone con una campanella che non suona",
+      "Un ombrello chiuso, usato come una spada", "Un libro legato con lo spago perché non si apra",
+      "Una tazza fumante che non si svuota mai", "Un gomitolo di filo dorato"]},
+    {"topic": "colori", "question": "Quali colori porta con sé?", "ideas": [
+      "Azzurro polvere e giallo limone", "Verde bosco con un solo dettaglio rosso",
+      "Terra, ruggine e crema", "Blu notte con piccoli punti chiari", "Bianco sporco e verde acqua"]},
+    {"topic": "stranezza", "question": "Qual è la cosa strana che ha?", "ideas": [
+      "Un topolino che spunta dal taschino", "L'ombra ha la forma di un altro animale",
+      "Le crescono piccoli fiori sulle spalle", "Una scarpa è molto più grande dell'altra",
+      "Fogli e biglietti cuciti ovunque sui vestiti", "Una mano fatta di legno, ben levigata"]}
+  ],
+  "nemico": [
+    {"topic": "chi", "question": "Che creatura ci sbarra la strada?", "ideas": [
+      "Un rospo enorme che ha inghiottito una campana", "Uno spaventapasseri che si è stancato di stare fermo",
+      "Un'armatura vuota abitata dalle api", "Una lumaca di pietra con una torre sul guscio",
+      "Un gufo gigante fatto di vecchi libri", "Un albero giovane e arrabbiato che cammina sulle radici",
+      "Un granchio che porta per guscio una barca rovesciata", "Un cinghiale di nebbia con le zanne di ghiaccio",
+      "Un burattino scappato dal teatro, con i fili ancora attaccati", "Una teiera mostruosa con le zampe da ragno"]},
+    {"topic": "grandezza", "question": "Quanto è grande?", "ideas": [
+      "Come una casa piccola, e lo sa", "Poco più alto di una persona, ma largo il doppio",
+      "Piccolo come un cane, però molto deciso", "Lunghissimo e basso, striscia quasi a terra",
+      "Alto e magro, si piega per guardarti"]},
+    {"topic": "vuole", "question": "Che cosa vuole, e da che cosa si vede?", "ideas": [
+      "Ha fame: bocca larga e briciole dappertutto", "Fa la guardia a un uovo che tiene stretto",
+      "Colleziona chiavi, ne ha addosso decine", "Vuole silenzio: ha cera e stoffa nelle orecchie",
+      "È geloso della sua strada, porta un cartello spezzato", "Ha freddo: è avvolto in coperte rubate"]},
+    {"topic": "muso", "question": "Che muso ha?", "ideas": [
+      "Due occhi tondi e gialli, troppo vicini", "Una bocca enorme e occhi piccolissimi",
+      "Una maschera di legno con un'espressione triste", "Tre occhi che guardano in tre direzioni",
+      "Denti storti e un'aria offesa"]},
+    {"topic": "pelle", "question": "Di che cosa è fatto fuori?", "ideas": [
+      "Muschio e corteccia, con funghi sulla schiena", "Pelo arruffato color cenere", "Piastre di pietra con crepe luminose",
+      "Stoffa cucita male, con l'imbottitura che esce", "Squame opache come vecchie monete"]},
+    {"topic": "arma", "question": "Con che cosa attacca?", "ideas": [
+      "Una coda pesante che finisce a campana", "Braccia lunghissime che arrivano a terra", "Un ruggito che piega l'erba",
+      "Artigli grossi e smussati, da scavatore", "Un vecchio remo impugnato come una clava"]},
+    {"topic": "colori", "question": "Di quali colori è?", "ideas": [
+      "Grigio fuliggine con la pancia chiara", "Verde palude e arancione ruggine", "Blu profondo con punte bianche",
+      "Marrone scuro e un rosso acceso solo negli occhi", "Ocra pallido, quasi sabbia"]},
+    {"topic": "tenerezza", "question": "Che cosa lo rende un po' tenero?", "ideas": [
+      "Porta al collo una sciarpa fatta a mano", "Ha un fiore curato con attenzione dietro l'orecchio",
+      "Tiene stretto un pupazzo consumato", "Zampe davvero troppo corte per la sua mole", "Un cerotto storto sul naso"]}
+  ],
+  "ambiente": [
+    {"topic": "chi", "question": "Dove siamo?", "ideas": [
+      "Un ponte di pietra largo sopra le nuvole", "Un mercato vuoto all'alba, con le tende ancora chiuse",
+      "Una spiaggia dove la marea ha lasciato vecchie porte", "Un campo di mulini fermi da anni",
+      "La biblioteca di un gigante, vista dal pavimento", "Un villaggio costruito dentro alberi cavi",
+      "Una valle di campane mezze sepolte", "Una stazione di mongolfiere in cima a una collina",
+      "Un lago ghiacciato con le luci accese sotto", "Un giardino di funghi alti come case"]},
+    {"topic": "ora", "question": "Che ora è, e che luce c'è?", "ideas": [
+      "Primo mattino, luce chiara e foschia bassa", "Tramonto lungo, tutto dorato", "Notte limpida con una luna enorme",
+      "Mezzogiorno pallido dopo la pioggia", "L'ora blu, con le prime finestre accese"]},
+    {"topic": "centro", "question": "Che cosa si vede al centro, in lontananza?", "ideas": [
+      "Una torre storta con una sola finestra accesa", "Un albero enorme, più grande delle colline",
+      "Un arco di pietra che non porta da nessuna parte", "Una cascata che sale invece di scendere", "Una nave ferma tra i campi"]},
+    {"topic": "terreno", "question": "Su che cosa si cammina?", "ideas": [
+      "Lastre di pietra chiara con muschio nelle fessure", "Terra battuta con foglie sparse", "Assi di legno consumate dal sole",
+      "Sabbia fine con piccole conchiglie", "Erba bassa e un sentiero appena segnato"]},
+    {"topic": "tempo", "question": "Che tempo fa?", "ideas": [
+      "Nevica piano, fiocchi grandi", "Vento leggero che porta petali", "Nebbia che nasconde le cose lontane",
+      "Aria limpida dopo un temporale", "Pioggerella sottile con un raggio di sole"]},
+    {"topic": "colori", "question": "Quali colori comandano?", "ideas": [
+      "Azzurro, verde acqua e giallo pallido", "Lavanda e pesca", "Ocra e verde oliva", "Bianco e blu, con un solo punto arancione",
+      "Rame, ruggine e crema"]},
+    {"topic": "tracce", "question": "Che segni ha lasciato chi viveva qui?", "ideas": [
+      "Bucato steso tra due alberi, ancora umido", "Lanterne spente appese in fila", "Una tavola apparecchiata per nessuno",
+      "Barche giocattolo lungo il sentiero", "Scale appoggiate ovunque, senza motivo"]},
+    {"topic": "stranezza", "question": "Che cosa non torna, a guardar bene?", "ideas": [
+      "Le ombre vanno tutte dalla parte sbagliata", "I sassi più grossi galleggiano a un palmo da terra",
+      "Gli alberi hanno piccole porte", "Il cielo ha una crepa sottile", "I fiori sono fatti di carta"]}
+  ]
+}

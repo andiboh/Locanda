@@ -1,7 +1,9 @@
 """Everything the factory borrows from the Locanda. The only file that imports it."""
 
 import os
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 
@@ -43,6 +45,21 @@ LARGE = 1.51
 def price(large: bool = False) -> float:
     """Dollars for one picture, as Google publishes them."""
     return portraits.PRICE_PER_IMAGE.get(model(), 0.07) * (LARGE if large else 1)
+
+
+def writer(claude, empty_bill: Callable[[], dict], model: str,
+           pay: Callable[[float], None]) -> Callable[[str, str, dict], Awaitable[dict]] | None:
+    """Claude as a function: ask(instructions, request, schema). `pay` gets the dollars of each call."""
+    if claude is None:
+        return None
+
+    async def ask(instructions: str, request: str, schema: dict) -> dict:
+        bill = SimpleNamespace(costi=empty_bill(), codice="viandante")
+        try:
+            return await claude.risposta_json(bill, model, instructions, request, schema, max_tokens=4000, effort="low")
+        finally:
+            pay(bill.costi["dollari"])
+    return ask
 
 
 async def paint(parts: list[dict], ratio: str, large: bool = False) -> tuple[bytes, str]:

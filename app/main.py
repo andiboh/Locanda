@@ -488,7 +488,8 @@ def pixel_choose_base(key: str, version: str):
 
 # The image factory of "Le avventure del viandante": a project apart (see app/viandante/).
 app.include_router(viandante_routes.build(
-    background=lambda work: avvia_in_sottofondo(work), read_image=image_given))
+    background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
+    claude=lambda: master, empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
 
 
 # The two portrait shops, which can also live on a server of their own (app/shops.py):

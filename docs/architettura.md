@@ -729,6 +729,14 @@ un test controlla che resti così.
 - **Niente si perde.** Gli originali restano intatti e le versioni si mettono da parte, non si
   cancellano: rifare il ritaglio non costa niente, rifare l'immagine sì.
 - **Limite di spesa mensile**, con l'accantonamento preventivo già usato nella Bottega.
+- **Si inventa rispondendo a domande** (`questions.py`). Una domanda alla volta con una proposta già
+  scritta: si accetta, se ne chiede un'altra o si risponde a parole proprie. Le domande pronte
+  (`static/questions.json`) compaiono subito; intanto il modello economico di Claude ne prepara
+  altre coerenti con le risposte, e alla fine compone la descrizione. Senza Claude restano le
+  domande pronte e la descrizione è l'unione delle risposte.
+- **Al massimo tre azioni in vista.** La pagina mostra solo quelle che hanno senso per l'immagine
+  sullo schermo; il resto sta sotto "Altro". Una posa rifatta entra in uso da sola, perché tornare
+  alla precedente costa un tocco; l'immagine di partenza la sceglie sempre una persona.
 
 ### La Bottega dei Volti
 
