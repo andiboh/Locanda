@@ -64,11 +64,10 @@ def writer(claude, empty_bill: Callable[[], dict], model: str,
 
 async def paint(parts: list[dict], ratio: str, large: bool = False) -> tuple[bytes, str]:
     """One picture from Gemini, with its type."""
-    # Models differ on how shape and size are asked for: if a way is refused, the
-    # next asks for less, and the words of the request already say the shape.
-    shape = {"aspectRatio": ratio}
-    ways = [{"imageConfig": {**shape, "imageSize": "2K"}}] if large else []
-    for options in (*ways, {"imageConfig": shape}, {}):
+    # Reasoning before painting helps with poses and layers: by default it is at its lowest.
+    options = {"thinkingConfig": {"thinkingLevel": "high"},
+               "imageConfig": {"aspectRatio": ratio, **({"imageSize": "2K"} if large else {})}}
+    while True:
         body = {"contents": [{"parts": parts}],
                 "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], **options}}
         try:
@@ -79,7 +78,18 @@ async def paint(parts: list[dict], ratio: str, large: bool = False) -> tuple[byt
             lost = isinstance(cause, httpx.HTTPError) and not isinstance(
                 cause, (httpx.ConnectError, httpx.ConnectTimeout))
             raise FactoryError(str(error), billed=lost) from error
-        if not (answer.status_code == 400 and portraits.refuses_options(answer.text)):
+        if answer.status_code != 400 or not options:
+            break
+        # Models differ on the options they take: without the one refused the request is
+        # sent again, and its words already say the shape.
+        if "thinking" in answer.text.lower() and "thinkingConfig" in options:
+            del options["thinkingConfig"]
+        elif portraits.refuses_options(answer.text) and "imageConfig" in options:
+            if "imageSize" in options["imageConfig"]:
+                options["imageConfig"] = {"aspectRatio": ratio}
+            else:
+                del options["imageConfig"]
+        else:
             break
     if answer.status_code == 429:
         raise FactoryError("Google dice che le richieste o il credito sono finiti (429). Riprova più tardi, "

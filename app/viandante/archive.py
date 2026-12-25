@@ -204,6 +204,13 @@ def add_part(key: str, label: str, words: str) -> dict:
     return subject
 
 
+def set_gesture(key: str, part: str, words: str) -> None:
+    """How a person wants the body in a pose. It holds for every picture of it from now on."""
+    subject = read(key)
+    subject["parts"][part]["gesture"] = words
+    save(subject)
+
+
 def remove(key: str) -> None:
     """Only a subject with nothing in it, made by mistake."""
     subject = read(key)

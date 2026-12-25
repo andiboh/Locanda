@@ -46,6 +46,7 @@ class Paint(BaseModel):
     count: int = 1
     correct: str = ""
     note: str = ""
+    gesture: bool = False  # the note says how the body must be, not what to retouch
 
 
 class Upload(BaseModel):
@@ -193,7 +194,7 @@ def build(background: Callable[[Awaitable], None], read_image: Callable[[Picture
 
     @api.post("/soggetti/{key}/dipingi")
     async def paint(key: str, wanted: Paint):
-        painter.ask(key, wanted.parts, wanted.count, background, wanted.correct, wanted.note)
+        painter.ask(key, wanted.parts, wanted.count, background, wanted.correct, wanted.note, wanted.gesture)
         return state()
 
     @api.post("/soggetti/{key}/carica")

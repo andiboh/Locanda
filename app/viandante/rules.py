@@ -23,14 +23,37 @@ KEYS = {MAGENTA: "pure flat magenta #FF00FF", GREEN: "pure flat green #00FF00"}
 # A figure with these colours would lose pieces on magenta.
 PINKISH = ("viola", "rosa", "magenta", "fucsia", "lilla", "malva", "purple", "pink", "violet")
 
+# Vague words gave the figure at rest again with a detail changed: a pose has to say
+# where the whole body goes, limb by limb.
 _POSES = {
     "riposo": ("Riposo", "standing ready and relaxed, weight on both feet"),
-    "attacco": ("Attacco", "attacking: a wide, dynamic strike towards the opponent, body leaning into it"),
-    "magia": ("Magia", "casting a spell: arms and body gathering power, focused"),
-    "difesa": ("Difesa", "defending: braced and closed, shielding the body from a blow"),
-    "colpito": ("Colpito", "just hit: thrown slightly backwards, off balance, no wounds and no blood"),
-    "a-terra": ("A terra", "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood"),
-    "vittoria": ("Vittoria", "celebrating a victory: proud and happy"),
+    "attacco": ("Attacco", "attacking, caught at the peak of a long lunge towards the opponent: front knee deeply bent, back "
+                           "leg stretched far behind, torso thrown forward and low, the main weapon at the end of a wide "
+                           "swing with the arm fully extended in front, the other arm thrown back for balance, clothes and "
+                           "hair streaming behind, a fierce look"),
+    "magia": ("Magia", "casting a spell: the hand with the magic object thrust high and forward, the other arm stretched back "
+                       "and low, feet wide apart, back arched, chest open, chin up, clothes and hair lifted by a wind that "
+                       "rises from the ground"),
+    "difesa": ("Difesa", "defending from a heavy blow: crouched low on bent knees, weight on the back leg, shoulders hunched, "
+                         "head tucked in, the main weapon raised across in front of the face and chest as a shield, the "
+                         "other hand raised to hold the guard"),
+    "colpito": ("Colpito", "just hit hard from the front and losing balance: the whole body bent backwards like a bow, chest "
+                           "pushed back, one foot off the ground, both arms flung wide, head turned away, eyes squeezed "
+                           "shut; no wounds and no blood"),
+    "a-terra": ("A terra", "defeated, lying on the ground on one side: the whole body is horizontal, much wider than tall, "
+                           "legs loosely bent, head resting on one arm, eyes closed, peaceful; what the hands were holding "
+                           "lies on the ground beside them; nothing is upright; no wounds and no blood"),
+    "vittoria": ("Vittoria", "celebrating a victory: the main weapon raised high in a diagonal, the other arm open wide, chest "
+                             "out, weight on one leg and the other foot stepping forward, laughing with joy"),
+}
+# The words of the first version: subjects made then have them written in their file.
+_FIRST_WORDS = {
+    "attacking: a wide, dynamic strike towards the opponent, body leaning into it",
+    "casting a spell: arms and body gathering power, focused",
+    "defending: braced and closed, shielding the body from a blow",
+    "just hit: thrown slightly backwards, off balance, no wounds and no blood",
+    "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood",
+    "celebrating a victory: proud and happy",
 }
 _LAYERS = {
     "insieme": ("Tutto insieme", "the complete place"),
@@ -61,11 +84,13 @@ FIGURE_RULES = (
     "Fixed rules, more important than anything above: "
     "1. One single figure, alone, whole from head to feet, three-quarter view, turned towards the {facing} of the "
     "picture. Never several views or poses. "
-    "2. Square picture. Standing, the figure is about three quarters of the height of the picture. Nothing touches "
-    "the edges: clear space on every side, also around weapons, wings and cloaks. "
+    "2. Square picture. Standing upright, the figure is about {size}% of the height of the picture. Nothing touches "
+    "the edges: clear space on every side, also around weapons, wings and cloaks. If something raised does not fit, "
+    "bend the arm or tilt the object: never make the figure smaller. "
     "3. The background is {key}, perfectly uniform from edge to edge: no scenery, no ground, no paper texture, no "
     "gradient, no cast shadow, no glow spreading on it. Never use that colour on the figure. "
     "4. If something gives light, the light stays on the figure and in small painted shapes with clean edges. "
+    "No magic effects, sparks or trails floating in the air: the game adds them. "
     "5. No text, no letters, no signature, no frame."
 )
 PLACE_RULES = (
@@ -97,11 +122,46 @@ def is_cut(kind: str, part: str) -> bool:
     return not (kind == PLACE and part in OPAQUE)
 
 
-def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool, note: str = "") -> str:
+def pose_words(subject: dict, part: str) -> str:
+    """How the body is in a pose: what a person asked for, or our words."""
+    pose = subject["parts"][part]
+    if pose.get("gesture"):
+        return pose["gesture"]
+    return _POSES[part][1] if pose["words"] in _FIRST_WORDS and part in _POSES else pose["words"]
+
+
+def has_guide(subject: dict, part: str) -> bool:
+    """Whether a mannequin shows the pose too (mannequin.py): only people, only our poses."""
+    pose = subject["parts"][part]
+    return (subject["kind"] == CHARACTER and part in _POSES and part != KINDS[CHARACTER]["base"]
+            and not pose.get("gesture") and pose_words(subject, part) == _POSES[part][1])
+
+
+# A model given a picture and asked for "the same with another pose" retouches that
+# picture: same legs, one arm more. So the figure arrives as a character sheet, which
+# cannot be retouched into the answer, and the words ask for a new drawing.
+NEW_POSE = (
+    "The first attached picture is the character sheet of \"{name}\": whole figure and close-up. It says who this is, not "
+    "how to stand. {description}\n"
+    "Draw \"{name}\" again from scratch, in a new body position: {pose}.\n"
+    "The gesture is the most important thing: strong, clear, readable from the outline alone, with the whole body taking "
+    "part, from the feet to the head. Legs, torso, arms, head and clothes are all in a different position from the sheet. "
+    "Face, hair, age, build, clothes, objects and colours are exactly those of the sheet; where the words and the sheet "
+    "differ, the sheet is right. The body has the same number of arms, hands and legs as in the sheet. Each object of the "
+    "sheet appears once and only once, with the same shape and length, in the same hand unless the pose says otherwise."
+)
+GUIDE = (
+    "The second attached picture is a grey mannequin that shows only the body position: copy how its limbs, torso and head "
+    "are placed. Take nothing else from it. If \"{name}\" has a different build, translate the gesture to that body."
+)
+
+
+def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool, note: str = "", size: int = 75) -> str:
     """The words for one picture.
 
     The pictures sent along are named by their order: first the subject itself
-    (has_base), then the model of the style (has_model).
+    (has_base; the mannequin of the pose follows it), then the model of the style
+    (has_model). `size` is how tall the figure stands, in hundredths of the picture.
     """
     kind, rules = subject["kind"], KINDS[subject["kind"]]
     key = KEYS[subject["key_colour"]]
@@ -114,19 +174,21 @@ def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool
             lines.append(f"The first attached picture is the place \"{subject['name']}\". Paint one layer of that same "
                          f"picture, with the same framing. {subject['parts'][part]['words'].format(key=key)}")
         else:
-            lines.append(f"The first attached picture is \"{subject['name']}\": {subject['description']}\nPaint exactly the "
-                         "same figure, with the same face, body, proportions, clothes, objects and colours, at the "
-                         f"same scale. Only the pose changes: {subject['parts'][part]['words']}.")
+            lines.append(NEW_POSE.format(name=subject["name"], description=subject["description"],
+                                         pose=pose_words(subject, part).rstrip(".")))
+            if has_guide(subject, part):
+                lines.append(GUIDE.format(name=subject["name"]))
     elif kind == PLACE:
         lines.append(f"The place, \"{subject['name']}\": {subject['description']}")
     else:
         lines.append(f"The figure, \"{subject['name']}\": {subject['description']}\nPose: {subject['parts'][part]['words']}.")
     if has_model:
-        which = "second" if has_base or note else "first"
+        guided = has_base and not note and has_guide(subject, part)
+        which = "third" if guided else "second" if has_base or note else "first"
         lines.append(f"The {which} attached picture is only the model of the style: copy its technique, lines, colours and "
                      "light. Do not copy what it shows.")
     if kind != PLACE:
-        lines.append(FIGURE_RULES.format(facing=rules["facing"], key=key))
+        lines.append(FIGURE_RULES.format(facing=rules["facing"], key=key, size=size))
     elif part == rules["base"]:
         lines.append(PLACE_RULES)
     else:

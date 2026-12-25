@@ -397,12 +397,16 @@ function actions(s, id) {
   const inUse = s.in_use[info.part] === id;
   if (view.fixing) {
     const note = el("textarea", { id: "note", maxLength: 600, required: true, value: view.note, oninput: (event) => { view.note = event.target.value; },
-      placeholder: "Per esempio: il mantello più chiaro e la spada più corta" });
+      placeholder: isBase || s.kind === "ambiente" ? "Per esempio: il mantello più chiaro e la spada più corta" : "Per esempio: spada davanti a sé, bastone in alto, ginocchia piegate" });
+    const pose = !isBase && s.kind !== "ambiente";
+    // Two different jobs: retouching this picture, or drawing the figure again in another position.
     return el("form", { onsubmit: (event) => {
       event.preventDefault();
-      change(event, `/soggetti/${s.key}/dipingi`, "POST", { correct: id, note: note.value }, newest);
-    } }, el("label", {}, "Che cosa cambio? Il resto rimane com'è.", note),
-      el("div", { className: "row" }, el("button", { className: "wash green", disabled: !state.possible }, `Cambia, ${euros(s.cost)}`),
+      change(event, `/soggetti/${s.key}/dipingi`, "POST", { correct: id, note: note.value, gesture: event.submitter?.value === "gesture" }, newest);
+    } }, el("label", {}, pose ? "Descrivi il gesto che vuoi, oppure un ritocco." : "Che cosa cambio? Il resto rimane com'è.", note),
+      el("div", { className: "row" },
+        pose && el("button", { className: "wash green", value: "gesture", disabled: !state.possible }, `Nuovo gesto, ${euros(s.cost)}`),
+        el("button", { className: `wash ${pose ? "" : "green"}`, value: "retouch", disabled: !state.possible }, `${pose ? "Solo un ritocco" : "Cambia"}, ${euros(s.cost)}`),
         el("button", { type: "button", onclick: () => { view.fixing = false; draw(); } }, "Lascia stare")));
   }
   return el("div", { className: "stack" },
