@@ -1,7 +1,9 @@
 """Everything the factory borrows from the Locanda. The only file that imports it."""
 
 import os
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 
@@ -45,13 +47,27 @@ def price(large: bool = False) -> float:
     return portraits.PRICE_PER_IMAGE.get(model(), 0.07) * (LARGE if large else 1)
 
 
+def writer(claude, empty_bill: Callable[[], dict], model: str,
+           pay: Callable[[float], None]) -> Callable[[str, str, dict], Awaitable[dict]] | None:
+    """Claude as a function: ask(instructions, request, schema). `pay` gets the dollars of each call."""
+    if claude is None:
+        return None
+
+    async def ask(instructions: str, request: str, schema: dict) -> dict:
+        bill = SimpleNamespace(costi=empty_bill(), codice="viandante")
+        try:
+            return await claude.risposta_json(bill, model, instructions, request, schema, max_tokens=4000, effort="low")
+        finally:
+            pay(bill.costi["dollari"])
+    return ask
+
+
 async def paint(parts: list[dict], ratio: str, large: bool = False) -> tuple[bytes, str]:
     """One picture from Gemini, with its type."""
-    # Models differ on how shape and size are asked for: if a way is refused, the
-    # next asks for less, and the words of the request already say the shape.
-    shape = {"aspectRatio": ratio}
-    ways = [{"imageConfig": {**shape, "imageSize": "2K"}}] if large else []
-    for options in (*ways, {"imageConfig": shape}, {}):
+    # Reasoning before painting helps with poses and layers: by default it is at its lowest.
+    options = {"thinkingConfig": {"thinkingLevel": "high"},
+               "imageConfig": {"aspectRatio": ratio, **({"imageSize": "2K"} if large else {})}}
+    while True:
         body = {"contents": [{"parts": parts}],
                 "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], **options}}
         try:
@@ -62,7 +78,18 @@ async def paint(parts: list[dict], ratio: str, large: bool = False) -> tuple[byt
             lost = isinstance(cause, httpx.HTTPError) and not isinstance(
                 cause, (httpx.ConnectError, httpx.ConnectTimeout))
             raise FactoryError(str(error), billed=lost) from error
-        if not (answer.status_code == 400 and portraits.refuses_options(answer.text)):
+        if answer.status_code != 400 or not options:
+            break
+        # Models differ on the options they take: without the one refused the request is
+        # sent again, and its words already say the shape.
+        if "thinking" in answer.text.lower() and "thinkingConfig" in options:
+            del options["thinkingConfig"]
+        elif portraits.refuses_options(answer.text) and "imageConfig" in options:
+            if "imageSize" in options["imageConfig"]:
+                options["imageConfig"] = {"aspectRatio": ratio}
+            else:
+                del options["imageConfig"]
+        else:
             break
     if answer.status_code == 429:
         raise FactoryError("Google dice che le richieste o il credito sono finiti (429). Riprova più tardi, "

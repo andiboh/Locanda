@@ -5,7 +5,7 @@ import base64
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.viandante import archive, bridge, cutout, rules
+from app.viandante import archive, bridge, cutout, mannequin, rules
 from app.viandante.bridge import FactoryError
 
 log = logging.getLogger("locanda.viandante")
@@ -30,16 +30,26 @@ def _euros(amount: float) -> str:
 
 
 def ask(key: str, parts: list[str], count: int, background: Callable[[Awaitable], None],
-        correct: str = "", note: str = "") -> list[str]:
+        correct: str = "", note: str = "", gesture: bool = False) -> list[str]:
     """Starts some pictures and answers at once: the page looks at the archive until they are ready.
 
-    With `correct`, a version, the picture is that one with only `note` changed.
+    With `correct`, a version, the picture is that one with only `note` changed. With
+    `gesture` the note is instead how the body must be, and the pose is drawn anew.
     The money is set aside first and given back if nothing was painted: so many
     requests together cannot pass the limit, and neither can a restart."""
     subject = archive.read(key)
     note = " ".join(note.split())[:600]
     if not bridge.can_paint():
         raise FactoryError("Manca la chiave di Google: aggiungi GEMINI_API_KEY nel file .env.")
+    if gesture and correct:
+        part = archive.version(subject, correct)["part"]
+        if part == archive.base_part(subject) or subject["kind"] == rules.PLACE:
+            raise FactoryError("Il gesto si cambia solo nelle pose.")
+        if not note:
+            raise FactoryError("Scrivi come deve essere il gesto.")
+        parts, count, correct = [part], 1, ""
+    else:
+        gesture = False
     if correct:
         old = archive.version(subject, correct)
         if not note:
@@ -61,12 +71,14 @@ def ask(key: str, parts: list[str], count: int, background: Callable[[Awaitable]
     total = archive.cost(subject["kind"]) * len(wanted)
     if total > archive.left() + 1e-9:
         raise FactoryError(f"Servono circa {_euros(total)} e questo mese ne restano {_euros(archive.left())}. "
-                           "Il limite si cambia nella scheda Stile e spesa.")
+                           "Il limite si cambia toccando la spesa, in alto.")
     archive.spend(total)
+    if gesture:
+        archive.set_gesture(key, parts[0], note)
     month, started = archive.month(), []
     for part in wanted:
         own = part == archive.base_part(subject)
-        version = archive.add_version(key, part, note=note, source="correzione" if correct else "gemini",
+        version = archive.add_version(key, part, note=note if correct else "", source="correzione" if correct else "gemini",
                                       base=base if correct or not own else None,
                                       **({"corrects": correct} if correct else {}))
         started.append(version)
@@ -80,6 +92,10 @@ def _attached(key: str, version: str) -> dict:
     return {"inline_data": {"mime_type": mime, "data": base64.b64encode(path.read_bytes()).decode()}}
 
 
+def _drawn(png: bytes) -> dict:
+    return {"inline_data": {"mime_type": "image/png", "data": base64.b64encode(png).decode()}}
+
+
 def request(subject: dict, version: str) -> list[dict]:
     """The words and the pictures sent to Google for one version."""
     info = subject["versions"][version]
@@ -89,10 +105,19 @@ def request(subject: dict, version: str) -> list[dict]:
     # The picture to start from already has the style, when it is the model itself.
     if model and first and (model["subject"], model["version"]) == (subject["key"], first):
         model = None
-    text = rules.prompt(subject, info["part"], style["text"], first is not None and not info["note"], model is not None,
-                        info["note"])
+    part, new_pose = info["part"], bool(first) and not info["note"] and subject["kind"] != rules.PLACE
+    size = 75
+    if new_pose:
+        base = subject["versions"][first]
+        size = max(50, min(90, round(base["height"] * 100 / cutout.FIGURE_CANVAS)))
+    text = rules.prompt(subject, part, style["text"], first is not None and not info["note"], model is not None,
+                        info["note"], size)
     parts = [{"text": text}]
-    if first:
+    if new_pose:
+        parts.append(_drawn(mannequin.sheet(archive.ready(subject["key"], first).read_bytes())))
+        if rules.has_guide(subject, part):
+            parts.append(_drawn(mannequin.guide(part)))
+    elif first:
         parts.append(_attached(subject["key"], first))
     if model:
         parts.append(_attached(model["subject"], model["version"]))

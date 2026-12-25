@@ -715,6 +715,11 @@ un test controlla che resti così.
   richiesta all'altra. Si dipinge prima la figura a riposo, una persona dice "è lui", e ogni posa
   si chiede allegando quell'immagine. Gli strati di un ambiente nascono allo stesso modo dal
   quadro completo.
+- **Una posa si ridisegna, non si ritocca** (`mannequin.py`). Con l'immagine scelta allegata così
+  com'è, il modello la ritoccava: stesse gambe, un braccio in più. Ora la figura arriva come scheda
+  del personaggio (intera e in primo piano, in un formato diverso da quello della risposta), un
+  manichino grigio mostra la posizione del corpo e le parole la descrivono arto per arto. Dalla
+  pagina si può dettare un gesto proprio, che vale da lì in poi per quella posa.
 - **Lo stile è un dato, non codice.** Parole più un'immagine modello, che viaggia con ogni
   richiesta. Cambiarlo crea uno stile nuovo, e ogni immagine ricorda con quale è stata fatta.
 - **La trasparenza si ricava.** I modelli dipingono un colore pieno, non il vuoto: magenta, o
@@ -729,6 +734,14 @@ un test controlla che resti così.
 - **Niente si perde.** Gli originali restano intatti e le versioni si mettono da parte, non si
   cancellano: rifare il ritaglio non costa niente, rifare l'immagine sì.
 - **Limite di spesa mensile**, con l'accantonamento preventivo già usato nella Bottega.
+- **Si inventa rispondendo a domande** (`questions.py`). Una domanda alla volta con una proposta già
+  scritta: si accetta, se ne chiede un'altra o si risponde a parole proprie. Le domande pronte
+  (`static/questions.json`) compaiono subito; intanto il modello economico di Claude ne prepara
+  altre coerenti con le risposte, e alla fine compone la descrizione. Senza Claude restano le
+  domande pronte e la descrizione è l'unione delle risposte.
+- **Al massimo tre azioni in vista.** La pagina mostra solo quelle che hanno senso per l'immagine
+  sullo schermo; il resto sta sotto "Altro". Una posa rifatta entra in uso da sola, perché tornare
+  alla precedente costa un tocco; l'immagine di partenza la sceglie sempre una persona.
 
 ### La Bottega dei Volti
 

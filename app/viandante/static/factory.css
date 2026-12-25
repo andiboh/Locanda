@@ -38,15 +38,28 @@ details[open] > summary { margin-bottom: 8px; }
 
 /* Top */
 header { display: flex; justify-content: space-between; align-items: end; gap: 12px; padding: 18px 0 8px; }
-#money { text-align: right; line-height: 1.15; flex: none; }
+#money { flex: none; }
+#money button { text-align: right; line-height: 1.15; padding: 0; }
 #money b { font: 900 28px/1 Londrina, sans-serif; display: block; }
 nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 5; background: var(--paper);
   padding: 4px max(12px, 50vw - 540px); }
-nav button { flex: none; text-decoration: none; padding: 12px 16px 8px; font: 900 21px/1.1 Londrina, sans-serif; color: var(--soft); }
+nav button { flex: none; text-decoration: none; padding: 12px 14px 8px; font: 900 21px/1.1 Londrina, sans-serif; color: var(--soft); }
 nav [aria-current=page] { color: var(--ink); background: url("wash-yellow.webp") center / 100% 100% no-repeat; }
 main { padding-top: 14px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
 #message { position: fixed; z-index: 20; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); margin: auto; max-width: 520px;
   background: var(--ink); color: #fff; border-radius: 14px; padding: 14px 18px 12px; }
+
+.wash.big { font: 900 24px/1.1 Londrina, sans-serif; padding: 18px 40px 15px; min-height: 64px; }
+
+/* Inventing */
+.question { display: grid; gap: 14px; text-align: center; justify-items: center; background: var(--blue); border-radius: 22px; padding: 24px 18px 14px; }
+.proposal { font: 900 30px/1.12 Londrina, system-ui, sans-serif; text-wrap: balance; min-height: 4.5em; display: grid; place-items: center; }
+.two { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.two button { min-width: 148px; padding-inline: 20px; }
+.own { width: 100%; max-width: 460px; justify-items: center; }
+.own:has(input:placeholder-shown) button { display: none; }
+.answers { list-style: none; margin: 0; padding: 0; max-width: 62ch; }
+.answers li { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 2px solid var(--line); }
 
 /* The list */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: 22px 14px; }
@@ -64,9 +77,10 @@ main { padding-top: 14px; display: grid; gap: 28px; grid-template-columns: minma
 .subject { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 860px) { .subject { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
 .easel { position: relative; }
-/* A light and a dark half: a badly cut outline is seen at once. */
 .easel > .frame { height: min(56vh, 520px); text-align: center; }
-.easel > .frame:has(.holder) { background: linear-gradient(90deg, #dcedf6 50%, #4b4f7c 50%); }
+.easel .holder, .working { grid-area: 1 / 1; }
+.faded { opacity: .3; }
+.working { z-index: 1; background: var(--paper); border-radius: 12px; padding: 12px 18px 10px; }
 .easel > .frame.full { height: auto; aspect-ratio: 16 / 9; }
 .easel .holder { position: relative; height: 100%; display: grid; place-items: center; }
 .easel .holder img { width: auto; height: auto; max-width: 100%; max-height: min(54vh, 504px); }
@@ -75,7 +89,10 @@ main { padding-top: 14px; display: grid; gap: 28px; grid-template-columns: minma
 .strip button { flex: none; width: 92px; padding: 0; text-decoration: none; font-size: 14px; line-height: 1.15; display: grid; gap: 6px; align-content: start; }
 .strip .frame { width: 92px; height: 92px; padding: 4px; border: 3px solid transparent; font: 900 30px/1 Londrina, sans-serif; }
 .strip [aria-pressed=true] .frame { border-color: var(--ink); }
-.strip .in-use .frame { background: #ffe3a1; }
+.strip .aside { opacity: .4; }
+.small button { width: 62px; }
+.small .frame { width: 62px; height: 62px; border-radius: 12px; font-size: 22px; }
+.links { display: grid; justify-items: start; }
 
 /* The stage */
 #stage { position: relative; overflow: hidden; border-radius: 20px; background: var(--blue); height: min(62vh, 560px); touch-action: pan-y; user-select: none; cursor: grab; }

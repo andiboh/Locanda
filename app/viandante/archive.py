@@ -204,6 +204,13 @@ def add_part(key: str, label: str, words: str) -> dict:
     return subject
 
 
+def set_gesture(key: str, part: str, words: str) -> None:
+    """How a person wants the body in a pose. It holds for every picture of it from now on."""
+    subject = read(key)
+    subject["parts"][part]["gesture"] = words
+    save(subject)
+
+
 def remove(key: str) -> None:
     """Only a subject with nothing in it, made by mistake."""
     subject = read(key)
@@ -255,10 +262,11 @@ def store_ready(key: str, wanted: str, cut) -> None:
     subject = read(key)
     done = version(subject, wanted)
     done.update(state=READY, width=cut.width, height=cut.height, anchor=cut.anchor, warnings=cut.warnings)
-    # The first picture of a pose goes in use by itself. The base does not: that is who
-    # the subject is, and only a person can say "this is him".
-    if done["part"] != base_part(subject):
-        subject["in_use"].setdefault(done["part"], wanted)
+    # The newest picture of a pose goes in use by itself; the one before stays among the
+    # versions. The base does not: that is who the subject is, and only a person can say
+    # "this is him". Two together may finish in any order: the later request wins.
+    if done["part"] != base_part(subject) and wanted > subject["in_use"].get(done["part"], ""):
+        subject["in_use"][done["part"]] = wanted
     save(subject)
 
 

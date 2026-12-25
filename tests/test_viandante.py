@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import app.main as server
 from app import portraits
-from app.viandante import archive, cutout, rules
+from app.viandante import archive, cutout, mannequin, questions, rules
 from app.viandante.bridge import FactoryError
 
 MAGENTA, GREEN = (246, 8, 238), (12, 240, 20)
@@ -161,9 +161,12 @@ def test_a_pose_starts_from_the_chosen_picture(client, google):
     key, base = with_base(client)
     assert len(google.sent[0]["contents"][0]["parts"]) == 1
     subject = paint(client, key, ["attacco"])
-    words, picture = google.sent[1]["contents"][0]["parts"]
-    assert "Only the pose changes: attacking" in words["text"] and "#FF00FF" in words["text"]
-    assert base64.b64decode(picture["inline_data"]["data"]) == archive.original(key, base).read_bytes()
+    words, sheet, guide = google.sent[1]["contents"][0]["parts"]
+    assert "in a new body position: attacking" in words["text"] and "#FF00FF" in words["text"]
+    # Not the picture itself, which would come back retouched: a sheet of another shape, and a mannequin.
+    assert Image.open(io.BytesIO(base64.b64decode(sheet["inline_data"]["data"]))).size == (1536, 1024)
+    assert base64.b64decode(guide["inline_data"]["data"]) == mannequin.guide("attacco")
+    assert 67 <= int(re.search(r"about (\d+)% of the height", words["text"])[1]) <= 70  # as tall as the figure one chose
     made = subject["versions"][subject["in_use"]["attacco"]]
     assert made["base"] == base and not made["outdated"]
 
@@ -185,7 +188,7 @@ def test_the_model_of_the_style_goes_with_every_picture_but_itself(client, googl
     assert "The first attached picture is only the model of the style" in words["text"]
     assert base64.b64decode(model["inline_data"]["data"]) == archive.original(key, base).read_bytes()
     paint(client, key, ["magia"])
-    assert len(google.sent[-1]["contents"][0]["parts"]) == 2  # the base is the model: sent once
+    assert len(google.sent[-1]["contents"][0]["parts"]) == 3  # the sheet of the base, which is the model already, and the mannequin
     # Going back to an old style does not make another one.
     assert client.put("/api/viandante/stile", json={"text": rules.FIRST_STYLE}).json()["style"] == "1"
 
@@ -196,6 +199,40 @@ def test_a_correction_changes_one_thing(client, google):
     words, picture = google.sent[-1]["contents"][0]["parts"]
     assert "change only this: corna più corte" in words["text"]
     assert len(subject["versions"]) == 2 and subject["in_use"]["riposo"] == base  # one chooses it, or not
+
+
+def test_a_gesture_in_ones_own_words_draws_the_pose_again(client, google):
+    key, base = with_base(client)
+    first = paint(client, key, ["difesa"])["in_use"]["difesa"]
+    subject = paint(client, key, [], correct=first, note="spada davanti a sé, bastone in alto", gesture=True)
+    parts = google.sent[-1]["contents"][0]["parts"]
+    assert "new body position: spada davanti a sé, bastone in alto." in parts[0]["text"] and len(parts) == 2  # no mannequin
+    made = subject["versions"][subject["in_use"]["difesa"]]
+    assert made["base"] == base and "corrects" not in made
+    paint(client, key, ["difesa"])  # it is remembered
+    assert "bastone in alto" in google.sent[-1]["contents"][0]["parts"][0]["text"]
+    refused = {"parts": [], "correct": base, "note": "seduto", "gesture": True}
+    assert client.post(f"/api/viandante/soggetti/{key}/dipingi", json=refused).status_code == 409
+
+
+def test_subjects_of_the_first_version_get_the_better_words():
+    subject = archive.start_with("Andiboh")
+    subject["parts"]["a-terra"]["words"] = "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood"
+    assert "horizontal" in rules.pose_words(subject, "a-terra") and rules.has_guide(subject, "a-terra")
+    subject["parts"]["a-terra"]["words"] = "sleeping in a hammock"  # someone's own words are not touched
+    assert rules.pose_words(subject, "a-terra") == "sleeping in a hammock" and not rules.has_guide(subject, "a-terra")
+
+
+def test_there_is_a_mannequin_for_every_pose():
+    assert set(mannequin.POSES) == set(rules.parts_of("personaggio")) - {"riposo"}
+
+
+def test_a_model_that_cannot_think_harder_is_asked_again(client, google):
+    key, _ = with_base(client)
+    google.answers.append(httpx.Response(400, json={"error": {"message": "Unknown name \"thinkingConfig\""}}))
+    assert paint(client, key, ["magia"])["in_use"]["magia"]
+    before, after = (b["generationConfig"] for b in google.sent[-2:])
+    assert before["thinkingConfig"]["thinkingLevel"] == "high" and "thinkingConfig" not in after and "imageConfig" in after
 
 
 def test_the_enemy_of_the_game_has_its_own_poses(client, google):
@@ -317,3 +354,86 @@ def test_only_the_bridge_knows_the_locanda():
     for file in Path(archive.__file__).parent.glob("*.py"):
         borrowed = re.findall(r"^\s*(?:from|import) app(?!\.viandante)\b.*", file.read_text(encoding="utf-8"), re.M)
         assert not borrowed or file.name == "bridge.py", f"{file.name}: {borrowed}"
+
+
+# Inventing by answering questions ---------------------------------------------------
+
+ANSWERS = [{"topic": "chi", "question": "Chi incontriamo?", "answer": "Una volpe mercante"},
+           {"topic": "testa", "question": "E in testa?", "answer": "un cappello di carta."}]
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """A Claude that gives back what the test wrote, and costs something."""
+    class Fake:
+        answers, asked = [], []
+
+        async def risposta_json(self, bill, model, instructions, request, schema, **more):
+            self.asked.append(json.loads(request))
+            bill.costi["dollari"] += 0.01
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    fake = Fake()
+    fake.answers, fake.asked = [], []
+    monkeypatch.setattr(server, "master", fake)
+    return fake
+
+
+def test_the_ready_made_questions_cover_every_kind():
+    for kind in rules.KINDS:
+        mine = questions.BANK[kind]
+        assert mine[0]["topic"] == "chi" and len({q["topic"] for q in mine}) == len(mine) >= 6
+        assert all(q["question"] and len(set(q["ideas"])) == len(q["ideas"]) >= 5 for q in mine)
+
+
+def test_claude_asks_only_what_is_not_decided(client, claude):
+    claude.answers.append({"questions": [
+        {"topic": "testa", "question": "Ancora la testa?", "ideas": ["Un elmo"]},
+        {"topic": "colori", "question": "Quali colori?", "ideas": ["Già vista", " Blu  e oro ", "Blu e oro"]}]})
+    found = client.post("/api/viandante/domande", json={"kind": "personaggio", "answers": ANSWERS, "seen": ["Già vista"]}).json()
+    assert found["questions"] == [{"topic": "colori", "question": "Quali colori?", "ideas": ["Blu e oro"]}]
+    assert "testa" not in claude.asked[0]["argomenti"] and claude.asked[0]["già_deciso"][0]["risposta"] == "Una volpe mercante"
+    assert archive.left() == pytest.approx(3 - 0.01 * archive.MARGIN)
+
+
+def test_other_ideas_for_the_same_question(client, claude):
+    claude.answers.append({"questions": [{"topic": "chi", "question": "Chi?", "ideas": ["Un tasso", "Un riccio"]}]})
+    found = client.post("/api/viandante/domande", json={"kind": "personaggio", "answers": ANSWERS, "again": {
+        "topic": "chi", "question": "Chi?"}}).json()["questions"]
+    assert found[0]["ideas"] == ["Un tasso", "Un riccio"] and claude.asked[0]["domanda"]["topic"] == "chi"
+
+
+def test_the_answers_become_a_description(client, claude):
+    wanted = {"kind": "personaggio", "answers": ANSWERS}
+    claude.answers += [{"name": "Tilla", "description": "Una volpe con un cappello di carta.", "tags": ["volpe"]}, RuntimeError("giù")]
+    assert client.post("/api/viandante/descrizione", json=wanted).json()["name"] == "Tilla"
+    # Claude down: the answers one after the other.
+    assert client.post("/api/viandante/descrizione", json=wanted).json() == {
+        "name": "", "description": "Una volpe mercante. Un cappello di carta.", "tags": []}
+
+
+def test_without_claude_or_money_the_page_goes_on(client, claude, monkeypatch):
+    wanted = {"kind": "nemico", "answers": ANSWERS}
+    client.put("/api/viandante/limite", json={"limit": 0})
+    assert client.post("/api/viandante/domande", json=wanted).json() == {"questions": []}
+    monkeypatch.setattr(server, "master", None)
+    client.put("/api/viandante/limite", json={"limit": 3})
+    assert client.post("/api/viandante/domande", json=wanted).json() == {"questions": []}
+    assert claude.asked == []
+    assert client.post("/api/viandante/descrizione", json={"kind": "nemico"}).status_code == 409
+    assert client.post("/api/viandante/domande", json={"kind": "drago"}).status_code == 409
+
+
+def test_a_pose_painted_again_takes_the_place_of_the_old_one(client, google):
+    key, base = with_base(client)
+    first = paint(client, key, ["attacco"])["in_use"]["attacco"]
+    subject = paint(client, key, ["attacco"])
+    second = subject["in_use"]["attacco"]
+    assert second > first and first in subject["versions"]
+    client.post(f"/api/viandante/soggetti/{key}/{first}/usa")
+    assert archive.read(key)["in_use"]["attacco"] == first
+    # The first picture of all changes only when a person says so.
+    assert paint(client, key, ["riposo"])["in_use"]["riposo"] == base
