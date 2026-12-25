@@ -94,6 +94,9 @@ foto, e si salva nella cartella `ritratti` della campagna. Senza chiave la TV di
 sola un volto per ognuno.
 Con la stessa chiave la pagina `http://localhost:8000/pixel` crea ritratti in pixel art per
 un videogioco: PNG piccoli e trasparenti, a 24 colori, separati dalle campagne.
+La pagina `http://localhost:8000/viandante` è la **fabbrica del viandante**: personaggi, nemici
+e ambienti a strati per un altro gioco, ritagliati e archiviati con etichette, con un limite di
+spesa mensile. Si scarica tutto in uno ZIP con il suo catalogo.
 La stessa chiave apre la **Bottega dei Volti** (`http://localhost:8000/bottega`, oppure
 `lanciatori/bottega-dei-volti.bat`): si apre una sessione con un limite di spesa comune e il
 suo QR porta telefoni e tablet a farsi il ritratto, da una foto, da un disegno o da zero. Il
