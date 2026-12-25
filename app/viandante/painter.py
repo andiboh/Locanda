@@ -5,7 +5,7 @@ import base64
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.viandante import archive, bridge, cutout, mannequin, rules
+from app.viandante import archive, bridge, cutout, rules, sheet
 from app.viandante.bridge import FactoryError
 
 log = logging.getLogger("locanda.viandante")
@@ -114,9 +114,8 @@ def request(subject: dict, version: str) -> list[dict]:
                         info["note"], size)
     parts = [{"text": text}]
     if new_pose:
-        parts.append(_drawn(mannequin.sheet(archive.ready(subject["key"], first).read_bytes())))
-        if rules.has_guide(subject, part):
-            parts.append(_drawn(mannequin.guide(part)))
+        ready = archive.ready(subject["key"], first).read_bytes()
+        parts.append(_drawn(sheet.character_sheet(ready)))
     elif first:
         parts.append(_attached(subject["key"], first))
     if model:

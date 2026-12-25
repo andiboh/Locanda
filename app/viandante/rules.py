@@ -23,38 +23,46 @@ KEYS = {MAGENTA: "pure flat magenta #FF00FF", GREEN: "pure flat green #00FF00"}
 # A figure with these colours would lose pieces on magenta.
 PINKISH = ("viola", "rosa", "magenta", "fucsia", "lilla", "malva", "purple", "pink", "violet")
 
-# Vague words gave the figure at rest again with a detail changed: a pose has to say
-# where the whole body goes, limb by limb.
+# Vague words gave the figure at rest again with a detail changed. What works says what
+# touches the ground, where the torso, the head and each hand go, where the objects are,
+# and how much of its standing height the figure keeps. "A terra" is the one tried first,
+# with Andiboh: the others follow it.
 _POSES = {
     "riposo": ("Riposo", "standing ready and relaxed, weight on both feet"),
-    "attacco": ("Attacco", "attacking, caught at the peak of a long lunge towards the opponent: front knee deeply bent, back "
-                           "leg stretched far behind, torso thrown forward and low, the main weapon at the end of a wide "
-                           "swing with the arm fully extended in front, the other arm thrown back for balance, clothes and "
-                           "hair streaming behind, a fierce look"),
-    "magia": ("Magia", "casting a spell: the hand with the magic object thrust high and forward, the other arm stretched back "
-                       "and low, feet wide apart, back arched, chest open, chin up, clothes and hair lifted by a wind that "
-                       "rises from the ground"),
-    "difesa": ("Difesa", "defending from a heavy blow: crouched low on bent knees, weight on the back leg, shoulders hunched, "
-                         "head tucked in, the main weapon raised across in front of the face and chest as a shield, the "
-                         "other hand raised to hold the guard"),
-    "colpito": ("Colpito", "just hit hard from the front and losing balance: the whole body bent backwards like a bow, chest "
-                           "pushed back, one foot off the ground, both arms flung wide, head turned away, eyes squeezed "
-                           "shut; no wounds and no blood"),
-    "a-terra": ("A terra", "defeated, lying on the ground on one side: the whole body is horizontal, much wider than tall, "
-                           "legs loosely bent, head resting on one arm, eyes closed, peaceful; what the hands were holding "
-                           "lies on the ground beside them; nothing is upright; no wounds and no blood"),
-    "vittoria": ("Vittoria", "celebrating a victory: the main weapon raised high in a diagonal, the other arm open wide, chest "
-                             "out, weight on one leg and the other foot stepping forward, laughing with joy"),
+    "attacco": ("Attacco", "In a deep lunge towards the opponent. The front foot is flat on the ground far ahead, with the "
+                           "knee bent at a right angle; the back leg is stretched far behind and only the tip of its foot "
+                           "touches the ground. Torso thrown forward, head low and ahead of the hips, fierce look. The hand "
+                           "with the main weapon is in front, arm extended, at the end of a wide blow; the other arm is "
+                           "stretched behind with what it holds. Cloak and hair stream backwards. The figure is wide and "
+                           "low, three quarters as tall as when standing"),
+    "magia": ("Magia", "Casting a spell. Feet planted on the ground very far apart, knees slightly bent. Chest open, back "
+                       "arched, chin up. The hand with the magic object is stretched high and forward, above the head; the "
+                       "other arm is stretched low and behind, away from the body, with what it holds pointing to the "
+                       "ground. Cloak, clothes and hair are lifted by a wind that rises from below. The figure draws one long "
+                       "diagonal from the low hand to the high one"),
+    "difesa": ("Difesa", "Crouched behind its guard to take a heavy blow. Both feet flat on the ground, far apart, both knees "
+                         "deeply bent, hips low, almost sitting on the back heel. Torso bent forward and closed, shoulders "
+                         "up, head tucked between them. The main weapon is held across in front of the face and chest; the "
+                         "other hand is raised beside it with what it holds. The cloak touches the ground. The figure is "
+                         "compact, two thirds as tall as when standing"),
+    "colpito": ("Colpito", "Just hit hard in the chest and falling backwards. Only the heel of one foot touches the ground; "
+                           "the other leg is kicked up in front. Hips pushed forward, torso and shoulders thrown far back, "
+                           "the body bent like a bow, head tilted back, eyes squeezed shut, mouth open. Both arms are flung "
+                           "wide open, one up and one out to the side, each still holding its object loosely. Cloak and hair "
+                           "fly forward. The whole figure leans far away from the opponent. No wounds and no blood"),
+    "a-terra": ("A terra", "Kneeling on the ground, defeated: both knees rest on the ground and the figure sits on its heels. "
+                           "Torso bent forward, head low, eyes closed or looking down, both hands resting on the ground in "
+                           "front. The cloak is spread on the ground. What the hands were holding lies on the ground beside "
+                           "the body. The figure is low and wide, half as tall as when standing. No wounds and no blood"),
+    "vittoria": ("Vittoria", "Celebrating a victory. One foot is flat on the ground with the leg straight, the other foot is "
+                             "in front with the knee raised high, as in a leap of joy. Chest out, head thrown back, "
+                             "laughing with an open mouth. The hand with the main weapon is raised above the head, arm "
+                             "almost straight, the weapon tilted; the other arm is open wide to the side with what it holds. "
+                             "Cloak and hair bounce upwards"),
 }
-# The words of the first version: subjects made then have them written in their file.
-_FIRST_WORDS = {
-    "attacking: a wide, dynamic strike towards the opponent, body leaning into it",
-    "casting a spell: arms and body gathering power, focused",
-    "defending: braced and closed, shielding the body from a blow",
-    "just hit: thrown slightly backwards, off balance, no wounds and no blood",
-    "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood",
-    "celebrating a victory: proud and happy",
-}
+# How the words of earlier versions began: subjects made then have them in their file.
+_OLD_WORDS = ("attacking: a wide", "attacking, caught", "casting a spell: ", "defending: braced", "defending from a heavy",
+              "just hit: thrown", "just hit hard from", "defeated and exhausted: ", "defeated, lying", "celebrating a victory: ")
 _LAYERS = {
     "insieme": ("Tutto insieme", "the complete place"),
     "sfondo": ("Sfondo", "Keep only the sky and what is far away. Remove the walkable ground, everything standing on it "
@@ -82,9 +90,10 @@ GROUND_LINE = 0.82
 
 FIGURE_RULES = (
     "Fixed rules, more important than anything above: "
-    "1. One single figure, alone, whole from head to feet, three-quarter view, turned towards the {facing} of the "
-    "picture. Never several views or poses. "
-    "2. Square picture. Standing upright, the figure is about {size}% of the height of the picture. Nothing touches "
+    "1. One single figure, alone, with nothing cut off, seen in three-quarter view, turned towards the "
+    "{facing} of the picture. "
+    "Never several views or poses. "
+    "2. Square picture. {size} Nothing touches "
     "the edges: clear space on every side, also around weapons, wings and cloaks. If something raised does not fit, "
     "bend the arm or tilt the object: never make the figure smaller. "
     "3. The background is {key}, perfectly uniform from edge to edge: no scenery, no ground, no paper texture, no "
@@ -127,14 +136,7 @@ def pose_words(subject: dict, part: str) -> str:
     pose = subject["parts"][part]
     if pose.get("gesture"):
         return pose["gesture"]
-    return _POSES[part][1] if pose["words"] in _FIRST_WORDS and part in _POSES else pose["words"]
-
-
-def has_guide(subject: dict, part: str) -> bool:
-    """Whether a mannequin shows the pose too (mannequin.py): only people, only our poses."""
-    pose = subject["parts"][part]
-    return (subject["kind"] == CHARACTER and part in _POSES and part != KINDS[CHARACTER]["base"]
-            and not pose.get("gesture") and pose_words(subject, part) == _POSES[part][1])
+    return _POSES[part][1] if part in _POSES and pose["words"].startswith(_OLD_WORDS) else pose["words"]
 
 
 # A model given a picture and asked for "the same with another pose" retouches that
@@ -143,16 +145,12 @@ def has_guide(subject: dict, part: str) -> bool:
 NEW_POSE = (
     "The first attached picture is the character sheet of \"{name}\": whole figure and close-up. It says who this is, not "
     "how to stand. {description}\n"
-    "Draw \"{name}\" again from scratch, in a new body position: {pose}.\n"
+    "Draw \"{name}\" again from scratch, in this body position: {pose}.\n"
     "The gesture is the most important thing: strong, clear, readable from the outline alone, with the whole body taking "
     "part, from the feet to the head. Legs, torso, arms, head and clothes are all in a different position from the sheet. "
     "Face, hair, age, build, clothes, objects and colours are exactly those of the sheet; where the words and the sheet "
     "differ, the sheet is right. The body has the same number of arms, hands and legs as in the sheet. Each object of the "
     "sheet appears once and only once, with the same shape and length, in the same hand unless the pose says otherwise."
-)
-GUIDE = (
-    "The second attached picture is a grey mannequin that shows only the body position: copy how its limbs, torso and head "
-    "are placed. Take nothing else from it. If \"{name}\" has a different build, translate the gesture to that body."
 )
 
 
@@ -160,8 +158,7 @@ def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool
     """The words for one picture.
 
     The pictures sent along are named by their order: first the subject itself
-    (has_base; the mannequin of the pose follows it), then the model of the style
-    (has_model). `size` is how tall the figure stands, in hundredths of the picture.
+    (has_base), then the model of the style (has_model). `size` is how tall the figure stands, in hundredths of the picture.
     """
     kind, rules = subject["kind"], KINDS[subject["kind"]]
     key = KEYS[subject["key_colour"]]
@@ -176,18 +173,18 @@ def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool
         else:
             lines.append(NEW_POSE.format(name=subject["name"], description=subject["description"],
                                          pose=pose_words(subject, part).rstrip(".")))
-            if has_guide(subject, part):
-                lines.append(GUIDE.format(name=subject["name"]))
     elif kind == PLACE:
         lines.append(f"The place, \"{subject['name']}\": {subject['description']}")
     else:
         lines.append(f"The figure, \"{subject['name']}\": {subject['description']}\nPose: {subject['parts'][part]['words']}.")
     if has_model:
-        guided = has_base and not note and has_guide(subject, part)
-        which = "third" if guided else "second" if has_base or note else "first"
+        which = "second" if has_base or note else "first"
         lines.append(f"The {which} attached picture is only the model of the style: copy its technique, lines, colours and "
                      "light. Do not copy what it shows.")
     if kind != PLACE:
+        # Saying how tall it stands made even a figure on the ground stand.
+        size = (f"If the figure stood upright it would be about {size}% of the height of the picture: sitting, kneeling, "
+                "crouching or lying it takes up much less height, at the same scale.")
         lines.append(FIGURE_RULES.format(facing=rules["facing"], key=key, size=size))
     elif part == rules["base"]:
         lines.append(PLACE_RULES)

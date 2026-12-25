@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import app.main as server
 from app import portraits
-from app.viandante import archive, cutout, mannequin, questions, rules
+from app.viandante import archive, cutout, questions, rules
 from app.viandante.bridge import FactoryError
 
 MAGENTA, GREEN = (246, 8, 238), (12, 240, 20)
@@ -161,12 +161,10 @@ def test_a_pose_starts_from_the_chosen_picture(client, google):
     key, base = with_base(client)
     assert len(google.sent[0]["contents"][0]["parts"]) == 1
     subject = paint(client, key, ["attacco"])
-    words, sheet, guide = google.sent[1]["contents"][0]["parts"]
-    assert "in a new body position: attacking" in words["text"] and "#FF00FF" in words["text"]
-    # Not the picture itself, which would come back retouched: a sheet of another shape, and a mannequin.
+    words, sheet = google.sent[1]["contents"][0]["parts"]
+    assert "in this body position: In a deep lunge" in words["text"] and "#FF00FF" in words["text"]
+    # Not the picture itself, which would come back retouched: a sheet of another shape.
     assert Image.open(io.BytesIO(base64.b64decode(sheet["inline_data"]["data"]))).size == (1536, 1024)
-    assert base64.b64decode(guide["inline_data"]["data"]) == mannequin.guide("attacco")
-    assert 67 <= int(re.search(r"about (\d+)% of the height", words["text"])[1]) <= 70  # as tall as the figure one chose
     made = subject["versions"][subject["in_use"]["attacco"]]
     assert made["base"] == base and not made["outdated"]
 
@@ -188,7 +186,7 @@ def test_the_model_of_the_style_goes_with_every_picture_but_itself(client, googl
     assert "The first attached picture is only the model of the style" in words["text"]
     assert base64.b64decode(model["inline_data"]["data"]) == archive.original(key, base).read_bytes()
     paint(client, key, ["magia"])
-    assert len(google.sent[-1]["contents"][0]["parts"]) == 3  # the sheet of the base, which is the model already, and the mannequin
+    assert len(google.sent[-1]["contents"][0]["parts"]) == 2  # the sheet of the base, which is the model already
     # Going back to an old style does not make another one.
     assert client.put("/api/viandante/stile", json={"text": rules.FIRST_STYLE}).json()["style"] == "1"
 
@@ -206,7 +204,7 @@ def test_a_gesture_in_ones_own_words_draws_the_pose_again(client, google):
     first = paint(client, key, ["difesa"])["in_use"]["difesa"]
     subject = paint(client, key, [], correct=first, note="spada davanti a sé, bastone in alto", gesture=True)
     parts = google.sent[-1]["contents"][0]["parts"]
-    assert "new body position: spada davanti a sé, bastone in alto." in parts[0]["text"] and len(parts) == 2  # no mannequin
+    assert "in this body position: spada davanti a sé, bastone in alto." in parts[0]["text"] and len(parts) == 2
     made = subject["versions"][subject["in_use"]["difesa"]]
     assert made["base"] == base and "corrects" not in made
     paint(client, key, ["difesa"])  # it is remembered
@@ -215,16 +213,13 @@ def test_a_gesture_in_ones_own_words_draws_the_pose_again(client, google):
     assert client.post(f"/api/viandante/soggetti/{key}/dipingi", json=refused).status_code == 409
 
 
-def test_subjects_of_the_first_version_get_the_better_words():
+def test_subjects_of_earlier_versions_get_the_better_words():
     subject = archive.start_with("Andiboh")
-    subject["parts"]["a-terra"]["words"] = "defeated and exhausted: down on the ground, eyes closed, peaceful, no wounds and no blood"
-    assert "horizontal" in rules.pose_words(subject, "a-terra") and rules.has_guide(subject, "a-terra")
+    for old in ("defeated and exhausted: down on the ground, eyes closed", "defeated, lying on the ground on one side: "):
+        subject["parts"]["a-terra"]["words"] = old
+        assert rules.pose_words(subject, "a-terra").startswith("Kneeling")
     subject["parts"]["a-terra"]["words"] = "sleeping in a hammock"  # someone's own words are not touched
-    assert rules.pose_words(subject, "a-terra") == "sleeping in a hammock" and not rules.has_guide(subject, "a-terra")
-
-
-def test_there_is_a_mannequin_for_every_pose():
-    assert set(mannequin.POSES) == set(rules.parts_of("personaggio")) - {"riposo"}
+    assert rules.pose_words(subject, "a-terra") == "sleeping in a hammock"
 
 
 def test_a_model_that_cannot_think_harder_is_asked_again(client, google):

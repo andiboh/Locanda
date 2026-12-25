@@ -8,7 +8,7 @@ else, so moving it elsewhere means copying this folder and rewriting that file.
     archive.py   subjects, versions, styles and spending, as files an agent can read
     cutout.py    from the painting on a flat colour to a transparent figure
     painter.py   asks for a picture, pays for it, cuts it out
-    mannequin.py the character sheet and the mannequins that go with the request of a pose
+    sheet.py     the character sheet that goes with the request of a pose
     questions.py inventing a subject by answering questions, with Claude or without
     routes.py    the page /viandante and its API
 """
