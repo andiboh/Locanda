@@ -34,6 +34,7 @@
       <a class="porta" href="/bottega"><span class="emoji" aria-hidden="true">🎨</span><span><strong>La Bottega dei Volti</strong><small id="bottega">Sessioni di ritratti per gli ospiti</small></span></a>
       <a class="porta locanda" href="/"><span class="emoji" aria-hidden="true">🏮</span><span><strong>La Locanda</strong><small>Campagne, demo e prove con i bot</small></span></a>
       <a class="porta locanda" href="/pixel"><span class="emoji" aria-hidden="true">👾</span><span><strong>Laboratorio pixel</strong><small>Ritratti in pixel art per i videogiochi</small></span></a>
+      <a class="porta locanda" href="/viandante"><span class="emoji" aria-hidden="true">🪶</span><span><strong>Fabbrica del viandante</strong><small>Personaggi, nemici e ambienti del gioco</small></span></a>
     </nav>
     <section id="places-section" class="pannello" hidden>
       <h2>Apri direttamente</h2>
@@ -47,7 +48,7 @@
       const answer = await fetch("/api/gestione");
       if (!answer.ok) throw new Error();
       const state = await answer.json();
-      // On the server of the shops alone these two doors do not exist.
+      // On the server of the shops alone these doors do not exist.
       if (!state.locanda) document.querySelectorAll(".porta.locanda").forEach((door) => { door.hidden = true; });
       const wishes = state.places.reduce((sum, p) => sum + p.wishes, 0);
       if (state.places.length) field("personali").textContent = count(state.places.length, "posto", "posti");

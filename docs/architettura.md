@@ -704,6 +704,32 @@ Le altre espressioni si generano partendo da quell'immagine e usano la sua palet
 versione ricorda da quale base viene. Pillow si carica solo qui: se manca, la Locanda parte
 lo stesso.
 
+### La fabbrica del viandante
+
+La pagina `/viandante` (`app/viandante/`) prepara le immagini di un altro gioco, "Le avventure
+del viandante": personaggi e nemici a figura intera, ambienti a strati. È un progetto a parte
+che per ora abita qui: tutto ciò che prende dalla Locanda passa da un file solo (`bridge.py`), e
+un test controlla che resti così.
+
+- **Tutto nasce da un'immagine scelta.** Un modello di immagini non ricorda il personaggio da una
+  richiesta all'altra. Si dipinge prima la figura a riposo, una persona dice "è lui", e ogni posa
+  si chiede allegando quell'immagine. Gli strati di un ambiente nascono allo stesso modo dal
+  quadro completo.
+- **Lo stile è un dato, non codice.** Parole più un'immagine modello, che viaggia con ogni
+  richiesta. Cambiarlo crea uno stile nuovo, e ogni immagine ricorda con quale è stata fatta.
+- **La trasparenza si ricava.** I modelli dipingono un colore pieno, non il vuoto: magenta, o
+  verde se il soggetto è viola o rosa. Dove il pennello ha mescolato figura e sfondo (contorni,
+  nebbia, bagliori) si calcola quanto c'è dell'uno e dell'altro, e lo sfondo si toglie anche dal
+  colore. Solo Pillow, in un thread, per non fermare il server.
+- **Misure decise dal gioco.** Le pose di una figura restano sulla stessa scala, con il punto dei
+  piedi; gli strati sono 2134×1200 e combaciano. La qualità scende finché il file pesa poco.
+- **Un archivio per programmi.** `catalogue.json` si riscrive a ogni modifica e si spiega da solo:
+  che cosa mostra ogni immagine, etichette, stile, misure, file. È pensato per un agente che un
+  giorno cercherà immagini da riusare. `/api/viandante/pacchetto` ne fa uno ZIP.
+- **Niente si perde.** Gli originali restano intatti e le versioni si mettono da parte, non si
+  cancellano: rifare il ritaglio non costa niente, rifare l'immagine sì.
+- **Limite di spesa mensile**, con l'accantonamento preventivo già usato nella Bottega.
+
 ### La Bottega dei Volti
 
 La pagina `/bottega` (`app/face_shop.py`) fa ritratti nello stile della Locanda per chi non
@@ -1001,6 +1027,7 @@ app/
   ranges.py        gittate del manuale 2024 e carte della pagina di battaglia
   portraits.py     i ritratti dei personaggi: cartella della campagna e creazione con Gemini
   pixel_lab.py     il laboratorio pixel: ritratti in pixel art per un videogioco, separato dal gioco
+  viandante/       la fabbrica di immagini delle avventure del viandante, un modulo a parte
   face_shop.py     la Bottega dei Volti: ritratti per gli ospiti, con sessioni e limite di spesa
   face_people.py   chi usa la Bottega dei Volti: persone, dispositivi e nomi
   face_routes.py   le pagine e le API della Bottega dei Volti

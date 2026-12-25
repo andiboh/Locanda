@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Andiboh",
+    "kind": "personaggio",
+    "description": "Un giovane viandante di circa 25 anni, curioso e orgoglioso. Pelle rosso brace, occhi ambra, capelli corti scuri, due corna curve all'indietro, una con la punta spezzata. Mantello da viaggio consumato, tunica semplice, stivali, sacca a tracolla. Nella mano destra una spada lunga di acciaio scuro con crepe d'oro e l'elsa a forma di ali chiuse. Nella mano sinistra una piuma di fenice rossa e oro. Spada e piuma si vedono sempre bene tutte e due.",
+    "tags": ["protagonista", "viandante", "spada", "magia", "fenice"]
+  },
+  {
+    "name": "Pieraldo",
+    "kind": "personaggio",
+    "description": "Un piccolo merlo dal piumaggio nero e blu, becco arancione, occhi vivaci e un po' ironici. Porta un cappello da mago blu con le stelle, troppo grande per lui. È un uccello vero, piccolo e tondo, non una persona: niente mani, solo ali.",
+    "tags": ["compagno", "uccello", "mago", "guida"],
+    "parts": {
+      "riposo": {"label": "Riposo", "words": "perched and calm, wings closed, looking ahead"},
+      "ala-alzata": {"label": "Ala alzata", "words": "one wing raised to point ahead, beak open, explaining something"}
+    }
+  },
+  {
+    "name": "Mangialumi",
+    "kind": "nemico",
+    "description": "Una creatura tonda e soffice come una nuvola di fuliggine, grande quasi quanto una persona, con ciuffi arruffati, zampe corte e due occhi grandi e chiari. Mangia le luci perché ha freddo: fa un po' paura ma soprattutto tenerezza. Al centro della pancia ha una finestra rotonda, scura e completamente vuota, senza luci dentro.",
+    "tags": ["bosco", "notte", "luci", "si può calmare"],
+    "parts": {
+      "riposo": {"label": "Riposo", "words": "standing on its short legs, wary, mouth closed"},
+      "bocca-spalancata": {"label": "Bocca spalancata", "words": "mouth wide open, about to swallow the light in front of it"},
+      "gonfio": {"label": "Gonfio", "words": "puffed up to its largest, tufts standing on end, cheeks full, about to blow"},
+      "trema": {"label": "Che trema", "words": "shivering with cold, hunched and small, sad eyes, tufts flattened"},
+      "colpito": {"label": "Colpito", "words": "just hit: pushed backwards, eyes squeezed shut, no wounds"},
+      "addormentato": {"label": "Addormentato felice", "words": "asleep and happy, sitting curled up, eyes closed, a small smile"}
+    }
+  },
+  {
+    "name": "Bosco delle luci",
+    "kind": "ambiente",
+    "description": "Una radura in un bosco antico, nella luce chiara del primo mattino. Tronchi alti e sottili, foschia leggera tra gli alberi, colori chiari tra azzurro, verde acqua e giallo pallido. Al centro, in lontananza, un grande albero curvo da cui pendono piccole lanterne spente. Il terreno è un sentiero largo di terra chiara, con poca erba ai bordi.",
+    "tags": ["bosco", "mattino", "sentiero", "lanterne"]
+  }
+]

@@ -16,6 +16,7 @@ Indirizzi:
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
+    /viandante             la fabbrica di immagini delle avventure del viandante
     /api/demo              apre la demo, o la ricomincia da capo
     /api/stanze/CODICE/costi   token usati e costo stimato del master
     /api/stanze/CODICE/qr      il codice QR per entrare dal telefono (immagine SVG)
@@ -46,6 +47,7 @@ from pydantic import BaseModel
 from app import accesso, battle_maps, bots, gemini_voice, campagne, creazione, dadi, events, face_routes, growth, innkeeper, listening, mappa, personal_routes, pixel_lab, portraits, preparazione, prologue, rete, seasons, su_misura, travellers, voce, web
 from app import cues as stage, evening_comic, moments, scenes, shots
 from app import teams as squadre
+from app.viandante import routes as viandante_routes
 from app.web import FileCaricato, avvia_in_sottofondo, image_given, immagine_qr
 from app.master import DIFFICOLTA, MODALITA, MODELLI, TIPI_NEMICO, apertura, crea_master, esegui_strumento, separa_turno
 from app.stanze import STORY_STYLES, STORY_VIEWS, TEMI, Locanda, Stanza, TiroAnnullato, costi_vuoti, voci_disponibili
@@ -482,6 +484,11 @@ def pixel_choose_base(key: str, version: str):
     except portraits.PortraitError as error:
         raise HTTPException(422, str(error))
     return {"base": version}
+
+
+# The image factory of "Le avventure del viandante": a project apart (see app/viandante/).
+app.include_router(viandante_routes.build(
+    background=lambda work: avvia_in_sottofondo(work), read_image=image_given))
 
 
 # The two portrait shops, which can also live on a server of their own (app/shops.py):
