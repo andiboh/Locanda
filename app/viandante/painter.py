@@ -114,9 +114,12 @@ def request(subject: dict, version: str) -> list[dict]:
                         info["note"], size)
     parts = [{"text": text}]
     if new_pose:
-        parts.append(_drawn(mannequin.sheet(archive.ready(subject["key"], first).read_bytes())))
-        if rules.has_guide(subject, part):
-            parts.append(_drawn(mannequin.guide(part)))
+        guide = rules.guide_of(subject, part)
+        if guide:  # before the sheet: it is the picture to paint over
+            colour = tuple(bytes.fromhex(rules.KEYS[subject["key_colour"]][-6:]))
+            parts.append(_drawn(mannequin.guide(guide, colour, size)))
+        ready = archive.ready(subject["key"], first).read_bytes()
+        parts.append(_drawn(mannequin.sheet(ready, lying=guide == "a-terra")))
     elif first:
         parts.append(_attached(subject["key"], first))
     if model:

@@ -40,14 +40,18 @@ _POSES = {
     "colpito": ("Colpito", "just hit hard from the front and losing balance: the whole body bent backwards like a bow, chest "
                            "pushed back, one foot off the ground, both arms flung wide, head turned away, eyes squeezed "
                            "shut; no wounds and no blood"),
-    "a-terra": ("A terra", "defeated, lying on the ground on one side: the whole body is horizontal, much wider than tall, "
-                           "legs loosely bent, head resting on one arm, eyes closed, peaceful; what the hands were holding "
-                           "lies on the ground beside them; nothing is upright; no wounds and no blood"),
+    "a-terra": ("A terra", "defeated, fallen backwards and lying flat on the back on the ground, seen from the side: head at "
+                           "the left end of the picture, feet at the right end, back and shoulders resting on the ground, "
+                           "one knee loosely bent, face turned up to the sky, eyes closed, peaceful; what the hands were "
+                           "holding lies on the ground beside the body; no wounds and no blood"),
     "vittoria": ("Vittoria", "celebrating a victory: the main weapon raised high in a diagonal, the other arm open wide, chest "
                              "out, weight on one leg and the other foot stepping forward, laughing with joy"),
 }
-# The words of the first version: subjects made then have them written in their file.
-_FIRST_WORDS = {
+# Words of earlier versions: subjects made then have them written in their file.
+_OLD_WORDS = {
+    "defeated, lying on the ground on one side: the whole body is horizontal, much wider than tall, legs loosely bent, "
+    "head resting on one arm, eyes closed, peaceful; what the hands were holding lies on the ground beside them; nothing "
+    "is upright; no wounds and no blood",
     "attacking: a wide, dynamic strike towards the opponent, body leaning into it",
     "casting a spell: arms and body gathering power, focused",
     "defending: braced and closed, shielding the body from a blow",
@@ -82,9 +86,9 @@ GROUND_LINE = 0.82
 
 FIGURE_RULES = (
     "Fixed rules, more important than anything above: "
-    "1. One single figure, alone, whole from head to feet, three-quarter view, turned towards the {facing} of the "
-    "picture. Never several views or poses. "
-    "2. Square picture. Standing upright, the figure is about {size}% of the height of the picture. Nothing touches "
+    "1. One single figure, alone, with nothing cut off, seen in three-quarter view, {facing}. "
+    "Never several views or poses. "
+    "2. Square picture. {size} Nothing touches "
     "the edges: clear space on every side, also around weapons, wings and cloaks. If something raised does not fit, "
     "bend the arm or tilt the object: never make the figure smaller. "
     "3. The background is {key}, perfectly uniform from edge to edge: no scenery, no ground, no paper texture, no "
@@ -127,14 +131,22 @@ def pose_words(subject: dict, part: str) -> str:
     pose = subject["parts"][part]
     if pose.get("gesture"):
         return pose["gesture"]
-    return _POSES[part][1] if pose["words"] in _FIRST_WORDS and part in _POSES else pose["words"]
+    return _POSES[part][1] if pose["words"] in _OLD_WORDS and part in _POSES else pose["words"]
 
 
-def has_guide(subject: dict, part: str) -> bool:
-    """Whether a mannequin shows the pose too (mannequin.py): only people, only our poses."""
-    pose = subject["parts"][part]
-    return (subject["kind"] == CHARACTER and part in _POSES and part != KINDS[CHARACTER]["base"]
-            and not pose.get("gesture") and pose_words(subject, part) == _POSES[part][1])
+# Gestures in a person's own words for which there is a mannequin all the same.
+_GESTURE_GUIDES = (("in ginocchio", "in-ginocchio"), ("inginocchi", "in-ginocchio"), ("sedut", "seduto"),
+                   ("sdraiat", "a-terra"), ("disteso", "a-terra"), ("distesa", "a-terra"), ("supin", "a-terra"))
+
+
+def guide_of(subject: dict, part: str) -> str | None:
+    """The mannequin that shows the pose (mannequin.py), if there is one: only for people."""
+    if subject["kind"] != CHARACTER or part == KINDS[CHARACTER]["base"]:
+        return None
+    gesture = subject["parts"][part].get("gesture", "").lower()
+    if gesture:
+        return next((guide for word, guide in _GESTURE_GUIDES if word in gesture), None)
+    return part if part in _POSES and pose_words(subject, part) == _POSES[part][1] else None
 
 
 # A model given a picture and asked for "the same with another pose" retouches that
@@ -150,9 +162,19 @@ NEW_POSE = (
     "differ, the sheet is right. The body has the same number of arms, hands and legs as in the sheet. Each object of the "
     "sheet appears once and only once, with the same shape and length, in the same hand unless the pose says otherwise."
 )
-GUIDE = (
-    "The second attached picture is a grey mannequin that shows only the body position: copy how its limbs, torso and head "
-    "are placed. Take nothing else from it. If \"{name}\" has a different build, translate the gesture to that body."
+# With a mannequin the habit of retouching the first picture works for us: the first
+# picture is the mannequin, already in the right position, and the figure is painted on it.
+FROM_GUIDE = (
+    "The first attached picture is a grey mannequin on a flat background. Turn that mannequin into \"{name}\": paint the "
+    "character over it, keeping exactly the position and the size it has in the picture. Head, torso, hips, elbows, hands, "
+    "knees and feet stay where the mannequin has them; the darker arm and leg are the ones nearer to us. Nothing grey "
+    "remains. The gesture: {pose}.\n"
+    "The second attached picture is the character sheet of \"{name}\": whole figure and close-up. {description}\n"
+    "Take from the sheet only who this is: face, hair, age, build, clothes, objects and colours, all exactly the same. "
+    "Never take from it how the body is placed. Where the words and the sheet differ, the sheet is right. If \"{name}\" "
+    "has a different build from the mannequin, translate the gesture to that body. The body has the same number of arms, "
+    "hands and legs as in the sheet. Each object of the sheet appears once and only once, with the same shape and length; "
+    "clothes and hair fall as gravity wants in this position."
 )
 
 
@@ -160,10 +182,11 @@ def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool
     """The words for one picture.
 
     The pictures sent along are named by their order: first the subject itself
-    (has_base; the mannequin of the pose follows it), then the model of the style
+    (has_base; the mannequin of the pose, if any, before it), then the model of the style
     (has_model). `size` is how tall the figure stands, in hundredths of the picture.
     """
     kind, rules = subject["kind"], KINDS[subject["kind"]]
+    guided = has_base and not note and guide_of(subject, part) is not None
     key = KEYS[subject["key_colour"]]
     lines = [f"Style: {style}"]
     if note:
@@ -174,21 +197,24 @@ def prompt(subject: dict, part: str, style: str, has_base: bool, has_model: bool
             lines.append(f"The first attached picture is the place \"{subject['name']}\". Paint one layer of that same "
                          f"picture, with the same framing. {subject['parts'][part]['words'].format(key=key)}")
         else:
-            lines.append(NEW_POSE.format(name=subject["name"], description=subject["description"],
-                                         pose=pose_words(subject, part).rstrip(".")))
-            if has_guide(subject, part):
-                lines.append(GUIDE.format(name=subject["name"]))
+            words = FROM_GUIDE if guided else NEW_POSE
+            lines.append(words.format(name=subject["name"], description=subject["description"],
+                                      pose=pose_words(subject, part).rstrip(".")))
     elif kind == PLACE:
         lines.append(f"The place, \"{subject['name']}\": {subject['description']}")
     else:
         lines.append(f"The figure, \"{subject['name']}\": {subject['description']}\nPose: {subject['parts'][part]['words']}.")
     if has_model:
-        guided = has_base and not note and has_guide(subject, part)
         which = "third" if guided else "second" if has_base or note else "first"
         lines.append(f"The {which} attached picture is only the model of the style: copy its technique, lines, colours and "
                      "light. Do not copy what it shows.")
     if kind != PLACE:
-        lines.append(FIGURE_RULES.format(facing=rules["facing"], key=key, size=size))
+        # Saying how tall it stands made even a figure on the ground stand.
+        size = ("The figure is as large as the mannequin." if guided else
+                f"If the figure stood upright it would be about {size}% of the height of the picture: sitting, kneeling, "
+                "crouching or lying it takes up much less height, at the same scale.")
+        facing = "placed and turned like the mannequin" if guided else f"turned towards the {rules['facing']} of the picture"
+        lines.append(FIGURE_RULES.format(facing=facing, key=key, size=size))
     elif part == rules["base"]:
         lines.append(PLACE_RULES)
     else:

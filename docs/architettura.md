@@ -715,11 +715,11 @@ un test controlla che resti così.
   richiesta all'altra. Si dipinge prima la figura a riposo, una persona dice "è lui", e ogni posa
   si chiede allegando quell'immagine. Gli strati di un ambiente nascono allo stesso modo dal
   quadro completo.
-- **Una posa si ridisegna, non si ritocca** (`mannequin.py`). Con l'immagine scelta allegata così
-  com'è, il modello la ritoccava: stesse gambe, un braccio in più. Ora la figura arriva come scheda
-  del personaggio (intera e in primo piano, in un formato diverso da quello della risposta), un
-  manichino grigio mostra la posizione del corpo e le parole la descrivono arto per arto. Dalla
-  pagina si può dettare un gesto proprio, che vale da lì in poi per quella posa.
+- **Una posa si dipinge sopra un manichino** (`mannequin.py`). Il modello tende a ritoccare la
+  prima immagine che riceve: con la figura a riposo dava sempre la figura a riposo. Ora la prima
+  immagine è un manichino grigio già nella posizione giusta, sul colore piatto della risposta; la
+  figura scelta segue come scheda del personaggio, e serve solo a dire chi è. Dalla pagina si può
+  dettare un gesto proprio, che vale da lì in poi per quella posa.
 - **Lo stile è un dato, non codice.** Parole più un'immagine modello, che viaggia con ogni
   richiesta. Cambiarlo crea uno stile nuovo, e ogni immagine ricorda con quale è stata fatta.
 - **La trasparenza si ricava.** I modelli dipingono un colore pieno, non il vuoto: magenta, o
