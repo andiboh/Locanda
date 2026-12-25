@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as server
-from app import face_shop, portraits
+from app import face_ideas, face_shop, portraits
 from tests.test_portraits import image_answer
 
 PHOTO = {"tipo": "image/jpeg", "dati": "data:image/jpeg;base64," + base64.b64encode(b"photo").decode()}
@@ -121,7 +121,7 @@ def test_without_claude_the_shop_goes_on(client, google, monkeypatch):
 
 
 def test_a_slow_claude_does_not_keep_people_waiting(monkeypatch):
-    monkeypatch.setattr(face_shop, "CLAUDE_SECONDS", 0.01)
+    monkeypatch.setattr(face_ideas, "CLAUDE_SECONDS", 0.01)
 
     async def slow(*_):
         await asyncio.sleep(5)

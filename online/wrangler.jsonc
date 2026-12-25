@@ -1,0 +1,16 @@
+// The Worker of the portrait shops: what Cloudflare must know to publish it.
+// Run "python prepare.py" first: it copies the shared modules and pages from app/.
+{
+  "name": "botteghe",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-11-22",
+  "compatibility_flags": ["python_workers"],
+  // Static files are given by Cloudflare without starting Python. "none": an address is
+  // exactly the name of a file, with no clever redirects.
+  "assets": { "directory": "./public", "binding": "ASSETS", "html_handling": "none" },
+  // Four times a day: keeps the free project of Supabase awake.
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "observability": { "enabled": true }
+  // The settings are not here, because this file is public. They are saved on Cloudflare,
+  // one by one, with "uv run pywrangler secret put NAME" (see .dev.vars.example).
+}

@@ -1,7 +1,9 @@
-# Publishes the portrait shops on Fly.io, as fly.toml says. Only by hand, from the
-# Actions tab, and only from main: the repository is public, the keys are not.
-# Repository secrets: FLY_API_TOKEN and LOCANDA_PAROLA_DORDINE are needed;
-# LOCANDA_SEGRETO, GEMINI_API_KEY and ANTHROPIC_API_KEY can come later.
+# Publishes the portrait shops on Cloudflare (online/). Only by hand, from the Actions
+# tab, and only from main: the repository is public, the keys are not.
+# Repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The settings of
+# the shops are secrets of the Worker, already on Cloudflare (online/.dev.vars.example).
+# The database and the drawing function are not touched from here: their keys would open
+# the whole Supabase project, and they change rarely.
 name: Pubblica le botteghe
 
 on:
@@ -11,61 +13,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-shops   # never two at once: there is one disk
+  group: publish-shops
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      FLY_ORG: personal
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: online
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Controlla i segreti
+      - name: Prepara i file in comune con la Locanda
+        run: python3 prepare.py
+
+      - name: Pubblica su Cloudflare
         env:
-          LOCANDA_PAROLA_DORDINE: ${{ secrets.LOCANDA_PAROLA_DORDINE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          for name in FLY_API_TOKEN LOCANDA_PAROLA_DORDINE; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
             [ -n "${!name}" ] || { echo "::error::Manca il segreto $name (Settings, Secrets and variables, Actions)."; exit 1; }
           done
-          echo "FLY_APP=$(sed -n 's/^app = "\([^"]*\)".*/\1/p' fly.toml)" >> "$GITHUB_ENV"
-
-      - name: Installa flyctl
-        run: |
-          curl -fsSL https://fly.io/install.sh | sh
-          echo "$HOME/.fly/bin" >> "$GITHUB_PATH"
-
-      - name: Crea l'app, se non c'è
-        run: flyctl status --app "$FLY_APP" > /dev/null 2>&1 || flyctl apps create "$FLY_APP" --org "$FLY_ORG"
-
-      # Staged: they arrive together with the new version, in the next step. One that
-      # is missing here is left on Fly.io as it is.
-      - name: Consegna i segreti a Fly.io
-        env:
-          LOCANDA_PAROLA_DORDINE: ${{ secrets.LOCANDA_PAROLA_DORDINE }}
-          LOCANDA_SEGRETO: ${{ secrets.LOCANDA_SEGRETO }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          given=()
-          for name in LOCANDA_PAROLA_DORDINE LOCANDA_SEGRETO GEMINI_API_KEY ANTHROPIC_API_KEY; do
-            [ -z "${!name}" ] || given+=("$name=${!name}")
-          done
-          flyctl secrets set --app "$FLY_APP" --stage "${given[@]}"
-
-      - name: Pubblica
-        run: flyctl deploy --app "$FLY_APP" --ha=false --remote-only --yes
-
-      # Without the disk the portraits would vanish at the next start; a second machine
-      # would cost, and would have a disk of its own with other portraits.
-      - name: Controlla che ci siano una macchina e un disco
-        run: |
-          machines=$(flyctl machine list --app "$FLY_APP" --json | jq length)
-          disks=$(flyctl volumes list --app "$FLY_APP" --json | jq length)
-          echo "Macchine: $machines. Dischi: $disks. Indirizzo: https://$FLY_APP.fly.dev/gestione" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$machines" = 1 ] && [ "$disks" = 1 ] || { echo "::error::Dovevano essere una macchina e un disco: non usare ancora le botteghe."; exit 1; }
+          uv run pywrangler deploy

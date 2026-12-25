@@ -117,8 +117,23 @@ Bottega dei Volti e botteghe personali possono anche vivere **su un server loro*
 Locanda: `uvicorn app.shops:app --host 0.0.0.0 --port 8080 --proxy-headers`. Senza
 `LOCANDA_PAROLA_DORDINE` questo server non parte, e `LOCANDA_CAMPAGNE` deve indicare un disco
 che resta dopo un riavvio. Mai tenerlo acceso insieme alla Locanda sulla stessa cartella dei dati.
-`Dockerfile` e `fly.toml` lo preparano per Fly.io: una macchina sola con 512 MB e un disco permanente.
-Si pubblica a mano da GitHub: scheda Actions, "Pubblica le botteghe", Run workflow. Le chiavi stanno nei segreti del repository.
+
+La cartella `online/` contiene la versione **senza PC**: le stesse pagine, con il programma su
+Cloudflare Workers e dati e ritratti su Supabase. Per prepararla:
+
+1. in un progetto Supabase si esegue `online/database/migrations/` nell'editor SQL, si aggiunge
+   `botteghe` agli schemi esposti e si pubblica la funzione `online/functions/draw`, con "Verify JWT" spento;
+2. si salvano su Cloudflare le impostazioni elencate in `online/.dev.vars.example`, e si mette
+   Cloudflare Access davanti alle pagine di gestione (l'elenco è `MANAGEMENT` in `online/src/worker.py`);
+3. si pubblica da GitHub: scheda Actions, "Pubblica le botteghe", Run workflow.
+
+Due strumenti si usano dal PC, con le stesse impostazioni in `online/.dev.vars` (mai su Git):
+
+```
+python online/tools/backup.py                  una copia di dati e ritratti in campagne/_copie-botteghe
+python online/tools/backup.py --restore FILE   la rimette, solo in un archivio vuoto
+python online/tools/move_in.py NOME            porta online la bottega di campagne/_personali/NOME
+```
 
 La chiave di Gemini serve anche al pulsante **Parla** del telefono quando il browser non sa
 ascoltare da solo: il telefono registra e Gemini scrive. Con `LOCANDA_ASCOLTO=google`
@@ -182,6 +197,7 @@ fisso; anche i codici QR della TV portano lì, in https.
 ```bash
 pip install -r requirements-dev.txt
 pytest
+LOCANDA_ONLINE=1 pytest tests/test_online.py   # le botteghe online, con un Supabase locale: serve Docker
 ```
 
 ## Struttura
@@ -201,7 +217,9 @@ app/
   events.py      gli eventi speciali
   personal_shop.py, personal_routes.py   le botteghe personali, con la memoria dei gusti
   face_shop.py, face_people.py, face_routes.py   la Bottega dei Volti: ritratti per tutti, e il muro di ognuno
+  face_ideas.py, personal_ideas.py, portrait_words.py   domande, stili e testi, in comune con online/
   static/        pagine HTML, stile e JavaScript (home, TV, telefono)
+online/          le botteghe su Cloudflare e Supabase, senza il PC
 esempi/
   ambientazioni/     il catalogo: ogni cartella e' un'ambientazione che si sceglie in
                      Nuova campagna (ambientazione.json, campagna.md, riassunti.md e,

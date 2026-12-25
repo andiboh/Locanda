@@ -168,7 +168,7 @@ function welcome() {
     make("h2", { textContent: `Eccoti ${words().yours}, ${status.owner}!` }),
     make("p", { textContent: "Qui ogni foto, disegno o idea diventa un ritratto. Puoi cambiare nome, insegna, colori e cornici come vuoi tu." }),
     make("p", { textContent: `${capital(words().the)} può anche imparare i tuoi gusti: ricorda le scelte che fai, i ritratti che tieni e quelli che scarti, e li usa per proporti idee più tue. Una proposta su tre resta sempre fuori dal solito, per sorprenderti.` }),
-    make("p", { textContent: `Questi ricordi stanno sul computer dove vive ${words().the}. ${words().kept} ${status.keeper}, che può leggerli e usarli anche per altri suoi progetti personali. Per creare idee e ritratti, le scelte e le foto passano da Claude e da Google; le foto non vengono conservate.` }),
+    make("p", { textContent: `Questi ricordi stanno ${status.online ? "in un archivio privato su internet" : `sul computer dove vive ${words().the}`}. ${words().kept} ${status.keeper}, che può leggerli e usarli anche per altri suoi progetti personali. Per creare idee e ritratti, le scelte e le foto passano da Claude e da Google; le foto non vengono conservate.` }),
     make("p", { textContent: "Nella stanza Memoria vedi tutto quello che ha capito, lo correggi, lo spegni o lo cancelli quando vuoi." }),
     row(button("Impara i miei gusti", begin(true)), button("No, senza memoria", begin(false), true)), line));
 }
