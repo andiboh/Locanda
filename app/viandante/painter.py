@@ -137,7 +137,7 @@ async def _paint(key: str, version: str, month: str) -> None:
         await finish(key, version, picture, mime)
     except FactoryError as error:
         refund = 0 if error.billed else refund
-        archive.change_version(key, version, state=archive.FAILED, error=str(error))
+        archive.change_version(key, version, state=archive.FAILED, error=str(error), reason=error.reason)
     except Exception:
         log.exception("Fabbrica del viandante: immagine non riuscita")
         refund = 0 if asked else refund
