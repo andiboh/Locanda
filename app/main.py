@@ -14,9 +14,9 @@ Indirizzi:
     /personali             le botteghe personali: si creano e si seguono da qui
     /di/NOME               la bottega personale di qualcuno, con la sua parola segreta
     /pixel                 il laboratorio pixel: ritratti in pixel art, separato dal gioco
-    /viandante             la fabbrica di immagini delle avventure del viandante
     /api/campagne          elenco delle campagne (GET) o nuova campagna (POST)
     /api/campagne/ID/fissa fissa o sgancia una campagna in cima all'elenco
+    /viandante             la fabbrica di immagini delle avventure del viandante
     /api/demo              apre la demo, o la ricomincia da capo
     /api/stanze/CODICE/costi   token usati e costo stimato del master
     /api/stanze/CODICE/qr      il codice QR per entrare dal telefono (immagine SVG)
@@ -486,6 +486,11 @@ def pixel_choose_base(key: str, version: str):
     return {"base": version}
 
 
+# The image factory of "Le avventure del viandante": a project apart (see app/viandante/).
+app.include_router(viandante_routes.build(
+    background=lambda work: avvia_in_sottofondo(work), read_image=image_given))
+
+
 # The two portrait shops, which can also live on a server of their own (app/shops.py):
 # the Bottega dei Volti and the personal ones. The lambdas look the names up when a
 # request arrives: "master" can change, and the functions are defined further down.
@@ -495,9 +500,6 @@ app.include_router(face_routes.build(
 app.include_router(personal_routes.build(
     claude=lambda: master, background=lambda work: avvia_in_sottofondo(work), read_image=image_given,
     empty_bill=costi_vuoti, economic_model=MODELLI["economico"]))
-# The image factory of "Le avventure del viandante": a project apart (see app/viandante/).
-app.include_router(viandante_routes.build(
-    background=lambda work: avvia_in_sottofondo(work), read_image=image_given))
 
 
 @app.get("/api/stanze/{codice}/momenti/{nome}")
